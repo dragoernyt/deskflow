@@ -90,7 +90,7 @@ export default function Administration() {
         Sæt flueben for at give en rolle, og tryk <strong>Gem ændringer</strong> nederst. Nye kolleger inviteres foreløbig via
         Studios administration (eller Supabase i testprojektet) og dukker op her, når de er oprettet.
       </p>
-      <div className="table-wrap">
+      <div className="table-wrap scroll">
         <table className="table">
           <thead>
             <tr>

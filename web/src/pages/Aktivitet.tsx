@@ -57,7 +57,7 @@ export default function Aktivitet() {
       <h1>Aktivitet</h1>
       <p className="muted">De seneste 200 ændringer.</p>
       {fejl && <p className="error">{fejl}</p>}
-      <div className="table-wrap">
+      <div className="table-wrap scroll">
         <table className="table">
           <thead><tr><th>Tidspunkt</th><th>Hvem</th><th>Hvad</th><th>Ændring</th></tr></thead>
           <tbody>

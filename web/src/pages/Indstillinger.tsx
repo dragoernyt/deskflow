@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../supabase";
 import { UGEDAGE, datoKort, fraInput, tidspunkt, tilInput } from "../format";
 import GemBar from "../GemBar";
@@ -12,15 +12,21 @@ type Udgave = {
   id: string; udgivelsesdato: string; deadline_afvigende: string | null;
   aflyst: boolean; note: string; deadline: string | null; uge: number | null; ny?: boolean;
 };
+type Tillaeg = {
+  id: string; udgave_id: string; navn: string; deadline_afvigende: string | null;
+  aflyst: boolean; note: string; ny?: boolean;
+};
 
 const UGER_FOER = [{ v: 0, t: "samme uge" }, { v: 1, t: "ugen før" }, { v: 2, t: "2 uger før" }];
 const PUB_FELTER = ["udgivelsesdag", "deadline_ugedag", "deadline_klokken", "deadline_uger_foer"] as const;
 const UDG_FELTER = ["udgivelsesdato", "deadline_afvigende", "aflyst", "note"] as const;
+const TIL_FELTER = ["navn", "deadline_afvigende", "aflyst", "note"] as const;
 
 const klok = (t: string | null) => (t ?? "").slice(0, 5);
 const pubAendret = (a: Publikation, b: Publikation) =>
   PUB_FELTER.some((k) => (k === "deadline_klokken" ? klok(a[k]) !== klok(b[k]) : a[k] !== b[k]));
 const udgAendret = (a: Udgave, b: Udgave) => UDG_FELTER.some((k) => a[k] !== b[k]);
+const tilAendret = (a: Tillaeg, b: Tillaeg) => TIL_FELTER.some((k) => a[k] !== b[k]);
 
 /** Ugenummer (ISO) og standard-deadline for en dato, så nye/flyttede rækker viser rigtige tal før de gemmes. */
 function isoUge(dato: string) {
@@ -29,6 +35,31 @@ function isoUge(dato: string) {
   d.setUTCDate(d.getUTCDate() - dag + 3);
   const foersteTorsdag = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
   return 1 + Math.round(((d.getTime() - foersteTorsdag.getTime()) / 864e5 - 3 + ((foersteTorsdag.getUTCDay() + 6) % 7)) / 7);
+}
+function isoAar(dato: string) {
+  const d = new Date(dato + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + 3);
+  return d.getUTCFullYear();
+}
+/** 45, eller 45-1 og 45-2 når der er flere ikke-aflyste udgaver i samme uge (samme regel som i databasen). */
+function nummerering(rows: Udgave[]) {
+  const grupper = new Map<string, Udgave[]>();
+  for (const u of rows) {
+    if (!u.udgivelsesdato || u.aflyst) continue;
+    const k = `${isoAar(u.udgivelsesdato)}-${isoUge(u.udgivelsesdato)}`;
+    grupper.set(k, [...(grupper.get(k) ?? []), u]);
+  }
+  const nr = new Map<string, string>();
+  for (const u of rows) {
+    if (!u.udgivelsesdato) continue;
+    const uge = String(isoUge(u.udgivelsesdato));
+    const g = u.aflyst ? [] : grupper.get(`${isoAar(u.udgivelsesdato)}-${uge}`) ?? [];
+    if (g.length > 1) {
+      const sorteret = [...g].sort((a, b) => a.udgivelsesdato.localeCompare(b.udgivelsesdato));
+      nr.set(u.id, `${uge}-${sorteret.indexOf(u) + 1}`);
+    } else nr.set(u.id, uge);
+  }
+  return nr;
 }
 function beregnDeadline(p: Publikation | undefined, dato: string) {
   if (!p || !p.deadline_ugedag || !p.deadline_klokken || !dato) return null;
@@ -51,6 +82,8 @@ export default function Indstillinger() {
   const [aar, setAar] = useState(new Date().getFullYear() + (new Date().getMonth() === 11 ? 1 : 0));
   const [udgOrig, setUdgOrig] = useState<Udgave[]>([]);
   const [udg, setUdg] = useState<Udgave[]>([]);
+  const [tilOrig, setTilOrig] = useState<Tillaeg[]>([]);
+  const [til, setTil] = useState<Tillaeg[]>([]);
   const [gemmer, setGemmer] = useState(false);
   const [besked, setBesked] = useState<{ tekst: string; fejl: boolean } | null>(null);
 
@@ -70,6 +103,12 @@ export default function Indstillinger() {
       .order("udgivelsesdato");
     if (error) { setBesked({ tekst: "Kunne ikke hente udgaverne.", fejl: true }); return; }
     setUdgOrig(data as Udgave[]); setUdg(data as Udgave[]);
+    const ids = (data as Udgave[]).map((u) => u.id);
+    const t = ids.length
+      ? await supabase.from("tillaeg").select("id, udgave_id, navn, deadline_afvigende, aflyst, note").in("udgave_id", ids).order("oprettet")
+      : { data: [], error: null };
+    if (t.error) { setBesked({ tekst: "Kunne ikke hente tillæggene.", fejl: true }); return; }
+    setTilOrig(t.data as Tillaeg[]); setTil(t.data as Tillaeg[]);
   }, [pubId, aar]);
 
   useEffect(() => { hentPubs(); }, [hentPubs]);
@@ -80,11 +119,21 @@ export default function Indstillinger() {
   const aendredePubs = pubs.filter((p) => pOrig.has(p.id) && pubAendret(pOrig.get(p.id)!, p));
   const nyeUdg = udg.filter((u) => u.ny);
   const aendredeUdg = udg.filter((u) => !u.ny && uOrig.has(u.id) && udgAendret(uOrig.get(u.id)!, u));
-  const antal = aendredePubs.length + nyeUdg.length + aendredeUdg.length;
+  const tOrig = useMemo(() => new Map(tilOrig.map((t) => [t.id, t])), [tilOrig]);
+  const nyeTil = til.filter((t) => t.ny);
+  const aendredeTil = til.filter((t) => !t.ny && tOrig.has(t.id) && tilAendret(tOrig.get(t.id)!, t));
+  const antal = aendredePubs.length + nyeUdg.length + aendredeUdg.length + nyeTil.length + aendredeTil.length;
+  const numre = useMemo(() => nummerering(udg), [udg]);
   const aktivPub = pubs.find((p) => p.id === pubId);
 
   const retPub = (id: string, ae: Partial<Publikation>) => { setBesked(null); setPubs((l) => l.map((p) => (p.id === id ? { ...p, ...ae } : p))); };
   const retUdg = (id: string, ae: Partial<Udgave>) => { setBesked(null); setUdg((l) => l.map((u) => (u.id === id ? { ...u, ...ae } : u))); };
+
+  const retTil = (id: string, ae: Partial<Tillaeg>) => { setBesked(null); setTil((l) => l.map((t) => (t.id === id ? { ...t, ...ae } : t))); };
+  function tilfoejTillaeg(udgaveId: string) {
+    setBesked(null);
+    setTil((l) => [...l, { id: "ny-" + crypto.randomUUID(), udgave_id: udgaveId, navn: "", deadline_afvigende: null, aflyst: false, note: "", ny: true }]);
+  }
 
   function tilfoej() {
     setBesked(null);
@@ -102,6 +151,9 @@ export default function Indstillinger() {
   async function gem() {
     if (nyeUdg.some((u) => !u.udgivelsesdato) || aendredeUdg.some((u) => !u.udgivelsesdato)) {
       setBesked({ tekst: "Alle udgaver skal have en udgivelsesdato.", fejl: true }); return;
+    }
+    if ([...nyeTil, ...aendredeTil].some((t) => !t.navn.trim())) {
+      setBesked({ tekst: "Alle tillæg skal have et navn, fx Havetillæg.", fejl: true }); return;
     }
     const datoer = udg.map((u) => u.udgivelsesdato);
     if (new Set(datoer).size !== datoer.length) {
@@ -126,6 +178,18 @@ export default function Indstillinger() {
       const { error } = await supabase.from("udgaver").insert(nyeUdg.map((u) => ({
         publikation_id: pubId, udgivelsesdato: u.udgivelsesdato,
         deadline_afvigende: u.deadline_afvigende, aflyst: u.aflyst, note: u.note,
+      })));
+      if (error) fejl = error.message;
+    }
+    for (const t of fejl ? [] : aendredeTil) {
+      const { error } = await supabase.from("tillaeg").update({
+        navn: t.navn.trim(), deadline_afvigende: t.deadline_afvigende, aflyst: t.aflyst, note: t.note,
+      }).eq("id", t.id);
+      if (error) { fejl = error.message; break; }
+    }
+    if (!fejl && nyeTil.length) {
+      const { error } = await supabase.from("tillaeg").insert(nyeTil.map((t) => ({
+        udgave_id: t.udgave_id, navn: t.navn.trim(), deadline_afvigende: t.deadline_afvigende, aflyst: t.aflyst, note: t.note,
       })));
       if (error) fejl = error.message;
     }
@@ -195,10 +259,10 @@ export default function Indstillinger() {
         {udg.length === 0 ? (
           <p className="muted">Ingen udgaver i {aar}.</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap scroll">
             <table className="table">
               <thead>
-                <tr><th>Uge</th><th>Udkommer</th><th>Deadline</th><th>Afvigende deadline</th><th className="c">Aflyst</th><th>Note</th></tr>
+                <tr><th>Nr.</th><th>Udkommer</th><th>Deadline</th><th>Afvigende deadline</th><th className="c">Aflyst</th><th>Note</th><th /></tr>
               </thead>
               <tbody>
                 {udg.map((u) => {
@@ -207,10 +271,11 @@ export default function Indstillinger() {
                   const datoFlyttet = !u.ny && o && o.udgivelsesdato !== u.udgivelsesdato;
                   const deadline = u.deadline_afvigende
                     ?? (u.ny || datoFlyttet ? beregnDeadline(aktivPub, u.udgivelsesdato) : u.deadline);
-                  const uge = u.udgivelsesdato ? (u.ny || datoFlyttet ? isoUge(u.udgivelsesdato) : u.uge) : null;
+                  const tillaeg = til.filter((t) => t.udgave_id === u.id);
                   return (
-                    <tr key={u.id} className={u.ny ? "ny" : aendret ? "aendret" : u.aflyst ? "inaktiv" : u.deadline_afvigende ? "afviger" : ""}>
-                      <td>{uge ?? "–"}</td>
+                    <Fragment key={u.id}>
+                    <tr className={u.ny ? "ny" : aendret ? "aendret" : u.aflyst ? "inaktiv" : u.deadline_afvigende ? "afviger" : ""}>
+                      <td className="nowrap"><strong>{numre.get(u.id) ?? "–"}</strong></td>
                       <td>
                         <input type="date" value={u.udgivelsesdato} aria-label="Udgivelsesdato"
                           onChange={(e) => retUdg(u.id, { udgivelsesdato: e.target.value })} />
@@ -231,7 +296,43 @@ export default function Indstillinger() {
                         <input value={u.note} placeholder="fx Påske" aria-label="Note" onChange={(e) => retUdg(u.id, { note: e.target.value })} />
                         {u.ny && <button className="btn-link small" onClick={() => setUdg((l) => l.filter((x) => x.id !== u.id))}>Fjern</button>}
                       </td>
+                      <td className="nowrap">
+                        <button className="btn-link small" disabled={!!u.ny}
+                          title={u.ny ? "Gem udgaven først" : "Tilføj et tillæg til denne udgave"}
+                          onClick={() => tilfoejTillaeg(u.id)}>+ Tillæg</button>
+                      </td>
                     </tr>
+                    {tillaeg.map((t) => {
+                      const tAendret = !t.ny && tOrig.has(t.id) && tilAendret(tOrig.get(t.id)!, t);
+                      return (
+                        <tr key={t.id} className={`tillaeg ${t.ny ? "ny" : tAendret ? "aendret" : t.aflyst ? "inaktiv" : t.deadline_afvigende ? "afviger" : ""}`}>
+                          <td />
+                          <td>
+                            <span className="small muted">Tillæg</span>
+                            <input value={t.navn} placeholder="fx Havetillæg" aria-label="Tillæggets navn"
+                              onChange={(e) => retTil(t.id, { navn: e.target.value })} />
+                          </td>
+                          <td className="nowrap">{tidspunkt(t.deadline_afvigende ?? deadline)}</td>
+                          <td>
+                            <input type="datetime-local" value={tilInput(t.deadline_afvigende)} aria-label="Tillæggets afvigende deadline"
+                              onChange={(e) => retTil(t.id, { deadline_afvigende: fraInput(e.target.value) })} />
+                            {t.deadline_afvigende && (
+                              <button className="btn-link small" onClick={() => retTil(t.id, { deadline_afvigende: null })}>Samme som avisen</button>
+                            )}
+                          </td>
+                          <td className="c">
+                            <input type="checkbox" checked={t.aflyst} aria-label="Tillæg aflyst" onChange={(e) => retTil(t.id, { aflyst: e.target.checked })} />
+                          </td>
+                          <td>
+                            <input value={t.note} aria-label="Note til tillæg" onChange={(e) => retTil(t.id, { note: e.target.value })} />
+                          </td>
+                          <td>
+                            {t.ny && <button className="btn-link small" onClick={() => setTil((l) => l.filter((x) => x.id !== t.id))}>Fjern</button>}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -241,7 +342,7 @@ export default function Indstillinger() {
       </div>
 
       <GemBar antal={antal} gemmer={gemmer} besked={besked?.tekst ?? null} fejl={!!besked?.fejl}
-        onGem={gem} onFortryd={() => { setPubs(pubOrig); setUdg(udgOrig); setBesked(null); }} />
+        onGem={gem} onFortryd={() => { setPubs(pubOrig); setUdg(udgOrig); setTil(tilOrig); setBesked(null); }} />
     </>
   );
 }
