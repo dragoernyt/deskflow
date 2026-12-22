@@ -21,6 +21,12 @@ create table if not exists auth.users (
   created_at timestamptz default now()
 );
 create or replace function auth.uid() returns uuid language sql stable as $$
-  select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+  select coalesce(
+    nullif(current_setting('request.jwt.claim.sub', true), ''),
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'sub'
+  )::uuid
 $$;
 grant execute on function auth.uid() to anon, authenticated;
+-- Supabase lægger udvidelser i skemaet "extensions"
+create schema if not exists extensions;
+grant usage on schema extensions to anon, authenticated;

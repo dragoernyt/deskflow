@@ -1,0 +1,571 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { supabase } from "../supabase";
+import { SALG_ROLLER, useMe } from "../me";
+import { tidspunkt } from "../format";
+import GemBar from "../GemBar";
+import {
+  KATEGORIER, KUNDE_FELTER, MEDIER, SALGSSTATUS, tomKontakt, tomKunde,
+  type Betaler, type Journal, type Kontakt, type Kunde, type Rabat, type Saelger, type Valg,
+} from "./typer";
+
+type Tilstand = {
+  kunde: Kunde;
+  kontakter: Kontakt[];
+  brancher: string[];
+  anledninger: string[];
+  salgsstatus: string;
+  rabatter: Rabat[];
+  betaler: Betaler | null;
+};
+
+const lig = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const idag = () => new Date().toISOString().slice(0, 10);
+
+function fejltekst(msg: string) {
+  if (msg.includes("kunder_kundenummer_key")) return "Kundenummeret er allerede i brug. Vælg et andet, eller lad feltet stå tomt.";
+  if (msg.includes("en_hovedkontakt")) return "Der kan kun være én hovedkontakt.";
+  if (msg.includes("procent")) return "Rabat skal være mellem 0 og 40 %.";
+  if (msg.includes("gyldig_til")) return "En rabats til-dato skal ligge efter fra-datoen.";
+  return "Noget kunne ikke gemmes. Siden er genindlæst, så du kan se, hvad der faktisk er gemt.";
+}
+
+export default function Kundekort() {
+  const { id } = useParams();
+  const ny = id === "ny";
+  const navigate = useNavigate();
+  const { profil, har } = useMe();
+  const seSalg = har(...SALG_ROLLER);
+  const erSaelger = har("saelger");
+  const erAdmin = har("administrator");
+
+  const [orig, setOrig] = useState<Tilstand | null>(null);
+  const [t, setT] = useState<Tilstand | null>(null);
+  const [slet, setSlet] = useState<Set<string>>(new Set());
+  const [manueltNr, setManueltNr] = useState("");
+  const [valg, setValg] = useState<Valg[]>([]);
+  const [saelgere, setSaelgere] = useState<Saelger[]>([]);
+  const [journal, setJournal] = useState<Journal[]>([]);
+  const [navne, setNavne] = useState(new Map<string, string>());
+  const [dubletter, setDubletter] = useState<{ id: string; kundenummer: number; navn: string; grund: string }[]>([]);
+  const [gemmer, setGemmer] = useState(false);
+  const [besked, setBesked] = useState<{ tekst: string; fejl: boolean } | null>(null);
+  const [ikkeFundet, setIkkeFundet] = useState(false);
+
+  const hent = useCallback(async () => {
+    const [v, s, p] = await Promise.all([
+      supabase.from("valgliste").select("*").order("raekkefoelge"),
+      supabase.rpc("saelgere"),
+      supabase.from("profiler").select("id, fulde_navn, initialer"),
+    ]);
+    setValg((v.data ?? []) as Valg[]);
+    setSaelgere((s.data ?? []) as Saelger[]);
+    setNavne(new Map(((p.data ?? []) as { id: string; fulde_navn: string; initialer: string }[]).map((x) => [x.id, x.fulde_navn || x.initialer])));
+
+    if (ny) {
+      const start: Tilstand = {
+        kunde: { ...tomKunde(), saelger_id: erSaelger ? profil?.id ?? null : null },
+        kontakter: [], brancher: [], anledninger: [], salgsstatus: "", rabatter: [], betaler: null,
+      };
+      setOrig(start); setT(start); setSlet(new Set()); setJournal([]);
+      return;
+    }
+    const [k, kp, b, a, j, sa, r] = await Promise.all([
+      supabase.from("kunder").select("*").eq("id", id!).maybeSingle(),
+      supabase.from("kontaktpersoner").select("*").eq("kunde_id", id!).order("hovedkontakt", { ascending: false }).order("oprettet"),
+      supabase.from("kunde_brancher").select("valgliste_id").eq("kunde_id", id!),
+      supabase.from("kunde_anledninger").select("valgliste_id").eq("kunde_id", id!),
+      supabase.from("kunde_journal").select("*").eq("kunde_id", id!).order("tidspunkt", { ascending: false }),
+      seSalg ? supabase.from("kunde_salg").select("salgsstatus").eq("kunde_id", id!).maybeSingle() : Promise.resolve({ data: null }),
+      seSalg ? supabase.from("kunde_rabatter").select("*").eq("kunde_id", id!).order("gyldig_fra") : Promise.resolve({ data: [] }),
+    ]);
+    if (!k.data) { setIkkeFundet(true); return; }
+    const kunde = k.data as Kunde;
+    let betaler: Betaler | null = null;
+    if (kunde.anden_betaler_id) {
+      const bt = await supabase.from("betalere").select("*").eq("id", kunde.anden_betaler_id).maybeSingle();
+      betaler = (bt.data as Betaler) ?? null;
+    }
+    const tilstand: Tilstand = {
+      kunde,
+      kontakter: (kp.data ?? []) as Kontakt[],
+      brancher: ((b.data ?? []) as { valgliste_id: string }[]).map((x) => x.valgliste_id).sort(),
+      anledninger: ((a.data ?? []) as { valgliste_id: string }[]).map((x) => x.valgliste_id).sort(),
+      salgsstatus: (sa.data as { salgsstatus: string } | null)?.salgsstatus ?? "",
+      rabatter: ((r.data ?? []) as Rabat[]).map((x) => ({ ...x, procent: Number(x.procent) })),
+      betaler,
+    };
+    setOrig(tilstand); setT(tilstand); setSlet(new Set());
+    setJournal((j.data ?? []) as Journal[]);
+  }, [id, ny, seSalg, erSaelger, profil?.id]);
+
+  useEffect(() => { hent(); }, [hent]);
+
+  // Dublettjek, når navn, CVR eller e-mail ændres
+  const tjekNavn = t?.kunde.navn ?? "", tjekCvr = t?.kunde.cvr ?? "", tjekMail = t?.kunde.email ?? "";
+  useEffect(() => {
+    if (!t) return;
+    const timer = setTimeout(async () => {
+      if (tjekNavn.trim().length < 3 && !tjekCvr && !tjekMail) { setDubletter([]); return; }
+      const { data } = await supabase.rpc("mulige_dubletter", {
+        p_navn: tjekNavn.trim(), p_cvr: tjekCvr.trim(), p_email: tjekMail.trim(), p_undtagen: ny ? null : id,
+      });
+      setDubletter((data ?? []) as typeof dubletter);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [tjekNavn, tjekCvr, tjekMail, ny, id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Ændringer ──
+  const aendringer = useMemo(() => {
+    if (!t || !orig) return { antal: 0, kunde: false, kontakter: 0, lister: false, salg: false, rabatter: 0, betaler: false };
+    const kunde = KUNDE_FELTER.some((f) => !lig(t.kunde[f], orig.kunde[f])) || (ny && manueltNr !== "");
+    const ok = new Map(orig.kontakter.map((c) => [c.id, c]));
+    const kontakter = t.kontakter.filter((c) => c.ny || slet.has(c.id) || !lig(c, ok.get(c.id))).length;
+    const lister = !lig(t.brancher, orig.brancher) || !lig(t.anledninger, orig.anledninger);
+    const salg = t.salgsstatus !== orig.salgsstatus;
+    const orr = new Map(orig.rabatter.map((r) => [r.id, r]));
+    const rabatter = t.rabatter.filter((r) => r.ny || slet.has(r.id) || !lig(r, orr.get(r.id))).length;
+    const betaler = !lig(t.betaler, orig.betaler);
+    const antal = (kunde ? 1 : 0) + kontakter + (lister ? 1 : 0) + (salg ? 1 : 0) + rabatter + (betaler ? 1 : 0);
+    return { antal, kunde, kontakter, lister, salg, rabatter, betaler };
+  }, [t, orig, slet, ny, manueltNr]);
+
+  if (ikkeFundet) return <><p className="error">Kunden findes ikke, eller du har ikke adgang til den.</p><Link to="/backbone/kunder">← Kunder</Link></>;
+  if (!t || !orig) return <p className="muted">Indlæser …</p>;
+
+  const k = t.kunde;
+  const setK = (ae: Partial<Kunde>) => { setBesked(null); setT({ ...t, kunde: { ...k, ...ae } }); };
+  const setKontakt = (cid: string, ae: Partial<Kontakt>) => {
+    setBesked(null);
+    setT({ ...t, kontakter: t.kontakter.map((c) => {
+      if (ae.hovedkontakt && c.id !== cid) return { ...c, hovedkontakt: false };
+      return c.id === cid ? { ...c, ...ae } : c;
+    }) });
+  };
+  const setRabat = (rid: string, ae: Partial<Rabat>) => { setBesked(null); setT({ ...t, rabatter: t.rabatter.map((r) => (r.id === rid ? { ...r, ...ae } : r)) }); };
+  const skiftSlet = (x: string, spoerg?: string) => {
+    if (!slet.has(x) && spoerg && !window.confirm(spoerg)) return;
+    setBesked(null);
+    setSlet((s) => { const n = new Set(s); if (n.has(x)) n.delete(x); else n.add(x); return n; });
+  };
+  const skiftListe = (felt: "brancher" | "anledninger", vid: string) => {
+    setBesked(null);
+    const l = t[felt].includes(vid) ? t[felt].filter((x) => x !== vid) : [...t[felt], vid].sort();
+    setT({ ...t, [felt]: l });
+  };
+  const liste = (navn: Valg["liste"]) => valg.filter((v) => v.liste === navn && (v.aktiv || t.brancher.includes(v.id) || t.anledninger.includes(v.id) || k.kilde_id === v.id));
+  const gaeldendeRabat = (() => {
+    const d = idag();
+    const r = t.rabatter.filter((x) => !slet.has(x.id) && x.gyldig_fra <= d && (!x.gyldig_til || x.gyldig_til >= d))
+      .sort((a, b) => b.gyldig_fra.localeCompare(a.gyldig_fra))[0];
+    return r?.procent ?? 0;
+  })();
+
+  // ── Gem ──
+  async function gem() {
+    if (!t || !orig) return;
+    if (!k.navn.trim()) { setBesked({ tekst: "Kunden skal have et navn.", fejl: true }); return; }
+    if (t.kontakter.some((c) => !slet.has(c.id) && !c.navn.trim())) { setBesked({ tekst: "Alle kontaktpersoner skal have et navn.", fejl: true }); return; }
+    if (t.betaler && !t.betaler.navn.trim()) { setBesked({ tekst: "Den anden betaler skal have et navn.", fejl: true }); return; }
+    if (ny && manueltNr && !/^\d{1,9}$/.test(manueltNr)) { setBesked({ tekst: "Kundenummeret må kun bestå af tal.", fejl: true }); return; }
+    if (ny && dubletter.length && !window.confirm(
+      `Der findes måske allerede en kunde:\n\n${dubletter.map((d) => `${d.kundenummer} ${d.navn} (${d.grund})`).join("\n")}\n\nVil du oprette kunden alligevel?`)) return;
+
+    setGemmer(true);
+    let fejl: string | null = null;
+    let kundeId = k.id;
+    const tjek = (e: { message: string } | null) => { if (e && !fejl) fejl = e.message; };
+
+    // 1. Anden betaler
+    let betalerId: string | null = t.betaler ? t.betaler.id || null : null;
+    if (t.betaler && !lig(t.betaler, orig.betaler)) {
+      const { id: bid, ny: _ny, ...felter } = t.betaler;
+      void _ny;
+      if (bid) { const { error } = await supabase.from("betalere").update(felter).eq("id", bid); tjek(error); }
+      else {
+        const { data, error } = await supabase.from("betalere").insert(felter).select("id").single();
+        tjek(error); betalerId = data?.id ?? null;
+      }
+    }
+
+    // 2. Kunden
+    const kundeData: Record<string, unknown> = Object.fromEntries(KUNDE_FELTER.map((f) => [f, k[f]]));
+    kundeData.navn = k.navn.trim();
+    kundeData.anden_betaler_id = t.betaler ? betalerId : null;
+    if (!fejl) {
+      if (ny) {
+        if (manueltNr) kundeData.kundenummer = Number(manueltNr);
+        const { data, error } = await supabase.from("kunder").insert(kundeData).select("id").single();
+        tjek(error); kundeId = data?.id ?? "";
+      } else if (aendringer.kunde || aendringer.betaler) {
+        const { error } = await supabase.from("kunder").update(kundeData).eq("id", kundeId); tjek(error);
+      }
+    }
+
+    if (!fejl && kundeId) {
+      // 3. Kontaktpersoner: slet, så dem uden hovedkontakt, så resten (så der aldrig er to hovedkontakter samtidig)
+      const ok = new Map(orig.kontakter.map((c) => [c.id, c]));
+      const sletK = t.kontakter.filter((c) => !c.ny && slet.has(c.id)).map((c) => c.id);
+      if (sletK.length) { const { error } = await supabase.from("kontaktpersoner").delete().in("id", sletK); tjek(error); }
+      const retK = t.kontakter.filter((c) => !c.ny && !slet.has(c.id) && !lig(c, ok.get(c.id)))
+        .sort((a, b) => Number(a.hovedkontakt) - Number(b.hovedkontakt));
+      for (const c of fejl ? [] : retK) {
+        const { id: cid, ny: _n, kunde_id: _k, ...felter } = c; void _n; void _k;
+        const { error } = await supabase.from("kontaktpersoner").update(felter).eq("id", cid); tjek(error);
+      }
+      const nyeK = t.kontakter.filter((c) => c.ny && !slet.has(c.id));
+      if (!fejl && nyeK.length) {
+        const { error } = await supabase.from("kontaktpersoner").insert(nyeK.map(({ id: _i, ny: _n, ...felter }) => { void _i; void _n; return { ...felter, kunde_id: kundeId }; }));
+        tjek(error);
+      }
+      // 4. Brancher og anledninger
+      for (const [felt, tabel] of [["brancher", "kunde_brancher"], ["anledninger", "kunde_anledninger"]] as const) {
+        if (fejl) break;
+        const til = t[felt].filter((x) => !orig[felt].includes(x));
+        const fra = orig[felt].filter((x) => !t[felt].includes(x));
+        if (til.length) { const { error } = await supabase.from(tabel).insert(til.map((v) => ({ kunde_id: kundeId, valgliste_id: v }))); tjek(error); }
+        if (fra.length) { const { error } = await supabase.from(tabel).delete().eq("kunde_id", kundeId).in("valgliste_id", fra); tjek(error); }
+      }
+      // 5. Salgsstatus
+      if (!fejl && seSalg && t.salgsstatus !== orig.salgsstatus) {
+        const { error } = t.salgsstatus
+          ? await supabase.from("kunde_salg").upsert({ kunde_id: kundeId, salgsstatus: t.salgsstatus, opdateret: new Date().toISOString() })
+          : await supabase.from("kunde_salg").delete().eq("kunde_id", kundeId);
+        tjek(error);
+      }
+      // 6. Rabatter
+      if (!fejl && seSalg) {
+        const orr = new Map(orig.rabatter.map((r) => [r.id, r]));
+        const sletR = t.rabatter.filter((r) => !r.ny && slet.has(r.id)).map((r) => r.id);
+        if (sletR.length) { const { error } = await supabase.from("kunde_rabatter").delete().in("id", sletR); tjek(error); }
+        for (const r of fejl ? [] : t.rabatter.filter((r) => !r.ny && !slet.has(r.id) && !lig(r, orr.get(r.id)))) {
+          const { error } = await supabase.from("kunde_rabatter").update({
+            procent: r.procent, gyldig_fra: r.gyldig_fra, gyldig_til: r.gyldig_til || null, betegnelse: r.betegnelse,
+          }).eq("id", r.id);
+          tjek(error);
+        }
+        const nyeR = t.rabatter.filter((r) => r.ny && !slet.has(r.id));
+        if (!fejl && nyeR.length) {
+          const { error } = await supabase.from("kunde_rabatter").insert(nyeR.map((r) => ({
+            kunde_id: kundeId, procent: r.procent, gyldig_fra: r.gyldig_fra, gyldig_til: r.gyldig_til || null, betegnelse: r.betegnelse,
+          })));
+          tjek(error);
+        }
+      }
+    }
+
+    setGemmer(false);
+    if (ny && kundeId) {
+      // Nulstil "ugemte ændringer", før vi skifter til den nye kundes side
+      setOrig(t); setManueltNr(""); setSlet(new Set());
+      const f = fejl;
+      setTimeout(() => {
+        navigate(`/backbone/kunder/${kundeId}`, { replace: true });
+        if (f) setTimeout(() => alert(fejltekst(f)), 300);
+      }, 0);
+      return;
+    }
+    await hent();
+    setBesked(fejl ? { tekst: fejltekst(fejl), fejl: true } : { tekst: "Alle ændringer er gemt.", fejl: false });
+  }
+
+  async function sletKunde() {
+    if (!window.confirm(`Er du helt sikker?\n\nKunden "${orig!.kunde.navn}" (${orig!.kunde.kundenummer}) og alle kontaktpersoner, noter og rabatter bliver slettet. Det kan ikke fortrydes.\n\nOvervej i stedet at sætte kunden til "Lukket".`)) return;
+    const { error } = await supabase.from("kunder").delete().eq("id", k.id);
+    if (error) setBesked({ tekst: "Kunden kunne ikke slettes.", fejl: true });
+    else { setOrig(t); setSlet(new Set()); setTimeout(() => navigate("/backbone/kunder", { replace: true }), 0); }
+  }
+
+  const felt = (navn: string, el: ReactNode, bred = false) => <label className={bred ? "bred" : ""}>{navn}{el}</label>;
+  const tekst = (f: keyof Kunde, type = "text", extra: Record<string, unknown> = {}) => (
+    <input type={type} value={(k[f] as string) ?? ""} onChange={(e) => setK({ [f]: e.target.value } as Partial<Kunde>)} {...extra} />
+  );
+
+  return (
+    <div className="kundekort">
+      <p className="kun-stor"><Link to="/backbone/kunder">← Kunder</Link></p>
+      <div className="row wrap kundehoved">
+        <h1>{ny ? "Ny kunde" : orig.kunde.navn}</h1>
+        {!ny && <span className="muted">Kundenr. {orig.kunde.kundenummer}{orig.kunde.gammelt_kundenummer && ` · gl. nr. ${orig.kunde.gammelt_kundenummer}`}</span>}
+        {k.status === "lukket" && <span className="maerke">Lukket</span>}
+        {seSalg && gaeldendeRabat > 0 && <span className="maerke blaa">Rabat {gaeldendeRabat} %</span>}
+        {!ny && (orig.kunde.telefon || orig.kunde.mobil || orig.kunde.email) && (
+          <span className="hurtig">
+            {(orig.kunde.mobil || orig.kunde.telefon) && <a className="btn-lille" href={`tel:${(orig.kunde.mobil || orig.kunde.telefon).replace(/\s/g, "")}`}>Ring</a>}
+            {orig.kunde.email && <a className="btn-lille" href={`mailto:${orig.kunde.email}`}>Skriv</a>}
+          </span>
+        )}
+      </div>
+
+      {dubletter.length > 0 && (
+        <div className="notice">
+          <strong>Mulig dublet:</strong>{" "}
+          {dubletter.map((d, i) => (
+            <span key={d.id}>{i > 0 && ", "}<Link to={`/backbone/kunder/${d.id}`} target="_blank">{d.kundenummer} {d.navn}</Link> <span className="muted small">({d.grund.toLowerCase()})</span></span>
+          ))}
+        </div>
+      )}
+
+      <div className="kort-gitter">
+        {/* ── Venstre: stamdata ── */}
+        <div>
+          <section className="panel form-gitter">
+            <h2>Stamdata</h2>
+            {felt("Navn", tekst("navn", "text", { autoFocus: ny }), true)}
+            {ny ? (
+              <>
+                {felt("Kategori", <select value={k.kategori} onChange={(e) => setK({ kategori: e.target.value as Kunde["kategori"] })}>
+                  {KATEGORIER.map((x) => <option key={x.v} value={x.v}>{x.t}</option>)}</select>)}
+                {felt("Kundenummer", <input inputMode="numeric" placeholder="Automatisk" value={manueltNr} onChange={(e) => { setBesked(null); setManueltNr(e.target.value.trim()); }} />)}
+              </>
+            ) : felt("Kategori", <input value={KATEGORIER.find((x) => x.v === k.kategori)?.t} disabled />)}
+            {felt("Adresse", tekst("adresse"), true)}
+            {felt("Adresse 2", tekst("adresse2"), true)}
+            {felt("Postnr.", tekst("postnr", "text", { inputMode: "numeric" }))}
+            {felt("By", tekst("by"))}
+            {felt("Telefon", tekst("telefon", "tel"))}
+            {felt("Mobil", tekst("mobil", "tel"))}
+            {felt("E-mail", tekst("email", "email"), true)}
+            {felt("Hjemmeside", tekst("hjemmeside", "url", { placeholder: "https://" }), true)}
+            {felt("CVR", <span className="row">
+              <input value={k.cvr} inputMode="numeric" onChange={(e) => setK({ cvr: e.target.value.replace(/\s/g, "") })} />
+              <button className="btn-link small" disabled title="Aktiveres, når adgangen fra Erhvervsstyrelsen er på plads">Hent fra CVR</button>
+            </span>)}
+            {felt("Reklamebeskyttet", <select value={k.reklamebeskyttet === null ? "" : String(k.reklamebeskyttet)}
+              onChange={(e) => setK({ reklamebeskyttet: e.target.value === "" ? null : e.target.value === "true" })}>
+              <option value="">Ukendt</option><option value="false">Nej</option><option value="true">Ja</option></select>)}
+            {felt("Sælger", <select value={k.saelger_id ?? ""} onChange={(e) => setK({ saelger_id: e.target.value || null })}>
+              <option value="">Ingen</option>
+              {saelgere.map((s) => <option key={s.id} value={s.id}>{s.fulde_navn || s.initialer}</option>)}
+              {k.saelger_id && !saelgere.some((s) => s.id === k.saelger_id) && <option value={k.saelger_id}>{navne.get(k.saelger_id) ?? "Tidligere sælger"}</option>}
+            </select>)}
+            {felt("Status", <select value={k.status} onChange={(e) => setK({ status: e.target.value as Kunde["status"] })}>
+              <option value="aaben">Åben</option><option value="lukket">Lukket (har lukket forretningen)</option></select>)}
+            {felt("Gammelt kundenummer", tekst("gammelt_kundenummer"))}
+          </section>
+
+          <section className="panel form-gitter">
+            <h2>Annoncer</h2>
+            {felt("Faste noter til annoncerne", <textarea rows={3} value={k.materialenoter} placeholder="fx Logo ligger hos grafiker. Adresse skal altid med."
+              onChange={(e) => setK({ materialenoter: e.target.value })} />, true)}
+            {felt("Medie", <select value={k.medie} onChange={(e) => setK({ medie: e.target.value as Kunde["medie"] })}>
+              {MEDIER.map((m) => <option key={m.v} value={m.v}>{m.t}</option>)}</select>)}
+            {felt("Område", <select value={k.omraade ?? ""} onChange={(e) => setK({ omraade: (e.target.value || null) as Kunde["omraade"] })}>
+              <option value="">–</option><option>Dragør</option><option>Amager</option><option>Andet</option></select>)}
+            <div className="bred">
+              <span className="feltnavn">Brancher</span>
+              <div className="chips">{liste("branche").map((v) => (
+                <label key={v.id} className={`chip ${t.brancher.includes(v.id) ? "valgt" : ""}`}>
+                  <input type="checkbox" checked={t.brancher.includes(v.id)} onChange={() => skiftListe("brancher", v.id)} />{v.navn}</label>
+              ))}</div>
+            </div>
+            <div className="bred">
+              <span className="feltnavn">Plejer at annoncere ved</span>
+              <div className="chips">{liste("anledning").map((v) => (
+                <label key={v.id} className={`chip ${t.anledninger.includes(v.id) ? "valgt" : ""}`}>
+                  <input type="checkbox" checked={t.anledninger.includes(v.id)} onChange={() => skiftListe("anledninger", v.id)} />{v.navn}</label>
+              ))}</div>
+            </div>
+            {felt("Hvordan kom kunden til os", <select value={k.kilde_id ?? ""} onChange={(e) => setK({ kilde_id: e.target.value || null })}>
+              <option value="">–</option>{liste("kilde").map((v) => <option key={v.id} value={v.id}>{v.navn}</option>)}</select>)}
+            {felt("Samtykke til markedsføring", <span className="row">
+              <input type="checkbox" checked={k.samtykke_markedsfoering} onChange={(e) => setK({ samtykke_markedsfoering: e.target.checked })} />
+              {k.samtykke_markedsfoering && orig.kunde.samtykke_dato && <span className="muted small">givet {orig.kunde.samtykke_dato}</span>}
+            </span>)}
+            {felt("Kommentar", <textarea rows={2} value={k.kommentar} onChange={(e) => setK({ kommentar: e.target.value })} />, true)}
+          </section>
+
+          <section className="panel form-gitter">
+            <h2>Fakturering</h2>
+            {felt("Faktura-e-mail", tekst("faktura_email", "email", { placeholder: k.email || "Samme som kundens e-mail" }), true)}
+            {felt("Faktureres", <select value={k.faktureringsinterval} onChange={(e) => setK({ faktureringsinterval: e.target.value as Kunde["faktureringsinterval"] })}>
+              <option value="uge">Hver uge</option><option value="maaned">Hver måned</option><option value="kvartal">Hvert kvartal</option></select>)}
+            {felt("Betalingsbetingelser", tekst("betalingsbetingelser", "text", { placeholder: "fx 8 dage netto" }))}
+            {felt("EAN", tekst("ean", "text", { inputMode: "numeric" }))}
+            {felt("e-conomic kundenr.", <input value={k.economic_kundenummer ?? ""} inputMode="numeric"
+              onChange={(e) => setK({ economic_kundenummer: e.target.value ? Number(e.target.value.replace(/\D/g, "")) : null })} />)}
+            <div className="bred">
+              <label className="inline"><input type="checkbox" checked={!!t.betaler} onChange={(e) => {
+                setBesked(null);
+                setT({ ...t, betaler: e.target.checked ? (orig.betaler ?? { id: "", navn: "", adresse: "", postnr: "", by: "", faktura_email: "", cvr: "", ean: "", economic_kundenummer: null, ny: true }) : null });
+              }} /> En anden betaler fakturaen</label>
+            </div>
+            {t.betaler && (
+              <div className="bred form-gitter indrykket">
+                {(["navn", "adresse", "postnr", "by", "faktura_email", "cvr", "ean"] as const).map((f) => (
+                  <label key={f} className={f === "navn" || f === "adresse" || f === "faktura_email" ? "bred" : ""}>
+                    {{ navn: "Betalerens navn", adresse: "Adresse", postnr: "Postnr.", by: "By", faktura_email: "Faktura-e-mail", cvr: "CVR", ean: "EAN" }[f]}
+                    <input value={t.betaler![f]} onChange={(e) => { setBesked(null); setT({ ...t, betaler: { ...t.betaler!, [f]: e.target.value } }); }} />
+                  </label>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* ── Højre: kontakter, salg, journal ── */}
+        <div>
+          <section className="panel">
+            <div className="row"><h2>Kontaktpersoner</h2><div className="spacer" />
+              <button className="btn-link" onClick={() => { setBesked(null); setT({ ...t, kontakter: [...t.kontakter, { ...tomKontakt(), hovedkontakt: t.kontakter.length === 0 }] }); }}>+ Tilføj</button></div>
+            {t.kontakter.length === 0 && <p className="muted small">Ingen kontaktpersoner endnu.</p>}
+            {t.kontakter.map((c) => (
+              <div key={c.id} className={`kontakt ${slet.has(c.id) ? "slettes" : c.ny ? "ny" : ""}`}>
+                <div className="form-gitter">
+                  <label>Navn<input value={c.navn} onChange={(e) => setKontakt(c.id, { navn: e.target.value })} /></label>
+                  <label>Rolle<input value={c.rolle} list="kontaktroller" placeholder="fx Ejer" onChange={(e) => setKontakt(c.id, { rolle: e.target.value })} /></label>
+                  <label>E-mail<input type="email" value={c.email} onChange={(e) => setKontakt(c.id, { email: e.target.value })} /></label>
+                  <label>Telefon<input type="tel" value={c.telefon} onChange={(e) => setKontakt(c.id, { telefon: e.target.value })} /></label>
+                </div>
+                <div className="chips">
+                  {([["hovedkontakt", "Hovedkontakt"], ["faar_rykkere", "Får rykkere"], ["godkender_korrektur", "Godkender korrektur"], ["faar_fakturaer", "Får fakturaer"]] as const).map(([f, navn]) => (
+                    <label key={f} className={`chip ${c[f] ? "valgt" : ""}`}><input type="checkbox" checked={c[f]} onChange={(e) => setKontakt(c.id, { [f]: e.target.checked })} />{navn}</label>
+                  ))}
+                  <select value={c.foretrukken_kontakt ?? ""} aria-label="Foretrukken kontakt" onChange={(e) => setKontakt(c.id, { foretrukken_kontakt: (e.target.value || null) as Kontakt["foretrukken_kontakt"] })}>
+                    <option value="">Kontakt: ingen præference</option><option value="mail">Foretrækker mail</option><option value="telefon">Foretrækker telefon</option>
+                  </select>
+                </div>
+                <div className="row">
+                  {c.email && <a className="small" href={`mailto:${c.email}`}>Skriv</a>}
+                  {c.telefon && <a className="small" href={`tel:${c.telefon.replace(/\s/g, "")}`}>Ring</a>}
+                  <div className="spacer" />
+                  {c.ny ? <button className="btn-link small" onClick={() => setT({ ...t, kontakter: t.kontakter.filter((x) => x.id !== c.id) })}>Fjern</button>
+                    : <button className="btn-link small danger" onClick={() => skiftSlet(c.id, `Er du helt sikker?\n\nKontaktpersonen "${c.navn}" bliver slettet, når du trykker "Gem ændringer".`)}>{slet.has(c.id) ? "Fortryd sletning" : "Slet"}</button>}
+                </div>
+              </div>
+            ))}
+            <datalist id="kontaktroller"><option>Ejer</option><option>Direktør</option><option>Marketing</option><option>Bogholderi</option><option>Butikschef</option><option>Formand</option></datalist>
+          </section>
+
+          {seSalg && (
+            <section className="panel">
+              <h2>Salg og rabat</h2>
+              <label className="inline">Salgsstatus
+                <select value={t.salgsstatus} onChange={(e) => { setBesked(null); setT({ ...t, salgsstatus: e.target.value }); }}>
+                  <option value="">–</option>{SALGSSTATUS.map((s) => <option key={s.v} value={s.v}>{s.t}</option>)}
+                </select>
+              </label>
+              <div className="row" style={{ marginTop: "1rem" }}>
+                <strong>Rabat</strong><span className="muted small">Gælder i dag: {gaeldendeRabat} %</span><div className="spacer" />
+                <button className="btn-link" onClick={() => { setBesked(null); setT({ ...t, rabatter: [...t.rabatter, { id: "ny-" + crypto.randomUUID(), procent: 0, gyldig_fra: idag(), gyldig_til: null, betegnelse: "", ny: true }] }); }}>+ Tilføj</button>
+              </div>
+              {t.rabatter.map((r) => (
+                <div key={r.id} className={`rabat ${slet.has(r.id) ? "slettes" : r.ny ? "ny" : ""}`}>
+                  <div className="row">
+                    <input type="range" min={0} max={40} step={1} value={r.procent} aria-label="Rabat i procent" onChange={(e) => setRabat(r.id, { procent: Number(e.target.value) })} />
+                    <strong className="procent">{r.procent} %</strong>
+                  </div>
+                  <div className="form-gitter">
+                    <label>Betegnelse<input value={r.betegnelse} placeholder="fx Årsaftale" onChange={(e) => setRabat(r.id, { betegnelse: e.target.value })} /></label>
+                    <label>Gælder fra<input type="date" value={r.gyldig_fra} onChange={(e) => setRabat(r.id, { gyldig_fra: e.target.value })} /></label>
+                    <label>Til (tom = løbende)<input type="date" value={r.gyldig_til ?? ""} onChange={(e) => setRabat(r.id, { gyldig_til: e.target.value || null })} /></label>
+                  </div>
+                  <div className="row"><div className="spacer" />
+                    {r.ny ? <button className="btn-link small" onClick={() => setT({ ...t, rabatter: t.rabatter.filter((x) => x.id !== r.id) })}>Fjern</button>
+                      : <button className="btn-link small danger" onClick={() => skiftSlet(r.id, `Er du helt sikker?\n\nRabatten på ${r.procent} % bliver slettet, når du trykker "Gem ændringer".`)}>{slet.has(r.id) ? "Fortryd sletning" : "Slet"}</button>}
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
+
+          {!ny && <JournalBoks kundeId={k.id} journal={journal} kontakter={orig.kontakter} navne={navne}
+            seSalg={seSalg} migId={profil?.id ?? ""} erAdmin={erAdmin} onAendret={async () => {
+              const { data } = await supabase.from("kunde_journal").select("*").eq("kunde_id", k.id).order("tidspunkt", { ascending: false });
+              setJournal((data ?? []) as Journal[]);
+            }} />}
+
+          {!ny && erAdmin && (
+            <p className="small" style={{ textAlign: "right" }}><button className="btn-link danger" onClick={sletKunde}>Slet kunden</button></p>
+          )}
+          {!ny && orig.kunde.oprettet && (
+            <p className="muted small" style={{ textAlign: "right" }}>Oprettet {tidspunkt(orig.kunde.oprettet)}{orig.kunde.oprettet_af && navne.get(orig.kunde.oprettet_af) ? ` af ${navne.get(orig.kunde.oprettet_af)}` : ""}</p>
+          )}
+        </div>
+      </div>
+
+      <GemBar antal={aendringer.antal} gemmer={gemmer} besked={besked?.tekst ?? null} fejl={!!besked?.fejl}
+        onGem={gem} onFortryd={() => { setT(orig); setSlet(new Set()); setManueltNr(""); setBesked(null); }} />
+    </div>
+  );
+}
+
+function JournalBoks({ kundeId, journal, kontakter, navne, seSalg, migId, erAdmin, onAendret }: {
+  kundeId: string; journal: Journal[]; kontakter: Kontakt[]; navne: Map<string, string>;
+  seSalg: boolean; migId: string; erAdmin: boolean; onAendret: () => void;
+}) {
+  const [type, setType] = useState<"journal" | "salg">("journal");
+  const [tekst, setTekst] = useState("");
+  const [kontakt, setKontakt] = useState("");
+  const [paamindelse, setPaamindelse] = useState("");
+  const [fejl, setFejl] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"alle" | "journal" | "salg">("alle");
+
+  async function tilfoej() {
+    if (!tekst.trim()) return;
+    const { error } = await supabase.from("kunde_journal").insert({
+      kunde_id: kundeId, type, tekst: tekst.trim(), kontaktperson_id: kontakt || null, paamindelse: paamindelse || null,
+    });
+    if (error) { setFejl("Noten kunne ikke gemmes."); return; }
+    setTekst(""); setPaamindelse(""); setKontakt(""); setFejl(null);
+    onAendret();
+  }
+  async function klaret(j: Journal) {
+    await supabase.from("kunde_journal").update({ paamindelse_klaret: !j.paamindelse_klaret }).eq("id", j.id);
+    onAendret();
+  }
+  async function sletNote(j: Journal) {
+    if (!window.confirm("Er du helt sikker?\n\nNoten bliver slettet med det samme.")) return;
+    await supabase.from("kunde_journal").delete().eq("id", j.id);
+    onAendret();
+  }
+
+  const vist = journal.filter((j) => filter === "alle" || j.type === filter);
+  const kontaktNavn = new Map(kontakter.map((c) => [c.id, c.navn]));
+
+  return (
+    <section className="panel">
+      <div className="row"><h2>Journal</h2><div className="spacer" />
+        {seSalg && <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Vis">
+          <option value="alle">Alle noter</option><option value="journal">Kun journal</option><option value="salg">Kun salgsnoter</option></select>}
+      </div>
+      <div className="ny-note">
+        <textarea rows={2} value={tekst} placeholder="Skriv en note …" onChange={(e) => setTekst(e.target.value)} aria-label="Ny note" />
+        <div className="row wrap">
+          {seSalg && <select value={type} onChange={(e) => setType(e.target.value as typeof type)} aria-label="Notetype">
+            <option value="journal">Journal</option><option value="salg">Salgsnote</option></select>}
+          {kontakter.length > 0 && <select value={kontakt} onChange={(e) => setKontakt(e.target.value)} aria-label="Kontaktperson">
+            <option value="">Ingen kontaktperson</option>{kontakter.map((c) => <option key={c.id} value={c.id}>{c.navn}</option>)}</select>}
+          <label className="inline small">Påmind mig<input type="date" value={paamindelse} onChange={(e) => setPaamindelse(e.target.value)} /></label>
+          <div className="spacer" />
+          <button className="btn btn-inline" onClick={tilfoej} disabled={!tekst.trim()}>Tilføj note</button>
+        </div>
+        {fejl && <p className="error">{fejl}</p>}
+      </div>
+      {vist.length === 0 && <p className="muted small">Ingen noter endnu.</p>}
+      <ul className="journal">
+        {vist.map((j) => (
+          <li key={j.id} className={j.type === "salg" ? "salg" : ""}>
+            <div className="small muted">
+              {tidspunkt(j.tidspunkt)} · {j.bruger_id ? navne.get(j.bruger_id) ?? "?" : "System"}
+              {j.type === "salg" && <span className="maerke blaa">Salg</span>}
+              {j.kontaktperson_id && kontaktNavn.get(j.kontaktperson_id) && <> · med {kontaktNavn.get(j.kontaktperson_id)}</>}
+            </div>
+            <div className="journaltekst">{j.tekst}</div>
+            {(j.paamindelse || j.bruger_id === migId || erAdmin) && (
+              <div className="row small">
+                {j.paamindelse && (
+                  <label className="inline"><input type="checkbox" checked={j.paamindelse_klaret} onChange={() => klaret(j)}
+                    disabled={j.bruger_id !== migId && !erAdmin} />
+                    <span className={j.paamindelse_klaret ? "muted" : "paamind"}>Påmindelse {j.paamindelse}{j.paamindelse_klaret ? " (klaret)" : ""}</span></label>
+                )}
+                <div className="spacer" />
+                {(j.bruger_id === migId || erAdmin) && <button className="btn-link small danger" onClick={() => sletNote(j)}>Slet</button>}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

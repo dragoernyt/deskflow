@@ -1,12 +1,8 @@
 import { useEffect, useState } from "react";
-import { useMe } from "../me";
+import { ROLLENAVNE, useMe } from "../me";
 import { supabase } from "../supabase";
 import GemBar from "../GemBar";
 
-const ROLLENAVNE: Record<string, string> = {
-  administrator: "Administrator", redaktor: "Redaktør", saelger: "Sælger", journalist: "Journalist",
-  korrekturlaeser: "Korrekturlæser", layouter: "Layouter", moderator: "Moderator",
-};
 
 export default function MinProfil() {
   const { profil, roller, reload } = useMe();

@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
-import { erIntern, useMe } from "../me";
+import { KUNDE_ROLLER, erIntern, useMe } from "../me";
 import { studioUrl } from "../supabase";
 
 export default function Dashboard() {
-  const { profil, roller, loading, error } = useMe();
+  const { profil, roller, loading, error, har } = useMe();
   if (loading) return <p className="muted">Indlæser …</p>;
   const first = (profil?.fulde_navn || profil?.email || "").split(" ")[0];
   const intern = erIntern(roller);
@@ -30,7 +30,7 @@ export default function Dashboard() {
             )}
             <Link className="tile" to="/backbone">
               <span className="tile-title">Backbone</span>
-              <span className="tile-text">{intern ? "Annoncer og kunder" : "Rettighedsskema"}</span>
+              <span className="tile-text">{har(...KUNDE_ROLLER) ? "Annoncer og kunder" : roller.includes("ekstern_grafiker") ? "Grafikerliste" : roller.includes("moderator") ? "Rettighedsskema" : "Annoncer"}</span>
             </Link>
           </div>
         </>

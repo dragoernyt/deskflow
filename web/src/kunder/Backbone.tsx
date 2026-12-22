@@ -1,0 +1,29 @@
+import { NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { KUNDE_ROLLER, useMe } from "../me";
+import Kundeliste from "./Kundeliste";
+import Kundekort from "./Kundekort";
+
+export default function Backbone() {
+  const { har, loading } = useMe();
+  if (loading) return <p className="muted">Indlæser …</p>;
+  const kunder = har(...KUNDE_ROLLER);
+
+  return (
+    <>
+      <nav className="undermenu">
+        <span className="undermenu-titel">Backbone</span>
+        {kunder && <NavLink to="/backbone/kunder">Kunder</NavLink>}
+      </nav>
+      <Routes>
+        <Route index element={kunder ? <Navigate to="kunder" replace /> : <KommerSnart />} />
+        {kunder && <Route path="kunder" element={<Kundeliste />} />}
+        {kunder && <Route path="kunder/:id" element={<Kundekort />} />}
+        <Route path="*" element={<Navigate to="/backbone" replace />} />
+      </Routes>
+    </>
+  );
+}
+
+function KommerSnart() {
+  return <p className="muted">Her kommer din del af Backbone, fx rettighedsskemaet eller grafikerlisten. Den bygges i et senere trin.</p>;
+}

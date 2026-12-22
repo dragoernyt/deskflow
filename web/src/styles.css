@@ -173,3 +173,74 @@ label.inline { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9re
 @media (max-width: 1024px) {
   .table th { font-size: 0.72rem; }
 }
+
+/* ── Backbone og kunder ── */
+.undermenu { display: flex; align-items: center; gap: 1.2rem; margin: -0.5rem 0 1.2rem; padding-bottom: 0.6rem; border-bottom: 1px solid var(--line); }
+.undermenu a { color: var(--muted); text-decoration: none; font-weight: 600; }
+.undermenu a.active { color: var(--ink); border-bottom: 2px solid var(--accent); padding-bottom: 0.45rem; margin-bottom: -0.65rem; }
+.undermenu-titel { font-weight: 700; color: var(--accent); }
+.faner { display: flex; gap: 1.2rem; border-bottom: 1px solid var(--line); margin: 0.5rem 0 1rem; }
+.faner a { padding: 0.5rem 0; color: var(--muted); text-decoration: none; font-weight: 600; }
+.faner a.active { color: var(--ink); border-bottom: 2px solid var(--accent); }
+.filtre { display: flex; flex-direction: column; gap: 0.7rem; }
+.soeg { width: 100%; font-size: 1rem; padding: 0.6rem 0.8rem; }
+.table.klikbar tbody tr { cursor: pointer; }
+.table.klikbar tbody tr:hover td { background: #f8faff; }
+.maerke { display: inline-block; font-size: 0.72rem; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0.05rem 0.5rem; margin-left: 0.4rem; vertical-align: middle; }
+.maerke.blaa { color: var(--accent); border-color: #c7d7fe; background: #eef3ff; }
+a.btn { text-decoration: none; display: inline-block; text-align: center; }
+.kun-mobil-blok { display: none; }
+
+.kundehoved { align-items: baseline; margin-bottom: 0.8rem; }
+.kundehoved h1 { margin: 0; }
+.kort-gitter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.kort-gitter h2 { margin: 0 0 0.8rem; font-size: 1.05rem; }
+.form-gitter { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem 0.9rem; }
+.form-gitter > h2 { grid-column: 1 / -1; }
+.form-gitter label, .feltnavn { display: block; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-bottom: 0.6rem; }
+.form-gitter label input:not([type=checkbox]), .form-gitter label select, .form-gitter label textarea { display: block; width: 100%; margin-top: 0.2rem; color: var(--ink); font-weight: 400; }
+.form-gitter label .row input:not([type=checkbox]) { flex: 1; }
+.form-gitter .bred { grid-column: 1 / -1; }
+.form-gitter.indrykket { border-left: 3px solid var(--line); padding-left: 0.9rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.3rem 0 0.6rem; }
+.chip { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.82rem; font-weight: 500; color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 0.2rem 0.65rem; cursor: pointer; background: #fff; }
+.chip input { width: 0.9rem; height: 0.9rem; margin: 0; }
+.chip.valgt { background: #eef3ff; border-color: #c7d7fe; color: var(--accent); }
+.kontakt, .rabat { border: 1px solid var(--line); border-radius: 10px; padding: 0.8rem; margin-bottom: 0.7rem; }
+.kontakt.ny, .rabat.ny { border-color: #12b76a; }
+.kontakt.slettes, .rabat.slettes { border-color: var(--error); background: #fef3f2; opacity: 0.8; }
+.rabat input[type=range] { flex: 1; }
+.procent { min-width: 3.5rem; text-align: right; font-size: 1.1rem; }
+.ny-note textarea { width: 100%; margin-bottom: 0.5rem; }
+.ny-note { border-bottom: 1px solid var(--line); padding-bottom: 0.8rem; margin-bottom: 0.4rem; }
+.journal { list-style: none; margin: 0; padding: 0; }
+.journal li { padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
+.journal li.salg { border-left: 3px solid #c7d7fe; padding-left: 0.6rem; }
+.journaltekst { white-space: pre-wrap; margin: 0.25rem 0; }
+.paamind { color: var(--warn); font-weight: 600; }
+.valgliste { list-style: none; margin: 0; padding: 0; }
+.valgliste li { display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.4rem; border-radius: 6px; }
+.valgliste li input:not([type=checkbox]) { flex: 1; }
+.valgliste li.ny { background: #ecfdf3; } .valgliste li.aendret { background: #eef3ff; }
+.valgliste li.slettes { background: #fef3f2; } .valgliste li.slettes input { text-decoration: line-through; }
+.flyt { display: flex; flex-direction: column; line-height: 1; } .flyt button { font-size: 0.7rem; padding: 0.1rem; }
+
+@media (max-width: 1024px) {
+  .kort-gitter { grid-template-columns: 1fr; }
+}
+@media (max-width: 599px) {
+  .form-gitter { grid-template-columns: 1fr; }
+  .kun-mobil-blok { display: block; }
+  .table.kort td.kun-stor-celle { display: none; }
+  .table.kort td.kort-titel .kundenavn { font-weight: 600; text-decoration: none; color: var(--ink); }
+  .undermenu { margin-top: 0; }
+  .kundehoved h1 { flex-basis: 100%; }
+}
+input[type=checkbox], input[type=radio], input[type=range] { padding: 0; }
+.chip input[type=checkbox] { margin: 0 0.1rem 0 0; }
+.hurtig { display: inline-flex; gap: 0.5rem; margin-left: auto; }
+.btn-lille { font-size: 0.85rem; font-weight: 600; text-decoration: none; border: 1px solid var(--accent); color: var(--accent); border-radius: 999px; padding: 0.25rem 0.9rem; }
+/* Mobil og tablet: kontaktpersoner, salg og journal før stamdata */
+@media (max-width: 1024px) {
+  .kort-gitter > div:nth-child(2) { order: -1; }
+}

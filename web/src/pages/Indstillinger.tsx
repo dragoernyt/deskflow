@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../supabase";
 import { UGEDAGE, datoKort, fraInput, tidspunkt, tilInput } from "../format";
 import GemBar from "../GemBar";
+import IndstillingerFaner from "./IndstillingerFaner";
 
 type Publikation = {
   id: string; kode: string; navn: string; type: string; har_print: boolean;
@@ -244,6 +245,7 @@ export default function Indstillinger() {
   return (
     <>
       <h1>Indstillinger</h1>
+      <IndstillingerFaner />
       <p className="muted">Kun administratorer kan se og ændre indstillinger. Ændringer gemmes først, når du trykker <strong>Gem ændringer</strong>.</p>
 
       <h2>Publikationer</h2>

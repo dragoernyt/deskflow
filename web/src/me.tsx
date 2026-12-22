@@ -13,7 +13,7 @@ export type Profil = {
 
 export type Rolle =
   | "administrator" | "redaktor" | "saelger" | "journalist"
-  | "korrekturlaeser" | "layouter" | "moderator";
+  | "korrekturlaeser" | "layouter" | "moderator" | "ekstern_grafiker";
 
 type MeState = {
   profil: Profil | null;
@@ -63,5 +63,14 @@ export function MeProvider({ children }: { children: ReactNode }) {
 
 export const useMe = () => useContext(MeContext);
 
-/** Har brugeren mindst én rolle ud over Moderator? */
-export const erIntern = (roller: Rolle[]) => roller.some((r) => r !== "moderator");
+/** Har brugeren mindst én rolle ud over Moderator og Ekstern grafiker? */
+export const erIntern = (roller: Rolle[]) => roller.some((r) => r !== "moderator" && r !== "ekstern_grafiker");
+
+export const ROLLENAVNE: Record<Rolle, string> = {
+  administrator: "Administrator", redaktor: "Redaktør", saelger: "Sælger", journalist: "Journalist",
+  korrekturlaeser: "Korrekturlæser", layouter: "Layouter", moderator: "Moderator", ekstern_grafiker: "Ekstern grafiker",
+};
+
+/** Samme regler som i databasen */
+export const KUNDE_ROLLER: Rolle[] = ["administrator", "saelger", "redaktor", "layouter"];
+export const SALG_ROLLER: Rolle[] = ["administrator", "saelger", "redaktor"];
