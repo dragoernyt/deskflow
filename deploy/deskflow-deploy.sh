@@ -83,7 +83,10 @@ status() {
 db_url() {
   local f="$ENVDIR/$1-db.env"
   [[ -f "$f" ]] || die "Filen $f med databaseforbindelsen findes ikke. Se deploy/README.md."
-  ( set -a; . "$f"; set +a; [[ -n "${DATABASE_URL:-}" ]] || die "DATABASE_URL mangler i $f."; echo "$DATABASE_URL" )
+  # Læses som ren tekst (ikke som shell), så specialtegn i adgangskoden ikke giver problemer
+  local url; url="$(sed -n 's/^DATABASE_URL=//p' "$f" | head -n1 | sed "s/^[\"']//; s/[\"']$//")"
+  [[ -n "$url" ]] || die "DATABASE_URL mangler i $f."
+  echo "$url"
 }
 
 psql_db() { PGCONNECT_TIMEOUT=15 psql "$DB" -X -q -v ON_ERROR_STOP=1 "$@"; }
