@@ -1,0 +1,26 @@
+import { Link } from "react-router-dom";
+
+const PUNKTER = [
+  { til: "/indstillinger/udgaver", navn: "Publikationer og udgaver", tekst: "Udgivelsesdag, deadline, sideformat, udgaver og tillæg" },
+  { til: "/indstillinger/priser", navn: "Priser", tekst: "mm-priser pr. placering, særpriser, priser for en udgave og prøv en pris" },
+  { til: "/indstillinger/sider", navn: "Sider", tekst: "Sidenavne som Kommunesiden og Kirkesiden, og hvor i avisen de ligger" },
+  { til: "/indstillinger/rabatter", navn: "Rabatter", tekst: "Rabataftaler, kvantumrabat og hvordan rabatter kombineres" },
+  { til: "/indstillinger/lister", navn: "Valglister", tekst: "Brancher, anledninger og hvordan kunden kom til os" },
+];
+
+export default function IndstillingerMenu() {
+  return (
+    <>
+      <h1>Indstillinger</h1>
+      <p className="muted">Kun administratorer kan se og ændre indstillinger.</p>
+      <div className="tiles">
+        {PUNKTER.map((p) => (
+          <Link key={p.til} to={p.til} className="tile">
+            <span className="tile-title">{p.navn}</span>
+            <span className="tile-text">{p.tekst}</span>
+          </Link>
+        ))}
+      </div>
+    </>
+  );
+}

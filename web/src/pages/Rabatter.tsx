@@ -5,6 +5,13 @@ import IndstillingerFaner from "./IndstillingerFaner";
 import { trinProcent, type Trin } from "../kunder/typer";
 
 type Raekke = Trin & { ny?: boolean; nyProcent: string; nyFra: string };
+type Kvantum = { id: string; navn: string; fra_andel: number; rabat: number; aktiv: boolean; ny?: boolean };
+const kvAendret = (a: Kvantum, b: Kvantum) => a.navn !== b.navn || a.fra_andel !== b.fra_andel || a.rabat !== b.rabat || a.aktiv !== b.aktiv;
+const REGLER = [
+  { v: "sum", t: "Lægges sammen", eks: "25 % + 20 % = 45 % rabat" },
+  { v: "efter_hinanden", t: "Efter hinanden (rabat på rabat)", eks: "først 25 %, så 20 % af resten = 40 % rabat" },
+  { v: "stoerste", t: "Kun den største gælder", eks: "25 % og 20 % giver 25 % rabat" },
+];
 const idag = () => new Date().toISOString().slice(0, 10);
 const forste = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 1).toLocaleDateString("sv-SE"); };
 const aendret = (a: Raekke, b: Raekke) =>
@@ -15,6 +22,11 @@ const datoTekst = (d: string) => d <= "2000-01-01" ? "fra start" : new Date(d + 
 export default function Rabatter() {
   const [orig, setOrig] = useState<Raekke[]>([]);
   const [rows, setRows] = useState<Raekke[]>([]);
+  const [kvOrig, setKvOrig] = useState<Kvantum[]>([]);
+  const [kv, setKv] = useState<Kvantum[]>([]);
+  const [kvSlet, setKvSlet] = useState<Set<string>>(new Set());
+  const [regelOrig, setRegelOrig] = useState("sum");
+  const [regel, setRegel] = useState("sum");
   const [gemmer, setGemmer] = useState(false);
   const [besked, setBesked] = useState<{ tekst: string; fejl: boolean } | null>(null);
 
@@ -23,13 +35,25 @@ export default function Rabatter() {
     if (error) { setBesked({ tekst: "Kunne ikke hente rabattrinene.", fejl: true }); return; }
     const l = (data as Trin[]).map((t) => ({ ...t, satser: t.satser.map((s) => ({ ...s, procent: Number(s.procent) })), nyProcent: "", nyFra: forste() }));
     setOrig(l); setRows(l);
+    const [k, pi] = await Promise.all([
+      supabase.from("kvantumtrin").select("*").order("fra_andel"),
+      supabase.from("prisindstillinger").select("rabat_kombination").eq("id", 1).maybeSingle(),
+    ]);
+    const kl = ((k.data ?? []) as Kvantum[]).map((x) => ({ ...x, fra_andel: Number(x.fra_andel), rabat: Number(x.rabat) }));
+    setKvOrig(kl); setKv(kl); setKvSlet(new Set());
+    const r = (pi.data as { rabat_kombination: string } | null)?.rabat_kombination ?? "sum";
+    setRegelOrig(r); setRegel(r);
   }, []);
   useEffect(() => { hent(); }, [hent]);
 
   const o = useMemo(() => new Map(orig.map((r) => [r.id, r])), [orig]);
   const nye = rows.filter((r) => r.ny);
   const rettede = rows.filter((r) => !r.ny && o.has(r.id) && aendret(o.get(r.id)!, r));
-  const antal = nye.length + rettede.length;
+  const kvO = useMemo(() => new Map(kvOrig.map((r) => [r.id, r])), [kvOrig]);
+  const kvNye = kv.filter((r) => r.ny);
+  const kvRettede = kv.filter((r) => !r.ny && !kvSlet.has(r.id) && kvO.has(r.id) && kvAendret(kvO.get(r.id)!, r));
+  const antal = nye.length + rettede.length + kvNye.length + kvRettede.length + kvSlet.size + (regel !== regelOrig ? 1 : 0);
+  const retKv = (id: string, ae: Partial<Kvantum>) => { setBesked(null); setKv((l) => l.map((r) => (r.id === id ? { ...r, ...ae } : r))); };
   const ret = (id: string, ae: Partial<Raekke>) => { setBesked(null); setRows((l) => l.map((r) => (r.id === id ? { ...r, ...ae } : r))); };
 
   async function gem() {
@@ -40,9 +64,29 @@ export default function Rabatter() {
       }
       if (r.ny && r.nyProcent === "") { setBesked({ tekst: `Skriv en rabat i procent for "${r.navn}".`, fejl: true }); return; }
     }
+    for (const r of [...kvNye, ...kvRettede]) {
+      if (!r.navn.trim()) { setBesked({ tekst: "Alle kvantumtrin skal have et navn.", fejl: true }); return; }
+      if (!(r.fra_andel > 0) || r.rabat < 0 || r.rabat > 100) { setBesked({ tekst: `Tjek tallene for "${r.navn}". Andelen skal være over 0, og rabatten mellem 0 og 100 %.`, fejl: true }); return; }
+    }
     setGemmer(true);
     let fejl: string | null = null;
-    for (const r of rettede) {
+    if (regel !== regelOrig) {
+      const { error } = await supabase.from("prisindstillinger").update({ rabat_kombination: regel, opdateret: new Date().toISOString() }).eq("id", 1);
+      if (error) fejl = "Reglen for at kombinere rabatter kunne ikke gemmes.";
+    }
+    if (!fejl && kvSlet.size) {
+      const { error } = await supabase.from("kvantumtrin").delete().in("id", [...kvSlet]);
+      if (error) fejl = "Et kvantumtrin kunne ikke slettes.";
+    }
+    for (const r of fejl ? [] : kvRettede) {
+      const { error } = await supabase.from("kvantumtrin").update({ navn: r.navn.trim(), fra_andel: r.fra_andel, rabat: r.rabat, aktiv: r.aktiv }).eq("id", r.id);
+      if (error) { fejl = "Et kvantumtrin kunne ikke gemmes."; break; }
+    }
+    if (!fejl && kvNye.length) {
+      const { error } = await supabase.from("kvantumtrin").insert(kvNye.map((r) => ({ navn: r.navn.trim(), fra_andel: r.fra_andel, rabat: r.rabat, aktiv: r.aktiv })));
+      if (error) fejl = "Det nye kvantumtrin kunne ikke gemmes.";
+    }
+    for (const r of fejl ? [] : rettede) {
       const { error } = await supabase.from("rabattrin").update({
         navn: r.navn.trim(), antal_indrykninger: r.antal_indrykninger, periode_maaneder: r.periode_maaneder, aktiv: r.aktiv, raekkefoelge: r.raekkefoelge,
       }).eq("id", r.id);
@@ -68,8 +112,9 @@ export default function Rabatter() {
 
   return (
     <>
-      <h1>Indstillinger</h1>
       <IndstillingerFaner />
+      <h1>Rabatter</h1>
+      <h2>Rabataftaler</h2>
       <p className="muted">
         Rabataftaler, som sælgerne kan vælge på kundekortet. En ny rabat gælder fra den dato, du vælger. Uger før datoen og
         fakturaer, der allerede er lavet, ændres aldrig. Et trin, der ikke skal bruges mere, skjules ved at fjerne fluebenet i "Vises".
@@ -118,8 +163,46 @@ export default function Rabatter() {
         setRows((l) => [...l, { id: "ny-" + crypto.randomUUID(), navn: "", antal_indrykninger: null, periode_maaneder: 12, aktiv: true, ny: true,
           raekkefoelge: Math.max(0, ...l.map((x) => x.raekkefoelge)) + 1, satser: [], nyProcent: "", nyFra: idag() }]);
       }}>+ Tilføj trin</button></p>
+      <h2>Kvantumrabat</h2>
+      <p className="muted">Gives automatisk efter annoncens størrelse i forhold til en hel side (se sideformatet under Publikationer og udgaver). Den største trin, annoncen når, gælder. Gælder alle trykte annoncer, ikke online og SoMe.</p>
+      <div className="table-wrap">
+        <table className="table kort">
+          <thead><tr><th>Navn</th><th>Fra andel af en side</th><th>Rabat</th><th className="c">Vises</th><th /></tr></thead>
+          <tbody>
+            {[...kv].sort((a, b) => a.fra_andel - b.fra_andel).map((r) => (
+              <tr key={r.id} className={kvSlet.has(r.id) ? "slettes" : r.ny ? "ny" : kvO.has(r.id) && kvAendret(kvO.get(r.id)!, r) ? "aendret" : r.aktiv ? "" : "inaktiv"}>
+                <td className="kort-titel"><input value={r.navn} aria-label="Navn på kvantumtrin" onChange={(e) => retKv(r.id, { navn: e.target.value })} /></td>
+                <td data-label="Fra andel af en side" className="nowrap">fra <input type="number" min={1} max={1000} style={{ width: "4.5rem" }} value={r.fra_andel} aria-label="Fra procent af en side"
+                  onChange={(e) => retKv(r.id, { fra_andel: Number(e.target.value) })} /> %</td>
+                <td data-label="Rabat" className="nowrap"><input type="number" min={0} max={100} style={{ width: "4.5rem" }} value={r.rabat} aria-label="Kvantumrabat i procent"
+                  onChange={(e) => retKv(r.id, { rabat: Number(e.target.value) })} /> %</td>
+                <td className="c" data-label="Vises"><input type="checkbox" checked={r.aktiv} aria-label="Vises" onChange={(e) => retKv(r.id, { aktiv: e.target.checked })} /></td>
+                <td className="kort-handling">{r.ny
+                  ? <button className="btn-link small" onClick={() => setKv((l) => l.filter((x) => x.id !== r.id))}>Fjern</button>
+                  : <button className="btn-link small danger" onClick={() => {
+                      if (!kvSlet.has(r.id) && !window.confirm(`Er du helt sikker?\n\nKvantumtrinnet "${r.navn}" bliver slettet, når du trykker "Gem ændringer".`)) return;
+                      setBesked(null); setKvSlet((s) => { const z = new Set(s); if (z.has(r.id)) z.delete(r.id); else z.add(r.id); return z; });
+                    }}>{kvSlet.has(r.id) ? "Fortryd" : "Slet"}</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p><button className="btn-link" onClick={() => { setBesked(null); setKv((l) => [...l, { id: "ny-" + crypto.randomUUID(), navn: "", fra_andel: 75, rabat: 20, aktiv: true, ny: true }]); }}>+ Tilføj kvantumtrin</button></p>
+
+      <h2>Når en kunde både har rabat og får kvantumrabat</h2>
+      <div className="panel">
+        {REGLER.map((r) => (
+          <label key={r.v} className="radio-valg">
+            <input type="radio" name="kombination" checked={regel === r.v} onChange={() => { setBesked(null); setRegel(r.v); }} />
+            <span><strong>{r.t}</strong><br /><span className="muted small">Eksempel: {r.eks}</span></span>
+          </label>
+        ))}
+        <p className="muted small">Den samlede rabat bliver aldrig over 100 %. Rabataftaler og manuel rabat gælder ikke online og SoMe.</p>
+      </div>
+
       <GemBar antal={antal} gemmer={gemmer} besked={besked?.tekst ?? null} fejl={!!besked?.fejl}
-        onGem={gem} onFortryd={() => { setRows(orig); setBesked(null); }} />
+        onGem={gem} onFortryd={() => { setRows(orig); setKv(kvOrig); setKvSlet(new Set()); setRegel(regelOrig); setBesked(null); }} />
     </>
   );
 }

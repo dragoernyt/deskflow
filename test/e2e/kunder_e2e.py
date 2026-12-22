@@ -116,8 +116,8 @@ with sync_playwright() as p:
     tjek(sql("select s.initialer from kunder k join profiler s on s.id=k.saelger_id where k.navn='Ole Olsen'") == "TM", "Sælger sat til Thomas automatisk")
     # Rabattrin i Indstillinger: ny sats fra dato
     pg.goto("http://localhost:4173/indstillinger/rabatter"); pg.wait_for_timeout(900)
-    tjek(pg.locator("tbody tr").count() == 5, "Fem rabattrin vises")
-    rk = pg.locator("tbody tr").nth(1)
+    tjek(pg.locator("table").first.locator("tbody tr").count() == 5, "Fem rabattrin vises")
+    rk = pg.locator("table").first.locator("tbody tr").nth(1)
     rk.locator("input[aria-label='Ny rabat i procent']").fill("12"); rk.locator("input[aria-label='Ny rabat gælder fra']").fill("2027-07-01")
     pg.click("text=Gem ændringer"); pg.wait_for_timeout(1300)
     tjek(sql("select procent from rabattrin_satser s join rabattrin t on t.id=s.trin_id where t.navn='6 indrykninger' and gyldig_fra='2027-07-01'") == "12.0", "Ny sats 12 % fra 1/7 2027 gemt")

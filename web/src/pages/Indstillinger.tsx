@@ -8,10 +8,11 @@ type Publikation = {
   id: string; kode: string; navn: string; type: string; har_print: boolean;
   udgivelsesdag: number | null; deadline_ugedag: number | null;
   deadline_klokken: string | null; deadline_uger_foer: number;
+  spalter: number | null; sidehoejde_mm: number | null; standard_antal_sider: number;
 };
 type Udgave = {
   id: string; udgivelsesdato: string; deadline_afvigende: string | null;
-  aflyst: boolean; note: string; deadline: string | null; uge: number | null; ny?: boolean;
+  aflyst: boolean; note: string; deadline: string | null; uge: number | null; antal_sider: number | null; ny?: boolean;
 };
 type Tillaeg = {
   id: string; udgave_id: string; navn: string; deadline_afvigende: string | null;
@@ -19,8 +20,8 @@ type Tillaeg = {
 };
 
 const UGER_FOER = [{ v: 0, t: "samme uge" }, { v: 1, t: "ugen før" }, { v: 2, t: "2 uger før" }];
-const PUB_FELTER = ["udgivelsesdag", "deadline_ugedag", "deadline_klokken", "deadline_uger_foer"] as const;
-const UDG_FELTER = ["udgivelsesdato", "deadline_afvigende", "aflyst", "note"] as const;
+const PUB_FELTER = ["udgivelsesdag", "deadline_ugedag", "deadline_klokken", "deadline_uger_foer", "spalter", "sidehoejde_mm", "standard_antal_sider"] as const;
+const UDG_FELTER = ["udgivelsesdato", "deadline_afvigende", "aflyst", "note", "antal_sider"] as const;
 const TIL_FELTER = ["navn", "deadline_afvigende", "aflyst", "note"] as const;
 
 const klok = (t: string | null) => (t ?? "").slice(0, 5);
@@ -102,7 +103,7 @@ export default function Indstillinger() {
   const hentUdg = useCallback(async () => {
     if (!pubId) return;
     const { data, error } = await supabase.from("udgaver")
-      .select("id, udgivelsesdato, deadline_afvigende, aflyst, note, deadline, uge")
+      .select("id, udgivelsesdato, deadline_afvigende, aflyst, note, deadline, uge, antal_sider")
       .eq("publikation_id", pubId)
       .gte("udgivelsesdato", `${aar}-01-01`).lte("udgivelsesdato", `${aar}-12-31`)
       .order("udgivelsesdato");
@@ -166,7 +167,7 @@ export default function Indstillinger() {
     setBesked(null);
     setUdg((l) => [...l, {
       id: "ny-" + crypto.randomUUID(), udgivelsesdato: "", deadline_afvigende: null,
-      aflyst: false, note: "", deadline: null, uge: null, ny: true,
+      aflyst: false, note: "", deadline: null, uge: null, antal_sider: null, ny: true,
     }]);
   }
 
@@ -201,19 +202,20 @@ export default function Indstillinger() {
       const { error } = await supabase.from("publikationer").update({
         udgivelsesdag: p.udgivelsesdag, deadline_ugedag: p.deadline_ugedag,
         deadline_klokken: p.deadline_klokken, deadline_uger_foer: p.deadline_uger_foer,
+        spalter: p.spalter, sidehoejde_mm: p.sidehoejde_mm, standard_antal_sider: p.standard_antal_sider,
       }).eq("id", p.id);
       if (error) { fejl = error.message; break; }
     }
     for (const u of fejl ? [] : aendredeUdg) {
       const { error } = await supabase.from("udgaver").update({
-        udgivelsesdato: u.udgivelsesdato, deadline_afvigende: u.deadline_afvigende, aflyst: u.aflyst, note: u.note,
+        udgivelsesdato: u.udgivelsesdato, deadline_afvigende: u.deadline_afvigende, aflyst: u.aflyst, note: u.note, antal_sider: u.antal_sider,
       }).eq("id", u.id);
       if (error) { fejl = error.message; break; }
     }
     if (!fejl && nyeUdg.length) {
       const { error } = await supabase.from("udgaver").insert(nyeUdg.map((u) => ({
         publikation_id: pubId, udgivelsesdato: u.udgivelsesdato,
-        deadline_afvigende: u.deadline_afvigende, aflyst: u.aflyst, note: u.note,
+        deadline_afvigende: u.deadline_afvigende, aflyst: u.aflyst, note: u.note, antal_sider: u.antal_sider,
       })));
       if (error) fejl = error.message;
     }
@@ -244,8 +246,8 @@ export default function Indstillinger() {
 
   return (
     <>
-      <h1>Indstillinger</h1>
       <IndstillingerFaner />
+      <h1>Publikationer og udgaver</h1>
       <p className="muted">Kun administratorer kan se og ændre indstillinger. Ændringer gemmes først, når du trykker <strong>Gem ændringer</strong>.</p>
 
       <h2>Publikationer</h2>
@@ -270,7 +272,19 @@ export default function Indstillinger() {
               {UGER_FOER.map((u) => <option key={u.v} value={u.v}>{u.t}</option>)}
             </select>
           </div>
-          <p className="muted small">Gælder alle udgaver uden afvigende deadline. "Udkommer" bruges, når der oprettes udgaver for et nyt år.</p>
+          <div className="row wrap" style={{ marginTop: "0.6rem" }}>
+            <label className="inline">Sideformat
+              <input type="number" min={1} max={20} style={{ width: "4rem" }} value={p.spalter ?? ""} aria-label="Spalter"
+                onChange={(e) => retPub(p.id, { spalter: e.target.value ? Number(e.target.value) : null })} /> spalter ×
+              <input type="number" min={50} max={1000} style={{ width: "5rem" }} value={p.sidehoejde_mm ?? ""} aria-label="Sidehøjde i mm"
+                onChange={(e) => retPub(p.id, { sidehoejde_mm: e.target.value ? Number(e.target.value) : null })} /> mm
+            </label>
+            <label className="inline">Normalt antal sider
+              <input type="number" min={4} max={96} step={2} style={{ width: "4.5rem" }} value={p.standard_antal_sider}
+                onChange={(e) => retPub(p.id, { standard_antal_sider: Number(e.target.value) || 12 })} />
+            </label>
+          </div>
+          <p className="muted small">Deadline gælder alle udgaver uden afvigende deadline. "Udkommer" bruges, når der oprettes udgaver for et nyt år. Sideformatet bruges til at regne kvantumrabat ud (andel af en hel side).</p>
         </div>
       ) : (
         <div key={p.id} className="panel">
@@ -299,7 +313,7 @@ export default function Indstillinger() {
           <div className="table-wrap scroll">
             <table className="table kort">
               <thead>
-                <tr><th>Nr.</th><th>Udkommer</th><th>Deadline</th><th>Afvigende deadline</th><th className="c">Aflyst</th><th>Note</th><th /></tr>
+                <tr><th>Nr.</th><th>Udkommer</th><th>Sider</th><th>Deadline</th><th>Afvigende deadline</th><th className="c">Aflyst</th><th>Note</th><th /></tr>
               </thead>
               <tbody>
                 {udg.map((u) => {
@@ -317,6 +331,11 @@ export default function Indstillinger() {
                         <input type="date" value={u.udgivelsesdato} aria-label="Udgivelsesdato"
                           onChange={(e) => retUdg(u.id, { udgivelsesdato: e.target.value })} />
                         {u.udgivelsesdato && <div className="small muted">{datoKort(u.udgivelsesdato)}</div>}
+                      </td>
+                      <td data-label="Sider">
+                        <input type="number" min={4} max={96} step={2} style={{ width: "4.2rem" }} aria-label="Antal sider"
+                          value={u.antal_sider ?? ""} placeholder={String(aktivPub?.standard_antal_sider ?? 12)}
+                          onChange={(e) => retUdg(u.id, { antal_sider: e.target.value ? Number(e.target.value) : null })} />
                       </td>
                       <td className="nowrap" data-label="Deadline">{tidspunkt(deadline)}</td>
                       <td data-label="Afvigende deadline">
@@ -354,6 +373,7 @@ export default function Indstillinger() {
                             <input value={t.navn} placeholder="fx Havetillæg" aria-label="Tillæggets navn"
                               onChange={(e) => retTil(t.id, { navn: e.target.value })} />
                           </td>
+                          <td className="kort-skjul" />
                           <td className="nowrap" data-label="Deadline">{tidspunkt(t.deadline_afvigende ?? deadline)}</td>
                           <td data-label="Afvigende deadline">
                             <input type="datetime-local" value={tilInput(t.deadline_afvigende)} aria-label="Tillæggets afvigende deadline"

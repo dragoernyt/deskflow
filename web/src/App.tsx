@@ -12,6 +12,9 @@ import Indstillinger from "./pages/Indstillinger";
 import Aktivitet from "./pages/Aktivitet";
 import Valglister from "./pages/Valglister";
 import Rabatter from "./pages/Rabatter";
+import IndstillingerMenu from "./pages/IndstillingerMenu";
+import Priser from "./pages/Priser";
+import Sider from "./pages/Sider";
 import type { ReactNode } from "react";
 
 function Kraever({ roller, children }: { roller: Rolle[]; children: ReactNode }) {
@@ -44,7 +47,10 @@ export default function App() {
           <Route path="backbone/*" element={<Backbone />} />
           <Route path="profil" element={<MinProfil />} />
           <Route path="administration" element={<Kraever roller={["administrator"]}><Administration /></Kraever>} />
-          <Route path="indstillinger" element={<Kraever roller={["administrator"]}><Indstillinger /></Kraever>} />
+          <Route path="indstillinger" element={<Kraever roller={["administrator"]}><IndstillingerMenu /></Kraever>} />
+          <Route path="indstillinger/udgaver" element={<Kraever roller={["administrator"]}><Indstillinger /></Kraever>} />
+          <Route path="indstillinger/priser" element={<Kraever roller={["administrator"]}><Priser /></Kraever>} />
+          <Route path="indstillinger/sider" element={<Kraever roller={["administrator"]}><Sider /></Kraever>} />
           <Route path="indstillinger/rabatter" element={<Kraever roller={["administrator"]}><Rabatter /></Kraever>} />
           <Route path="indstillinger/lister" element={<Kraever roller={["administrator"]}><Valglister /></Kraever>} />
           <Route path="aktivitet" element={<Kraever roller={["administrator"]}><Aktivitet /></Kraever>} />

@@ -70,8 +70,8 @@ export default function Valglister() {
 
   return (
     <>
-      <h1>Indstillinger</h1>
       <IndstillingerFaner />
+      <h1>Valglister</h1>
       <p className="muted">Faste valg på kundekortet. Et punkt, der ikke længere skal bruges, kan skjules ved at fjerne fluebenet i "Vises". Kunder, der har det, beholder det.</p>
       {LISTER.map((L) => {
         const l = rows.filter((r) => r.liste === L.liste).sort((a, b) => a.raekkefoelge - b.raekkefoelge);

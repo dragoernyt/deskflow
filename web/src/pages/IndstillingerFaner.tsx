@@ -1,11 +1,6 @@
-import { NavLink } from "react-router-dom";
+import { Link } from "react-router-dom";
 
+/** Tilbage-link øverst på hver indstillingsside */
 export default function IndstillingerFaner() {
-  return (
-    <nav className="faner">
-      <NavLink to="/indstillinger" end>Publikationer og udgaver</NavLink>
-      <NavLink to="/indstillinger/rabatter">Rabatter</NavLink>
-      <NavLink to="/indstillinger/lister">Valglister</NavLink>
-    </nav>
-  );
+  return <p className="tilbage"><Link to="/indstillinger">← Indstillinger</Link></p>;
 }
