@@ -295,7 +295,7 @@ export default function Indstillinger() {
           <p className="muted">Ingen udgaver i {aar}.</p>
         ) : (
           <div className="table-wrap scroll">
-            <table className="table">
+            <table className="table kort">
               <thead>
                 <tr><th>Nr.</th><th>Udkommer</th><th>Deadline</th><th>Afvigende deadline</th><th className="c">Aflyst</th><th>Note</th><th /></tr>
               </thead>
@@ -310,28 +310,28 @@ export default function Indstillinger() {
                   return (
                     <Fragment key={u.id}>
                     <tr className={slet.has(u.id) ? "slettes" : u.ny ? "ny" : aendret ? "aendret" : u.aflyst ? "inaktiv" : u.deadline_afvigende ? "afviger" : ""}>
-                      <td className="nowrap"><strong>{numre.get(u.id) ?? "–"}</strong></td>
-                      <td>
+                      <td className="nowrap kort-titel"><strong>{numre.get(u.id) ?? "–"}</strong></td>
+                      <td data-label="Udkommer">
                         <input type="date" value={u.udgivelsesdato} aria-label="Udgivelsesdato"
                           onChange={(e) => retUdg(u.id, { udgivelsesdato: e.target.value })} />
                         {u.udgivelsesdato && <div className="small muted">{datoKort(u.udgivelsesdato)}</div>}
                       </td>
-                      <td className="nowrap">{tidspunkt(deadline)}</td>
-                      <td>
+                      <td className="nowrap" data-label="Deadline">{tidspunkt(deadline)}</td>
+                      <td data-label="Afvigende deadline">
                         <input type="datetime-local" value={tilInput(u.deadline_afvigende)} aria-label="Afvigende deadline"
                           onChange={(e) => retUdg(u.id, { deadline_afvigende: fraInput(e.target.value) })} />
                         {u.deadline_afvigende && (
                           <button className="btn-link small" onClick={() => retUdg(u.id, { deadline_afvigende: null })}>Nulstil</button>
                         )}
                       </td>
-                      <td className="c">
+                      <td className="c" data-label="Aflyst">
                         <input type="checkbox" checked={u.aflyst} aria-label="Aflyst" onChange={(e) => retUdg(u.id, { aflyst: e.target.checked })} />
                       </td>
-                      <td>
+                      <td data-label="Note">
                         <input value={u.note} placeholder="fx Påske" aria-label="Note" onChange={(e) => retUdg(u.id, { note: e.target.value })} />
                         {u.ny && <button className="btn-link small" onClick={() => setUdg((l) => l.filter((x) => x.id !== u.id))}>Fjern</button>}
                       </td>
-                      <td className="nowrap">
+                      <td className="nowrap kort-handling">
                         <button className="btn-link small" disabled={!!u.ny || slet.has(u.id)}
                           title={u.ny ? "Gem udgaven først" : "Tilføj et tillæg til denne udgave"}
                           onClick={() => tilfoejTillaeg(u.id)}>+ Tillæg</button>
@@ -346,27 +346,27 @@ export default function Indstillinger() {
                       const tAendret = !t.ny && tOrig.has(t.id) && tilAendret(tOrig.get(t.id)!, t);
                       return (
                         <tr key={t.id} className={`tillaeg ${tilSlettes(t) ? "slettes" : t.ny ? "ny" : tAendret ? "aendret" : t.aflyst ? "inaktiv" : t.deadline_afvigende ? "afviger" : ""}`}>
-                          <td />
-                          <td>
+                          <td className="kort-skjul" />
+                          <td className="kort-titel">
                             <span className="small muted">Tillæg</span>
                             <input value={t.navn} placeholder="fx Havetillæg" aria-label="Tillæggets navn"
                               onChange={(e) => retTil(t.id, { navn: e.target.value })} />
                           </td>
-                          <td className="nowrap">{tidspunkt(t.deadline_afvigende ?? deadline)}</td>
-                          <td>
+                          <td className="nowrap" data-label="Deadline">{tidspunkt(t.deadline_afvigende ?? deadline)}</td>
+                          <td data-label="Afvigende deadline">
                             <input type="datetime-local" value={tilInput(t.deadline_afvigende)} aria-label="Tillæggets afvigende deadline"
                               onChange={(e) => retTil(t.id, { deadline_afvigende: fraInput(e.target.value) })} />
                             {t.deadline_afvigende && (
                               <button className="btn-link small" onClick={() => retTil(t.id, { deadline_afvigende: null })}>Samme som avisen</button>
                             )}
                           </td>
-                          <td className="c">
+                          <td className="c" data-label="Aflyst">
                             <input type="checkbox" checked={t.aflyst} aria-label="Tillæg aflyst" onChange={(e) => retTil(t.id, { aflyst: e.target.checked })} />
                           </td>
-                          <td>
+                          <td data-label="Note">
                             <input value={t.note} aria-label="Note til tillæg" onChange={(e) => retTil(t.id, { note: e.target.value })} />
                           </td>
-                          <td>
+                          <td className="kort-handling">
                             {t.ny && <button className="btn-link small" onClick={() => setTil((l) => l.filter((x) => x.id !== t.id))}>Fjern</button>}
                             {!t.ny && !slet.has(t.udgave_id) && (
                               <button className="btn-link small danger" onClick={() => markerTillaeg(t)}>

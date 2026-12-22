@@ -91,7 +91,7 @@ export default function Administration() {
         Studios administration (eller Supabase i testprojektet) og dukker op her, når de er oprettet.
       </p>
       <div className="table-wrap scroll">
-        <table className="table">
+        <table className="table kort">
           <thead>
             <tr>
               <th>Navn</th><th>Init.</th>
@@ -104,12 +104,12 @@ export default function Administration() {
               const aendret = erAendret(orig.get(b.id) ?? b, b);
               return (
                 <tr key={b.id} className={aendret ? "aendret" : b.aktiv ? "" : "inaktiv"}>
-                  <td>{b.fulde_navn || <span className="muted">(intet navn)</span>}
+                  <td className="kort-titel">{b.fulde_navn || <span className="muted">(intet navn)</span>}
                     {b.id === mig?.id && <span className="muted small"> (dig)</span>}
                     <div className="small muted">{b.email}</div></td>
-                  <td>{b.initialer}</td>
+                  <td data-label="Initialer">{b.initialer}</td>
                   {roller.map((r) => (
-                    <td key={r.kode} className="c">
+                    <td key={r.kode} className="c" data-label={r.navn}>
                       <input type="checkbox" aria-label={`${r.navn} for ${b.fulde_navn || b.email}`}
                         checked={b.roller.includes(r.kode)}
                         onChange={(e) => ret(b.id, (x) => ({
@@ -117,9 +117,9 @@ export default function Administration() {
                         }))} />
                     </td>
                   ))}
-                  <td className="c"><input type="checkbox" checked={b.aktiv} aria-label={`Aktiv: ${b.fulde_navn || b.email}`}
+                  <td className="c" data-label="Aktiv"><input type="checkbox" checked={b.aktiv} aria-label={`Aktiv: ${b.fulde_navn || b.email}`}
                     onChange={(e) => ret(b.id, (x) => ({ ...x, aktiv: e.target.checked }))} /></td>
-                  <td><button className="btn-link" onClick={() => setRedigerId(b.id)}>Ret</button></td>
+                  <td className="kort-handling"><button className="btn-link" onClick={() => setRedigerId(b.id)}>Ret navn og signatur</button></td>
                 </tr>
               );
             })}

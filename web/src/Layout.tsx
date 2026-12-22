@@ -1,4 +1,5 @@
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { displayName, useAuth } from "./auth";
 import { useMe } from "./me";
 import { deskflowEnv, supabase } from "./supabase";
@@ -6,25 +7,42 @@ import { deskflowEnv, supabase } from "./supabase";
 export default function Layout() {
   const { session } = useAuth();
   const { profil, har } = useMe();
+  const [aaben, setAaben] = useState(false);
+  const { pathname } = useLocation();
   const navn = profil?.fulde_navn || (session ? displayName(session) : "");
+
+  // Luk mobilmenuen, når man har valgt en side
+  useEffect(() => setAaben(false), [pathname]);
+
+  const links = har("administrator") && (
+    <>
+      <NavLink to="/administration">Administration</NavLink>
+      <NavLink to="/indstillinger">Indstillinger</NavLink>
+      <NavLink to="/aktivitet">Aktivitet</NavLink>
+    </>
+  );
+
   return (
     <div className="app">
       <header className="topbar">
         <Link to="/" className="brand">Deskflow</Link>
         {deskflowEnv !== "prod" && <span className="env-badge">{deskflowEnv.toUpperCase()}</span>}
-        <nav className="nav">
-          {har("administrator") && (
-            <>
-              <NavLink to="/administration">Administration</NavLink>
-              <NavLink to="/indstillinger">Indstillinger</NavLink>
-              <NavLink to="/aktivitet">Aktivitet</NavLink>
-            </>
-          )}
-        </nav>
+        <nav className="nav kun-stor">{links}</nav>
         <div className="spacer" />
-        <NavLink to="/profil" className="user">{navn}</NavLink>
-        <button className="btn-link" onClick={() => supabase.auth.signOut()}>Log ud</button>
+        <NavLink to="/profil" className="user kun-stor">{navn}</NavLink>
+        <button className="btn-link kun-stor" onClick={() => supabase.auth.signOut()}>Log ud</button>
+        <button className="menu-knap kun-mobil" aria-expanded={aaben} aria-label="Menu" onClick={() => setAaben(!aaben)}>
+          {aaben ? "✕" : "☰"}
+        </button>
       </header>
+      {aaben && (
+        <nav className="mobilmenu kun-mobil">
+          <NavLink to="/" end>Forside</NavLink>
+          {links}
+          <NavLink to="/profil">Min profil <span className="muted small">· {navn}</span></NavLink>
+          <button className="btn-link" onClick={() => supabase.auth.signOut()}>Log ud</button>
+        </nav>
+      )}
       <main className="content">
         <Outlet />
       </main>

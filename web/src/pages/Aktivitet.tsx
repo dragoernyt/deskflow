@@ -58,15 +58,15 @@ export default function Aktivitet() {
       <p className="muted">De seneste 200 ændringer.</p>
       {fejl && <p className="error">{fejl}</p>}
       <div className="table-wrap scroll">
-        <table className="table">
+        <table className="table kort">
           <thead><tr><th>Tidspunkt</th><th>Hvem</th><th>Hvad</th><th>Ændring</th></tr></thead>
           <tbody>
             {linjer.map((l) => (
               <tr key={l.id}>
-                <td className="nowrap">{tidspunkt(l.tidspunkt)}</td>
-                <td>{l.bruger_id ? navne.get(l.bruger_id) ?? "?" : <span className="muted">System</span>}</td>
-                <td>{TABELNAVN[l.tabel] ?? l.tabel} {HANDLING[l.handling]}: {beskriv(l, navne)}</td>
-                <td className="small muted">{felter(l)}</td>
+                <td className="nowrap kort-titel">{tidspunkt(l.tidspunkt)}</td>
+                <td data-label="Hvem">{l.bruger_id ? navne.get(l.bruger_id) ?? "?" : <span className="muted">System</span>}</td>
+                <td data-label="Hvad">{TABELNAVN[l.tabel] ?? l.tabel} {HANDLING[l.handling]}: {beskriv(l, navne)}</td>
+                <td className="small muted" data-label="Ændring">{felter(l)}</td>
               </tr>
             ))}
           </tbody>

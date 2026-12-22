@@ -3,6 +3,11 @@ import { useMe } from "../me";
 import { supabase } from "../supabase";
 import GemBar from "../GemBar";
 
+const ROLLENAVNE: Record<string, string> = {
+  administrator: "Administrator", redaktor: "Redaktør", saelger: "Sælger", journalist: "Journalist",
+  korrekturlaeser: "Korrekturlæser", layouter: "Layouter", moderator: "Moderator",
+};
+
 export default function MinProfil() {
   const { profil, roller, reload } = useMe();
   const tom = { fulde_navn: "", initialer: "", signatur: "" };
@@ -33,7 +38,7 @@ export default function MinProfil() {
   return (
     <>
       <h1>Min profil</h1>
-      <p className="muted">{profil.email} · Roller: {roller.length ? roller.join(", ") : "ingen endnu"}</p>
+      <p className="muted">{profil.email} · Roller: {roller.length ? roller.map((r) => ROLLENAVNE[r] ?? r).join(", ") : "ingen endnu"}</p>
       <div className="panel form">
         <label>Navn<input value={form.fulde_navn} onChange={(e) => { setBesked(null); setForm({ ...form, fulde_navn: e.target.value }); }} /></label>
         <label>Initialer<input value={form.initialer} maxLength={5} onChange={(e) => { setBesked(null); setForm({ ...form, initialer: e.target.value }); }} /></label>
