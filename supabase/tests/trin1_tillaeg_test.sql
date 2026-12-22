@@ -59,3 +59,18 @@ do $$ begin assert (select count(*) from public.tillaeg) = 0, 'moderator ser ikk
 reset role;
 
 select 'TILLÆG-TESTS BESTÅET' as resultat;
+
+-- Sletning: sælger kan ikke, admin kan, tillæg følger med, og det logges
+select pg_temp.som('00000000-0000-0000-0000-00000000000b');
+delete from public.udgaver where udgivelsesdato = '2027-03-24';
+reset role;
+do $$ begin assert (select count(*) from public.udgaver where udgivelsesdato='2027-03-24') = 1, 'sælger kunne slette'; end $$;
+select pg_temp.som('00000000-0000-0000-0000-00000000000a');
+delete from public.udgaver where udgivelsesdato = '2027-03-24';
+do $$ begin
+  assert (select count(*) from public.udgaver where udgivelsesdato='2027-03-24') = 0, 'admin sletter';
+  assert (select count(*) from public.tillaeg) = 0, 'tillæg slettes med';
+  assert (select count(*) from public.aktivitetslog where handling='slettet' and tabel in ('udgaver','tillaeg')) = 2, 'sletning logges';
+end $$;
+reset role;
+select 'SLET-TESTS BESTÅET' as resultat;

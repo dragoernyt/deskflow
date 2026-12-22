@@ -85,3 +85,6 @@ label.inline { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9re
 .table tr.tillaeg td:nth-child(2) { padding-left: 1.4rem; }
 .table tr.tillaeg td:nth-child(2) input { width: 10rem; margin-left: 0.4rem; }
 .btn-link:disabled { color: var(--muted); cursor: not-allowed; }
+.table tr.slettes td { background: #fef3f2; color: var(--error); text-decoration: line-through; }
+.table tr.slettes td button { text-decoration: none; }
+.btn-link.danger { color: var(--error); margin-left: 0.6rem; }

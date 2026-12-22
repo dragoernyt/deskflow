@@ -70,6 +70,8 @@ function beregnDeadline(p: Publikation | undefined, dato: string) {
 }
 
 function fejltekst(msg: string) {
+  if (msg.includes("foreign key"))
+    return "En udgave har bookede annoncer og kan ikke slettes. Flyt eller aflys annoncerne først. Intet er slettet.";
   if (msg.includes("udgaver_publikation_id_udgivelsesdato_key") || msg.includes("duplicate key"))
     return "Der findes allerede en udgave på en af datoerne. Ret datoen, og prøv igen.";
   return "Noget kunne ikke gemmes. Siden er genindlæst, så du kan se, hvad der faktisk er gemt.";
@@ -84,6 +86,8 @@ export default function Indstillinger() {
   const [udg, setUdg] = useState<Udgave[]>([]);
   const [tilOrig, setTilOrig] = useState<Tillaeg[]>([]);
   const [til, setTil] = useState<Tillaeg[]>([]);
+  // Id'er på udgaver og tillæg, der er markeret til sletning (slettes først ved Gem)
+  const [slet, setSlet] = useState<Set<string>>(new Set());
   const [gemmer, setGemmer] = useState(false);
   const [besked, setBesked] = useState<{ tekst: string; fejl: boolean } | null>(null);
 
@@ -102,7 +106,7 @@ export default function Indstillinger() {
       .gte("udgivelsesdato", `${aar}-01-01`).lte("udgivelsesdato", `${aar}-12-31`)
       .order("udgivelsesdato");
     if (error) { setBesked({ tekst: "Kunne ikke hente udgaverne.", fejl: true }); return; }
-    setUdgOrig(data as Udgave[]); setUdg(data as Udgave[]);
+    setUdgOrig(data as Udgave[]); setUdg(data as Udgave[]); setSlet(new Set());
     const ids = (data as Udgave[]).map((u) => u.id);
     const t = ids.length
       ? await supabase.from("tillaeg").select("id, udgave_id, navn, deadline_afvigende, aflyst, note").in("udgave_id", ids).order("oprettet")
@@ -118,12 +122,17 @@ export default function Indstillinger() {
   const uOrig = useMemo(() => new Map(udgOrig.map((u) => [u.id, u])), [udgOrig]);
   const aendredePubs = pubs.filter((p) => pOrig.has(p.id) && pubAendret(pOrig.get(p.id)!, p));
   const nyeUdg = udg.filter((u) => u.ny);
-  const aendredeUdg = udg.filter((u) => !u.ny && uOrig.has(u.id) && udgAendret(uOrig.get(u.id)!, u));
+  const sletUdg = udg.filter((u) => slet.has(u.id));
+  const aendredeUdg = udg.filter((u) => !u.ny && !slet.has(u.id) && uOrig.has(u.id) && udgAendret(uOrig.get(u.id)!, u));
   const tOrig = useMemo(() => new Map(tilOrig.map((t) => [t.id, t])), [tilOrig]);
-  const nyeTil = til.filter((t) => t.ny);
-  const aendredeTil = til.filter((t) => !t.ny && tOrig.has(t.id) && tilAendret(tOrig.get(t.id)!, t));
-  const antal = aendredePubs.length + nyeUdg.length + aendredeUdg.length + nyeTil.length + aendredeTil.length;
-  const numre = useMemo(() => nummerering(udg), [udg]);
+  const tilSlettes = (t: Tillaeg) => slet.has(t.id) || slet.has(t.udgave_id);
+  const nyeTil = til.filter((t) => t.ny && !slet.has(t.udgave_id));
+  // Tillæg, der selv er markeret. Slettes udgaven, følger dens tillæg automatisk med i databasen.
+  const sletTil = til.filter((t) => slet.has(t.id) && !slet.has(t.udgave_id));
+  const aendredeTil = til.filter((t) => !t.ny && !tilSlettes(t) && tOrig.has(t.id) && tilAendret(tOrig.get(t.id)!, t));
+  const antal = aendredePubs.length + nyeUdg.length + aendredeUdg.length + sletUdg.length
+    + nyeTil.length + aendredeTil.length + sletTil.length;
+  const numre = useMemo(() => nummerering(udg.filter((u) => !slet.has(u.id))), [udg, slet]);
   const aktivPub = pubs.find((p) => p.id === pubId);
 
   const retPub = (id: string, ae: Partial<Publikation>) => { setBesked(null); setPubs((l) => l.map((p) => (p.id === id ? { ...p, ...ae } : p))); };
@@ -133,6 +142,23 @@ export default function Indstillinger() {
   function tilfoejTillaeg(udgaveId: string) {
     setBesked(null);
     setTil((l) => [...l, { id: "ny-" + crypto.randomUUID(), udgave_id: udgaveId, navn: "", deadline_afvigende: null, aflyst: false, note: "", ny: true }]);
+  }
+
+  function markerUdgave(u: Udgave) {
+    if (slet.has(u.id)) { setSlet((s) => { const n = new Set(s); n.delete(u.id); return n; }); return; }
+    const antalTil = til.filter((t) => t.udgave_id === u.id && !t.ny).length;
+    const hvad = `Udgave ${numre.get(u.id) ?? ""} (${datoKort(uOrig.get(u.id)?.udgivelsesdato ?? u.udgivelsesdato)})`
+      + (antalTil ? ` og ${antalTil} tillæg` : "");
+    if (!window.confirm(`Er du helt sikker?\n\n${hvad} bliver slettet, når du trykker "Gem ændringer".`)) return;
+    setBesked(null);
+    setSlet((s) => new Set(s).add(u.id));
+  }
+  function markerTillaeg(t: Tillaeg) {
+    if (slet.has(t.id)) { setSlet((s) => { const n = new Set(s); n.delete(t.id); return n; }); return; }
+    const navn = tOrig.get(t.id)?.navn || t.navn;
+    if (!window.confirm(`Er du helt sikker?\n\nTillægget "${navn}" bliver slettet, når du trykker "Gem ændringer".`)) return;
+    setBesked(null);
+    setSlet((s) => new Set(s).add(t.id));
   }
 
   function tilfoej() {
@@ -155,13 +181,22 @@ export default function Indstillinger() {
     if ([...nyeTil, ...aendredeTil].some((t) => !t.navn.trim())) {
       setBesked({ tekst: "Alle tillæg skal have et navn, fx Havetillæg.", fejl: true }); return;
     }
-    const datoer = udg.map((u) => u.udgivelsesdato);
+    const datoer = udg.filter((u) => !slet.has(u.id)).map((u) => u.udgivelsesdato);
     if (new Set(datoer).size !== datoer.length) {
       setBesked({ tekst: "To udgaver har samme dato. Ret den ene, og prøv igen.", fejl: true }); return;
     }
     setGemmer(true);
     let fejl: string | null = null;
-    for (const p of aendredePubs) {
+    // Sletninger først, så en dato kan genbruges af en anden udgave i samme gemning
+    if (sletTil.length) {
+      const { error } = await supabase.from("tillaeg").delete().in("id", sletTil.map((t) => t.id));
+      if (error) fejl = error.message;
+    }
+    if (!fejl && sletUdg.length) {
+      const { error } = await supabase.from("udgaver").delete().in("id", sletUdg.map((u) => u.id));
+      if (error) fejl = error.message;
+    }
+    for (const p of fejl ? [] : aendredePubs) {
       const { error } = await supabase.from("publikationer").update({
         udgivelsesdag: p.udgivelsesdag, deadline_ugedag: p.deadline_ugedag,
         deadline_klokken: p.deadline_klokken, deadline_uger_foer: p.deadline_uger_foer,
@@ -274,7 +309,7 @@ export default function Indstillinger() {
                   const tillaeg = til.filter((t) => t.udgave_id === u.id);
                   return (
                     <Fragment key={u.id}>
-                    <tr className={u.ny ? "ny" : aendret ? "aendret" : u.aflyst ? "inaktiv" : u.deadline_afvigende ? "afviger" : ""}>
+                    <tr className={slet.has(u.id) ? "slettes" : u.ny ? "ny" : aendret ? "aendret" : u.aflyst ? "inaktiv" : u.deadline_afvigende ? "afviger" : ""}>
                       <td className="nowrap"><strong>{numre.get(u.id) ?? "–"}</strong></td>
                       <td>
                         <input type="date" value={u.udgivelsesdato} aria-label="Udgivelsesdato"
@@ -297,15 +332,20 @@ export default function Indstillinger() {
                         {u.ny && <button className="btn-link small" onClick={() => setUdg((l) => l.filter((x) => x.id !== u.id))}>Fjern</button>}
                       </td>
                       <td className="nowrap">
-                        <button className="btn-link small" disabled={!!u.ny}
+                        <button className="btn-link small" disabled={!!u.ny || slet.has(u.id)}
                           title={u.ny ? "Gem udgaven først" : "Tilføj et tillæg til denne udgave"}
                           onClick={() => tilfoejTillaeg(u.id)}>+ Tillæg</button>
+                        {!u.ny && (
+                          <button className="btn-link small danger" onClick={() => markerUdgave(u)}>
+                            {slet.has(u.id) ? "Fortryd sletning" : "Slet"}
+                          </button>
+                        )}
                       </td>
                     </tr>
                     {tillaeg.map((t) => {
                       const tAendret = !t.ny && tOrig.has(t.id) && tilAendret(tOrig.get(t.id)!, t);
                       return (
-                        <tr key={t.id} className={`tillaeg ${t.ny ? "ny" : tAendret ? "aendret" : t.aflyst ? "inaktiv" : t.deadline_afvigende ? "afviger" : ""}`}>
+                        <tr key={t.id} className={`tillaeg ${tilSlettes(t) ? "slettes" : t.ny ? "ny" : tAendret ? "aendret" : t.aflyst ? "inaktiv" : t.deadline_afvigende ? "afviger" : ""}`}>
                           <td />
                           <td>
                             <span className="small muted">Tillæg</span>
@@ -328,6 +368,11 @@ export default function Indstillinger() {
                           </td>
                           <td>
                             {t.ny && <button className="btn-link small" onClick={() => setTil((l) => l.filter((x) => x.id !== t.id))}>Fjern</button>}
+                            {!t.ny && !slet.has(t.udgave_id) && (
+                              <button className="btn-link small danger" onClick={() => markerTillaeg(t)}>
+                                {slet.has(t.id) ? "Fortryd sletning" : "Slet"}
+                              </button>
+                            )}
                           </td>
                         </tr>
                       );
@@ -342,7 +387,7 @@ export default function Indstillinger() {
       </div>
 
       <GemBar antal={antal} gemmer={gemmer} besked={besked?.tekst ?? null} fejl={!!besked?.fejl}
-        onGem={gem} onFortryd={() => { setPubs(pubOrig); setUdg(udgOrig); setTil(tilOrig); setBesked(null); }} />
+        onGem={gem} onFortryd={() => { setPubs(pubOrig); setUdg(udgOrig); setTil(tilOrig); setSlet(new Set()); setBesked(null); }} />
     </>
   );
 }
