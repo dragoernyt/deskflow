@@ -5,6 +5,8 @@
 #   deskflow-deploy test <gren>     Samme, men fra en bestemt gren
 #   deskflow-deploy rollback test   Går tilbage til den forrige version
 #   deskflow-deploy status test     Viser hvilken version der kører, og de gemte versioner
+#   deskflow-deploy migrate test    Kører nye databaseændringer (supabase/migrations) mod test
+#   deskflow-deploy migrate-status test   Viser hvilke databaseændringer der mangler
 #
 # Hver version gemmes i sin egen mappe. Den aktive version er et link, der skiftes på én gang,
 # så siden aldrig er halvt opdateret. De seneste 5 versioner gemmes.
@@ -77,9 +79,55 @@ status() {
   done
 }
 
+# ── Databaseændringer ────────────────────────────────────────
+db_url() {
+  local f="$ENVDIR/$1-db.env"
+  [[ -f "$f" ]] || die "Filen $f med databaseforbindelsen findes ikke. Se deploy/README.md."
+  ( set -a; . "$f"; set +a; [[ -n "${DATABASE_URL:-}" ]] || die "DATABASE_URL mangler i $f."; echo "$DATABASE_URL" )
+}
+
+psql_db() { PGCONNECT_TIMEOUT=15 psql "$DB" -X -q -v ON_ERROR_STOP=1 "$@"; }
+
+pending_migrations() {
+  psql_db -c "create schema if not exists deskflow_meta;
+    create table if not exists deskflow_meta.migreringer (fil text primary key, koert timestamptz not null default now());" >/dev/null
+  local done; done="$(psql_db -At -c "select fil from deskflow_meta.migreringer")"
+  for f in "$REPO"/supabase/migrations/*.sql; do
+    [[ -e "$f" ]] || continue
+    grep -Fxq "$(basename "$f")" <<<"$done" || echo "$f"
+  done
+}
+
+migrate() {
+  local env="$1" only_status="${2:-}"; check_env_name "$env"
+  command -v psql >/dev/null || die "psql mangler. Kør: apt-get install -y postgresql-client"
+  DB="$(db_url "$env")"
+  echo "Henter kode fra GitHub (gren: main) …"
+  git -C "$REPO" fetch --quiet origin main
+  git -C "$REPO" checkout --quiet --force origin/main
+  local list; list="$(pending_migrations)"
+  if [[ -z "$list" ]]; then echo "OK: databasen ($env) er opdateret. Ingen nye ændringer."; return; fi
+  echo "Nye databaseændringer til $env:"; sed 's:.*/:  :' <<<"$list"
+  [[ -n "$only_status" ]] && return
+  if [[ "$env" == "prod" ]]; then
+    read -r -p "Dette ændrer den RIGTIGE database. Skriv JA for at fortsætte: " svar
+    [[ "$svar" == "JA" ]] || die "Afbrudt. Intet er ændret."
+  fi
+  while read -r f; do
+    local name; name="$(basename "$f")"
+    echo "Kører $name …"
+    psql_db --single-transaction -f "$f" \
+      -c "insert into deskflow_meta.migreringer (fil) values ('$name')" \
+      || die "$name fejlede. Den er rullet helt tilbage, så databasen er uændret."
+  done <<<"$list"
+  echo "OK: databasen ($env) er opdateret."
+}
+
 case "${1:-}" in
+  migrate)  migrate "${2:-}" ;;
+  migrate-status) migrate "${2:-}" status ;;
   rollback) rollback "${2:-}" ;;
   status)   status "${2:-}" ;;
   test|prod) deploy "$@" ;;
-  *) sed -n '2,10p' "$0"; exit 1 ;;
+  *) sed -n '2,12p' "$0"; exit 1 ;;
 esac
