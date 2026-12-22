@@ -23,6 +23,7 @@ export type Kunde = {
   economic_kundenummer: number | null;
   economic_kundegruppe: string;
   anden_betaler_id: string | null;
+  fast_side_id: string | null;
   samtykke_markedsfoering: boolean;
   samtykke_dato: string | null;
   oprettet?: string;
@@ -102,7 +103,7 @@ export const tomKunde = (): Kunde => ({
   cvr: "", ean: "", pnummer: "", reklamebeskyttet: null, omraade: null, medie: "dragoer-nyt",
   kilde_id: null, saelger_id: null, status: "aaben", materialenoter: "", kommentar: "",
   faktura_email: "", faktureringsinterval: "maaned", betalingsbetingelser: "",
-  economic_kundenummer: null, economic_kundegruppe: "", anden_betaler_id: null,
+  economic_kundenummer: null, economic_kundegruppe: "", anden_betaler_id: null, fast_side_id: null,
   samtykke_markedsfoering: false, samtykke_dato: null,
 });
 
@@ -117,5 +118,5 @@ export const KUNDE_FELTER = [
   "kategori", "gammelt_kundenummer", "navn", "adresse", "adresse2", "postnr", "by", "telefon", "mobil", "email",
   "hjemmeside", "cvr", "ean", "pnummer", "reklamebeskyttet", "omraade", "medie", "kilde_id", "saelger_id", "status",
   "materialenoter", "kommentar", "faktura_email", "faktureringsinterval", "betalingsbetingelser",
-  "economic_kundenummer", "economic_kundegruppe", "anden_betaler_id", "samtykke_markedsfoering",
+  "economic_kundenummer", "economic_kundegruppe", "anden_betaler_id", "fast_side_id", "samtykke_markedsfoering",
 ] as const;

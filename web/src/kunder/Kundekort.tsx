@@ -8,13 +8,15 @@ import {
   KATEGORIER, KUNDE_FELTER, MEDIER, SALGSSTATUS, SALGSSTATUS_TEKST, gaeldendeRabat, tomKontakt, tomKunde, trinProcent,
   type Betaler, type Journal, type Kontakt, type Kunde, type Rabat, type Saelger, type Trin, type Valg,
 } from "./typer";
+import { STATUS_TEKST as AFTALE_STATUS, TYPE_TEKST } from "../aftaler/typer";
 
-type Fane = "overblik" | "stamdata" | "kontakter" | "annoncer" | "salg" | "fakturering" | "journal";
+type Fane = "overblik" | "stamdata" | "kontakter" | "annoncer" | "aftaler" | "salg" | "fakturering" | "journal";
 const FANER: { id: Fane; navn: string; salg?: boolean; kunEksisterende?: boolean }[] = [
   { id: "overblik", navn: "Overblik", kunEksisterende: true },
   { id: "stamdata", navn: "Stamdata" },
   { id: "kontakter", navn: "Kontakter" },
   { id: "annoncer", navn: "Annoncer" },
+  { id: "aftaler", navn: "Aftaler", kunEksisterende: true },
   { id: "salg", navn: "Salg", salg: true },
   { id: "fakturering", navn: "Fakturering" },
   { id: "journal", navn: "Journal", kunEksisterende: true },
@@ -58,6 +60,9 @@ export default function Kundekort() {
   const [manueltNr, setManueltNr] = useState("");
   const [valg, setValg] = useState<Valg[]>([]);
   const [trin, setTrin] = useState<Trin[]>([]);
+  const [sider, setSider] = useState<{ id: string; navn: string }[]>([]);
+  const [aftaler, setAftaler] = useState<{ id: string; ordrenummer: number; titel: string; type: string; status: string; fra_dato: string; til_dato: string | null; antal: number }[]>([]);
+  const [rabatStatus, setRabatStatus] = useState<{ trin_navn: string; krav: number; booket: number; periode_fra: string; periode_til: string; mangler: number } | null>(null);
   const [saelgere, setSaelgere] = useState<Saelger[]>([]);
   const [journal, setJournal] = useState<Journal[]>([]);
   const [navne, setNavne] = useState(new Map<string, string>());
@@ -67,12 +72,15 @@ export default function Kundekort() {
   const [ikkeFundet, setIkkeFundet] = useState(false);
 
   const hent = useCallback(async () => {
-    const [v, s, p, tr] = await Promise.all([
+    const [v, s, p, tr, sd] = await Promise.all([
       supabase.from("valgliste").select("*").order("raekkefoelge"),
       supabase.rpc("saelgere"),
       supabase.from("profiler").select("id, fulde_navn, initialer"),
       seSalg ? supabase.from("rabattrin").select("*, satser:rabattrin_satser(procent, gyldig_fra)").order("raekkefoelge") : Promise.resolve({ data: [] }),
+      supabase.from("placeringer").select("id, navn, type, aktiv").order("raekkefoelge"),
     ]);
+    setSider(((sd.data ?? []) as { id: string; navn: string; type: string; aktiv: boolean }[])
+      .filter((x) => x.aktiv && (x.type === "sidenavn" || ["Forside", "Side 2", "Side 3", "Bagside"].includes(x.navn))));
     setTrin(((tr.data ?? []) as Trin[]).map((t) => ({ ...t, satser: t.satser.map((x) => ({ ...x, procent: Number(x.procent) })) })));
     setValg((v.data ?? []) as Valg[]);
     setSaelgere((s.data ?? []) as Saelger[]);
@@ -113,6 +121,13 @@ export default function Kundekort() {
     };
     setOrig(tilstand); setT(tilstand); setSlet(new Set());
     setJournal((j.data ?? []) as Journal[]);
+    const [af, rs] = await Promise.all([
+      supabase.from("aftaler").select("id, ordrenummer, titel, type, status, fra_dato, til_dato, indrykninger(aflyst)").eq("kunde_id", id!).order("ordrenummer", { ascending: false }),
+      seSalg ? supabase.rpc("rabataftale_status", { p_kunde_id: id }) : Promise.resolve({ data: [] }),
+    ]);
+    setAftaler(((af.data ?? []) as { id: string; ordrenummer: number; titel: string; type: string; status: string; fra_dato: string; til_dato: string | null; indrykninger: { aflyst: boolean }[] }[])
+      .map((x) => ({ ...x, antal: x.indrykninger.filter((i) => !i.aflyst).length })));
+    setRabatStatus(((rs.data ?? []) as NonNullable<typeof rabatStatus>[])[0] ?? null);
   }, [id, ny, somEmne, seSalg, erSaelger, profil?.id]);
 
   useEffect(() => { hent(); }, [hent]);
@@ -455,6 +470,23 @@ export default function Kundekort() {
         {MEDIER.map((m) => <option key={m.v} value={m.v}>{m.t}</option>)}</select>)}
       {felt("Område", <select value={k.omraade ?? ""} onChange={(e) => setK({ omraade: (e.target.value || null) as Kunde["omraade"] })}>
         <option value="">–</option><option>Dragør</option><option>Amager</option><option>Andet</option></select>)}
+      {felt("Fast side (nye aftaler placeres her)", <select value={k.fast_side_id ?? ""} onChange={(e) => setK({ fast_side_id: e.target.value || null })}>
+        <option value="">Ingen fast side</option>{sider.map((p) => <option key={p.id} value={p.id}>{p.navn}</option>)}</select>, true)}
+    </section>
+  );
+
+  const aftaleFane = (
+    <section className="panel">
+      <div className="row"><h2>Aftaler</h2><div className="spacer" />
+        {seSalg && k.status !== "lukket" && <Link className="btn-link" to={`/backbone/aftaler/ny?kunde=${k.id}`}>+ Ny aftale</Link>}</div>
+      {aftaler.length === 0 ? <p className="muted small">Ingen aftaler endnu.</p> : (
+        <ul className="aftaleliste">{aftaler.map((x) => (
+          <li key={x.id} className={["afsluttet", "aflyst"].includes(x.status) ? "muted" : ""}>
+            <Link to={`/backbone/aftaler/${x.id}`}><strong>{x.ordrenummer}</strong> {x.titel || TYPE_TEKST[x.type]}</Link>
+            <span className={`maerke ${x.status === "tilbud" ? "gul" : x.status === "aktiv" ? "blaa" : ""}`}>{AFTALE_STATUS[x.status]}</span>
+            <div className="small muted">{TYPE_TEKST[x.type]} · {x.fra_dato}{x.til_dato ? ` – ${x.til_dato}` : " – løbende"} · {x.antal} annoncer</div>
+          </li>))}</ul>
+      )}
     </section>
   );
 
@@ -499,6 +531,12 @@ export default function Kundekort() {
           <button className="btn-link" onClick={() => { setBesked(null); setT({ ...t, rabatter: [...t.rabatter, nyRabat(null)] }); }}>+ Manuel rabat</button>
         </div>
         <p className="muted small">En manuel rabat går forud for rabataftalen. Rabatten gælder også sidepriser, men ikke online og SoMe.</p>
+        {rabatStatus && (
+          <p className={rabatStatus.mangler > 0 ? "notice" : "small"}>
+            <strong>{rabatStatus.trin_navn}:</strong> {rabatStatus.booket} af {rabatStatus.krav} annoncer booket i perioden {rabatStatus.periode_fra} – {rabatStatus.periode_til}.
+            {rabatStatus.mangler > 0 ? <> Mangler <strong>{rabatStatus.mangler}</strong>. Følg op med kunden.</> : " Aftalen er opfyldt."}
+          </p>
+        )}
         {t.rabatter.map((r) => (
           <div key={r.id} className={`rabat ${slet.has(r.id) ? "slettes" : r.ny ? "ny" : ""}`}>
             {r.trin_id !== null ? (
@@ -569,10 +607,12 @@ export default function Kundekort() {
   const journalFane = !ny && <JournalBoks kundeId={k.id} journal={journal} kontakter={orig.kontakter} navne={navne}
     seSalg={seSalg} migId={profil?.id ?? ""} erAdmin={erAdmin} onAendret={hentJournal} />;
 
-  const indhold: Record<Fane, ReactNode> = { overblik, stamdata, kontakter: kontaktFane, annoncer, salg, fakturering, journal: journalFane };
+  const indhold: Record<Fane, ReactNode> = { overblik, stamdata, kontakter: kontaktFane, annoncer, aftaler: aftaleFane, salg, fakturering, journal: journalFane };
   const fanemaerke = (f: Fane) => {
     if (f === "kontakter") return t.kontakter.length || null;
     if (f === "journal") return journal.length || null;
+    if (f === "aftaler") return aftaler.filter((x) => ["tilbud", "accepteret", "aktiv"].includes(x.status)).length || null;
+    if (f === "salg" && rabatStatus && rabatStatus.mangler > 0) return "!";
     if (f === "salg" && aabnePaamindelser.some((j) => j.paamindelse! <= idag())) return "!";
     return null;
   };

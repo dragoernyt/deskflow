@@ -27,6 +27,8 @@ export default function Sider() {
   const [orig, setOrig] = useState<Placering[]>([]);
   const [rows, setRows] = useState<Placering[]>([]);
   const [antal, setAntal] = useState(12);
+  const [doedsOrig, setDoedsOrig] = useState<string | null>(null);
+  const [doeds, setDoeds] = useState<string | null>(null);
   const [gemmer, setGemmer] = useState(false);
   const [besked, setBesked] = useState<{ tekst: string; fejl: boolean } | null>(null);
 
@@ -43,6 +45,9 @@ export default function Sider() {
     const { data, error } = await supabase.from("placeringer").select("*").eq("publikation_id", pubId).order("raekkefoelge");
     if (error) { setBesked({ tekst: "Kunne ikke hente siderne.", fejl: true }); return; }
     setOrig(data as Placering[]); setRows(data as Placering[]);
+    const { data: pi } = await supabase.from("prisindstillinger").select("doedsannonce_side_id").eq("id", 1).maybeSingle();
+    const d = (pi as { doedsannonce_side_id: string | null } | null)?.doedsannonce_side_id ?? null;
+    setDoedsOrig(d); setDoeds(d);
   }, [pubId]);
   useEffect(() => { hent(); }, [hent]);
 
@@ -56,7 +61,11 @@ export default function Sider() {
     if ([...nye, ...rettede].some((r) => !r.navn.trim())) { setBesked({ tekst: "Alle sider skal have et navn.", fejl: true }); return; }
     setGemmer(true);
     let fejl: string | null = null;
-    for (const r of rettede) {
+    if (doeds !== doedsOrig) {
+      const { error } = await supabase.from("prisindstillinger").update({ doedsannonce_side_id: doeds }).eq("id", 1);
+      if (error) fejl = "Standardsiden for dødsannoncer kunne ikke gemmes.";
+    }
+    for (const r of fejl ? [] : rettede) {
       const { error } = await supabase.from("placeringer").update({
         navn: r.navn.trim(), position_type: r.position_type, position: r.position, foelger_id: r.foelger_id, aktiv: r.aktiv, raekkefoelge: r.raekkefoelge,
       }).eq("id", r.id);
@@ -142,13 +151,20 @@ export default function Sider() {
           </tbody>
         </table>
       </div>
+      <div className="panel">
+        <label className="inline">Dødsannoncer placeres som standard på
+          <select value={doeds ?? ""} onChange={(e) => { setBesked(null); setDoeds(e.target.value || null); }}>
+            <option value="">Hvor der er plads</option>{rows.filter((r) => r.type === "sidenavn" && !r.ny).map((r) => <option key={r.id} value={r.id}>{r.navn}</option>)}
+          </select></label>
+        <p className="muted small">En fast side for en bestemt kunde (fx Kommunen på Kommunesiden) sættes på kundekortet under Annoncer.</p>
+      </div>
       <p><button className="btn-link" onClick={() => {
         setBesked(null);
         setRows((l) => [...l, { id: "ny-" + crypto.randomUUID(), publikation_id: pubId, navn: "", type: "sidenavn", position_type: "fra_bagside", position: 4,
           foelger_id: prisklasser.find((p) => p.navn === "Fri placering")?.id ?? null, raekkefoelge: Math.max(0, ...l.map((x) => x.raekkefoelge)) + 1, aktiv: true, ny: true }]);
       }}>+ Tilføj sidenavn</button></p>
-      <GemBar antal={nye.length + rettede.length} gemmer={gemmer} besked={besked?.tekst ?? null} fejl={!!besked?.fejl}
-        onGem={gem} onFortryd={() => { setRows(orig); setBesked(null); }} />
+      <GemBar antal={nye.length + rettede.length + (doeds !== doedsOrig ? 1 : 0)} gemmer={gemmer} besked={besked?.tekst ?? null} fejl={!!besked?.fejl}
+        onGem={gem} onFortryd={() => { setRows(orig); setDoeds(doedsOrig); setBesked(null); }} />
     </>
   );
 }

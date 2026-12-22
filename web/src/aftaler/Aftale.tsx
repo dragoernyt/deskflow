@@ -1,0 +1,397 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { supabase } from "../supabase";
+import { SALG_ROLLER, useMe } from "../me";
+import { datoKort } from "../format";
+import GemBar from "../GemBar";
+import {
+  FAKTURAPLANER, MOENSTRE, STATUSSER, TYPER, annoncenr, isoUge, kr, passerMoenster,
+  type Aftale as AftaleT, type Indrykning, type Oekonomi, type Placering, type Pris, type UdgaveMini,
+} from "./typer";
+
+type KundeMini = { id: string; navn: string; kundenummer: number | null; status: string; fast_side_id: string | null };
+type Beregning = { netto: number; brutto: number; samlet_rabat: number; andel_af_side: number; kvantum_navn: string | null; kunde_rabat: number };
+
+const idag = () => new Date().toISOString().slice(0, 10);
+const lig = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const AFTALE_FELTER = ["kunde_id", "titel", "type", "status", "egenannonce", "fra_dato", "til_dato", "moenster", "spalter", "hoejde_mm", "placering_id", "side_id", "note"] as const;
+const IND_FELTER = ["tillaeg_id", "afvigende", "spalter", "hoejde_mm", "placering_id", "side_id", "aflyst", "note"] as const;
+
+export default function Aftale() {
+  const { id } = useParams();
+  const ny = id === "ny";
+  const [sp] = useSearchParams();
+  const navigate = useNavigate();
+  const { har } = useMe();
+  const seSalg = har(...SALG_ROLLER);
+
+  const [pub, setPub] = useState<{ id: string; spalter: number; sidehoejde_mm: number } | null>(null);
+  const [placeringer, setPlaceringer] = useState<Placering[]>([]);
+  const [udgaver, setUdgaver] = useState<UdgaveMini[]>([]);
+  const [kunde, setKunde] = useState<KundeMini | null>(null);
+  const [orig, setOrig] = useState<{ a: AftaleT; o: Oekonomi; ind: Indrykning[] } | null>(null);
+  const [a, setA] = useState<AftaleT | null>(null);
+  const [o, setO] = useState<Oekonomi>({ pakkepris: null, fakturaplan: null });
+  const [ind, setInd] = useState<Indrykning[]>([]);
+  const [slet, setSlet] = useState<Set<string>>(new Set());
+  const [priser, setPriser] = useState<Map<string, Pris>>(new Map());
+  const [forslag, setForslag] = useState<Beregning | null>(null);
+  const [forslagFejl, setForslagFejl] = useState<string | null>(null);
+  const [kundeSoeg, setKundeSoeg] = useState("");
+  const [kundeHits, setKundeHits] = useState<KundeMini[]>([]);
+  const [gemmer, setGemmer] = useState(false);
+  const [besked, setBesked] = useState<{ tekst: string; fejl: boolean } | null>(null);
+  const [ikkeFundet, setIkkeFundet] = useState(false);
+
+  const hent = useCallback(async () => {
+    const { data: pubs } = await supabase.from("publikationer").select("id, spalter, sidehoejde_mm, har_print, kode").order("navn");
+    const p = ((pubs ?? []) as { id: string; spalter: number; sidehoejde_mm: number; har_print: boolean }[]).find((x) => x.har_print);
+    if (!p) return;
+    setPub(p);
+    const [pl, ud] = await Promise.all([
+      supabase.from("placeringer").select("id, navn, type, foelger_id, raekkefoelge, aktiv").eq("publikation_id", p.id).order("raekkefoelge"),
+      supabase.from("udgaver").select("id, udgivelsesdato, aflyst, note, antal_sider, tillaeg(id, navn, aflyst)").eq("publikation_id", p.id).order("udgivelsesdato"),
+    ]);
+    const pls = (pl.data ?? []) as Placering[];
+    setPlaceringer(pls);
+    setUdgaver((ud.data ?? []) as UdgaveMini[]);
+
+    if (ny) {
+      const kid = sp.get("kunde");
+      let k: KundeMini | null = null;
+      if (kid) {
+        const { data } = await supabase.from("kunder").select("id, navn, kundenummer, status, fast_side_id").eq("id", kid).maybeSingle();
+        k = (data as KundeMini) ?? null;
+      }
+      setKunde(k);
+      const naeste = ((ud.data ?? []) as UdgaveMini[]).find((u) => u.udgivelsesdato >= idag() && !u.aflyst);
+      const start: AftaleT = {
+        id: "", ordrenummer: null, kunde_id: k?.id ?? "", publikation_id: p.id, titel: "", type: "loebende",
+        status: "aktiv", egenannonce: false, fra_dato: naeste?.udgivelsesdato ?? idag(), til_dato: null, moenster: "hver",
+        spalter: 2, hoejde_mm: 100, placering_id: pls.find((x) => x.navn === "Fri placering")?.id ?? pls[0]?.id ?? "",
+        side_id: k?.fast_side_id ?? null, note: "",
+      };
+      // Ugerne udfyldes efter standardmønsteret (hver uge fra første kommende udgave)
+      const alle = (ud.data ?? []) as UdgaveMini[];
+      const slut = alle[alle.length - 1]?.udgivelsesdato ?? start.fra_dato;
+      const uger: Indrykning[] = alle.filter((u) => !u.aflyst && u.udgivelsesdato >= start.fra_dato && u.udgivelsesdato <= slut
+        && passerMoenster(start.moenster, start.fra_dato, u.udgivelsesdato)).map((u) => ({
+          id: "ny-" + crypto.randomUUID(), udgave_id: u.id, tillaeg_id: null, loebenummer: null, afvigende: false,
+          spalter: start.spalter, hoejde_mm: start.hoejde_mm, placering_id: start.placering_id, side_id: start.side_id, aflyst: false, note: "", ny: true }));
+      setOrig({ a: start, o: { pakkepris: null, fakturaplan: null }, ind: [] });
+      setA(start); setO({ pakkepris: null, fakturaplan: null }); setInd(uger); setSlet(new Set()); setPriser(new Map());
+      return;
+    }
+    const [ar, oe, ir, pr] = await Promise.all([
+      supabase.from("aftaler").select("*").eq("id", id!).maybeSingle(),
+      seSalg ? supabase.from("aftale_oekonomi").select("pakkepris, fakturaplan").eq("aftale_id", id!).maybeSingle() : Promise.resolve({ data: null }),
+      supabase.from("indrykninger").select("*").eq("aftale_id", id!),
+      seSalg ? supabase.rpc("aftale_priser", { p_aftale_id: id }) : Promise.resolve({ data: [] }),
+    ]);
+    if (!ar.data) { setIkkeFundet(true); return; }
+    const af = { ...(ar.data as AftaleT), hoejde_mm: Number((ar.data as AftaleT).hoejde_mm) };
+    const oek = (oe.data as Oekonomi) ?? { pakkepris: null, fakturaplan: null };
+    const indr = ((ir.data ?? []) as Indrykning[]).map((x) => ({ ...x, hoejde_mm: Number(x.hoejde_mm) }));
+    setOrig({ a: af, o: { ...oek, pakkepris: oek.pakkepris === null ? null : Number(oek.pakkepris) }, ind: indr });
+    setA(af); setO({ ...oek, pakkepris: oek.pakkepris === null ? null : Number(oek.pakkepris) }); setInd(indr); setSlet(new Set());
+    setPriser(new Map(((pr.data ?? []) as Pris[]).map((x) => [x.indrykning_id, x])));
+    const { data: kd } = await supabase.from("kunder").select("id, navn, kundenummer, status, fast_side_id").eq("id", af.kunde_id).maybeSingle();
+    setKunde((kd as KundeMini) ?? null);
+  }, [id, ny, sp, seSalg]);
+  useEffect(() => { hent(); }, [hent]);
+
+  // Pris pr. indrykning for aftalens standard (vises, mens man ændrer)
+  const fKunde = a?.kunde_id, fPl = a?.placering_id, fSp = a?.spalter, fH = a?.hoejde_mm, fDato = a?.fra_dato;
+  useEffect(() => {
+    if (!seSalg || !fPl || !fSp || !fH) return;
+    const t = setTimeout(async () => {
+      const { data, error } = await supabase.rpc("beregn_pris", {
+        p_placering_id: fPl, p_spalter: fSp, p_hoejde_mm: fH, p_dato: fDato && fDato > idag() ? fDato : idag(), p_kunde_id: fKunde || null,
+      });
+      if (error) { setForslag(null); setForslagFejl(error.message.includes("ingen pris") ? "Der er ingen pris for placeringen." : error.message.includes("bredere") ? "Annoncen er bredere end siden." : "Prisen kan ikke beregnes."); }
+      else { setForslag((data as Beregning[])[0]); setForslagFejl(null); }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [seSalg, fKunde, fPl, fSp, fH, fDato]);
+
+  // Kundesøgning for en ny aftale uden kunde
+  useEffect(() => {
+    if (!ny || kunde || kundeSoeg.trim().length < 2) { setKundeHits([]); return; }
+    const t = setTimeout(async () => {
+      const q = kundeSoeg.trim();
+      const { data } = await supabase.from("kunder").select("id, navn, kundenummer, status, fast_side_id")
+        .or(`navn.ilike.%${q.replace(/[%,()]/g, "")}%${/^\d+$/.test(q) ? `,kundenummer.eq.${q}` : ""}`).neq("status", "lukket").limit(8);
+      setKundeHits((data ?? []) as KundeMini[]);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [kundeSoeg, ny, kunde]);
+
+  const plNavn = useMemo(() => new Map(placeringer.map((p) => [p.id, p.navn])), [placeringer]);
+  const udgaveMap = useMemo(() => new Map(udgaver.map((u) => [u.id, u])), [udgaver]);
+
+  if (ikkeFundet) return <><p className="error">Aftalen findes ikke, eller du har ikke adgang til den.</p><Link to="/backbone/aftaler">← Aftaler</Link></>;
+  if (!a || !orig || !pub) return <p className="muted">Indlæser …</p>;
+
+  const kanRette = seSalg;
+  const slutVisning = a.til_dato ?? udgaver[udgaver.length - 1]?.udgivelsesdato ?? a.fra_dato;
+  const synligeUdgaver = udgaver.filter((u) => u.udgivelsesdato >= a.fra_dato && u.udgivelsesdato <= slutVisning);
+  const bookede = new Map(ind.filter((x) => !x.tillaeg_id).map((x) => [x.udgave_id, x]));
+  const tillaegBookede = ind.filter((x) => x.tillaeg_id);
+
+  // ── Ændringer ──
+  const aendretAftale = AFTALE_FELTER.some((f) => !lig(a[f], orig.a[f]));
+  const aendretO = seSalg && !lig(o, orig.o);
+  const oi = new Map(orig.ind.map((x) => [x.id, x]));
+  const nyeInd = ind.filter((x) => x.ny);
+  const sletInd = ind.filter((x) => !x.ny && slet.has(x.id));
+  const rettedeInd = ind.filter((x) => !x.ny && !slet.has(x.id) && oi.has(x.id) && IND_FELTER.some((f) => !lig(x[f], oi.get(x.id)![f])));
+  const antal = (aendretAftale ? 1 : 0) + (aendretO ? 1 : 0) + nyeInd.length + sletInd.length + rettedeInd.length;
+
+  const standard = (x: Indrykning): Indrykning => ({ ...x, spalter: a.spalter, hoejde_mm: a.hoejde_mm, placering_id: a.placering_id });
+  const visRaekke = (x: Indrykning) => (x.afvigende ? x : standard(x));
+
+  /** Ændrer aftalen. Ændres mønster eller periode, lægges ugerne om (dog aldrig afvigende eller udkomne uger). */
+  function setAftale(ae: Partial<AftaleT>) {
+    setBesked(null);
+    const n = { ...a!, ...ae };
+    setA(n);
+    if (("moenster" in ae || "fra_dato" in ae || "til_dato" in ae) && n.moenster !== "valgte") {
+      const slut = n.til_dato ?? udgaver[udgaver.length - 1]?.udgivelsesdato ?? n.fra_dato;
+      const skal = new Set(udgaver.filter((u) => !u.aflyst && u.udgivelsesdato >= n.fra_dato && u.udgivelsesdato <= slut
+        && passerMoenster(n.moenster, n.fra_dato, u.udgivelsesdato)).map((u) => u.id));
+      const nySlet = new Set(slet);
+      const beholdt = ind.filter((x) => {
+        if (x.tillaeg_id) return true;
+        const u = udgaveMap.get(x.udgave_id);
+        const laast = x.afvigende || (u && u.udgivelsesdato < idag());
+        if (skal.has(x.udgave_id) || laast) { nySlet.delete(x.id); return true; }
+        if (x.ny) return false;
+        nySlet.add(x.id); return true;
+      });
+      const har = new Set(beholdt.filter((x) => !x.tillaeg_id).map((x) => x.udgave_id));
+      const tilfoej = [...skal].filter((uid) => !har.has(uid)).map((uid) => nyRaekke(uid, n));
+      setInd([...beholdt, ...tilfoej]); setSlet(nySlet);
+    }
+  }
+  function nyRaekke(udgaveId: string, af: AftaleT, tillaegId: string | null = null): Indrykning {
+    return { id: "ny-" + crypto.randomUUID(), udgave_id: udgaveId, tillaeg_id: tillaegId, loebenummer: null, afvigende: false,
+      spalter: af.spalter, hoejde_mm: af.hoejde_mm, placering_id: af.placering_id, side_id: af.side_id, aflyst: false, note: "", ny: true };
+  }
+  function skiftUge(u: UdgaveMini, til: boolean) {
+    setBesked(null);
+    const x = bookede.get(u.id);
+    if (a!.moenster !== "valgte") setA({ ...a!, moenster: "valgte" });
+    if (til) {
+      if (x && slet.has(x.id)) setSlet((s) => { const z = new Set(s); z.delete(x.id); return z; });
+      else if (!x) setInd((l) => [...l, nyRaekke(u.id, a!)]);
+    } else if (x) {
+      if (x.ny) setInd((l) => l.filter((y) => y.id !== x.id));
+      else setSlet((s) => new Set(s).add(x.id));
+    }
+  }
+  const retRaekke = (rid: string, ae: Partial<Indrykning>) => { setBesked(null); setInd((l) => l.map((x) => (x.id === rid ? { ...x, ...ae } : x))); };
+  const goerAfvigende = (x: Indrykning, ae: Partial<Indrykning>) => retRaekke(x.id, { ...visRaekke(x), ...ae, afvigende: true });
+
+  async function gem() {
+    if (!a!.kunde_id) { setBesked({ tekst: "Vælg en kunde.", fejl: true }); return; }
+    if (!(a!.spalter >= 1) || !(a!.hoejde_mm > 0)) { setBesked({ tekst: "Udfyld annoncens størrelse.", fejl: true }); return; }
+    if (a!.spalter > pub!.spalter) { setBesked({ tekst: `Annoncen kan højst være ${pub!.spalter} spalter bred.`, fejl: true }); return; }
+    if (seSalg && o.pakkepris !== null && !o.fakturaplan) { setBesked({ tekst: "Vælg en fakturaplan for pakkeprisen.", fejl: true }); return; }
+    if (sletInd.some((x) => (udgaveMap.get(x.udgave_id)?.udgivelsesdato ?? "") < idag())
+        && !window.confirm("Du fjerner en uge, der allerede er udkommet. Er du helt sikker?")) return;
+    setGemmer(true);
+    let fejl: string | null = null;
+    let aid = a!.id;
+    const data = Object.fromEntries(AFTALE_FELTER.map((f) => [f, a![f]]));
+    if (ny) {
+      const r = await supabase.from("aftaler").insert({ ...data, publikation_id: pub!.id }).select("id").single();
+      if (r.error) fejl = r.error.message; else aid = r.data.id;
+    } else if (aendretAftale) {
+      const r = await supabase.from("aftaler").update(data).eq("id", aid);
+      if (r.error) fejl = r.error.message;
+    }
+    if (!fejl && seSalg && (ny ? o.pakkepris !== null : aendretO)) {
+      const r = o.pakkepris === null
+        ? await supabase.from("aftale_oekonomi").delete().eq("aftale_id", aid)
+        : await supabase.from("aftale_oekonomi").upsert({ aftale_id: aid, pakkepris: o.pakkepris, fakturaplan: o.fakturaplan });
+      if (r.error) fejl = r.error.message;
+    }
+    if (!fejl && sletInd.length) {
+      const r = await supabase.from("indrykninger").delete().in("id", sletInd.map((x) => x.id));
+      if (r.error) fejl = r.error.message;
+    }
+    for (const x of fejl ? [] : rettedeInd) {
+      const v = visRaekke(x);
+      const r = await supabase.from("indrykninger").update(seSalg
+        ? { tillaeg_id: x.tillaeg_id, afvigende: x.afvigende, spalter: v.spalter, hoejde_mm: v.hoejde_mm, placering_id: v.placering_id, side_id: x.side_id, aflyst: x.aflyst, note: x.note }
+        : { side_id: x.side_id, note: x.note }).eq("id", x.id);
+      if (r.error) { fejl = r.error.message; break; }
+    }
+    if (!fejl && nyeInd.length) {
+      // Løbenumre i datoorden
+      const sorteret = [...nyeInd].sort((p, q) => (udgaveMap.get(p.udgave_id)?.udgivelsesdato ?? "").localeCompare(udgaveMap.get(q.udgave_id)?.udgivelsesdato ?? ""));
+      for (const x of sorteret) {
+        const v = visRaekke(x);
+        const r = await supabase.from("indrykninger").insert({ aftale_id: aid, udgave_id: x.udgave_id, tillaeg_id: x.tillaeg_id, afvigende: x.afvigende,
+          spalter: v.spalter, hoejde_mm: v.hoejde_mm, placering_id: v.placering_id, side_id: x.side_id, aflyst: x.aflyst, note: x.note });
+        if (r.error) { fejl = r.error.message; break; }
+      }
+    }
+    setGemmer(false);
+    const tekst = fejl ? (fejl.includes("indrykning_en_pr_udgave") ? "Kunden har allerede en annonce i en af udgaverne på denne aftale." : "Noget kunne ikke gemmes. Siden er genindlæst, så du kan se, hvad der faktisk er gemt.") : "Alle ændringer er gemt.";
+    if (ny && aid) {
+      setOrig({ a: a!, o, ind }); setSlet(new Set());
+      setTimeout(() => navigate(`/backbone/aftaler/${aid}`, { replace: true }), 0);
+      if (fejl) setTimeout(() => alert(tekst), 300);
+      return;
+    }
+    await hent();
+    setBesked({ tekst, fejl: !!fejl });
+  }
+
+  const prisklasser = placeringer.filter((p) => p.type === "prisklasse" && p.aktiv);
+  const sidevalg = placeringer.filter((p) => p.aktiv && (p.type === "sidenavn" || ["Forside", "Side 2", "Side 3", "Bagside"].includes(p.navn)));
+  const aktiveRaekker = ind.filter((x) => !slet.has(x.id) && !x.aflyst);
+  const sum = [...priser.values()].reduce((s, p) => s + (p.netto ?? 0), 0);
+  const ugeNr = (u: UdgaveMini) => {
+    const samme = udgaver.filter((x) => !x.aflyst && isoUge(x.udgivelsesdato) === isoUge(u.udgivelsesdato) && x.udgivelsesdato.slice(0, 4) === u.udgivelsesdato.slice(0, 4));
+    return samme.length > 1 ? `${isoUge(u.udgivelsesdato)}-${samme.indexOf(u) + 1}` : String(isoUge(u.udgivelsesdato));
+  };
+
+  return (
+    <div className="aftale">
+      <p className="kun-stor"><Link to={kunde ? `/backbone/kunder/${kunde.id}?fane=aftaler` : "/backbone/aftaler"}>← {kunde ? kunde.navn : "Aftaler"}</Link></p>
+      <div className="row wrap kundehoved">
+        <h1>{ny ? "Ny aftale" : `Aftale ${orig.a.ordrenummer}`}{orig.a.titel && !ny && <span className="muted"> · {orig.a.titel}</span>}</h1>
+        <span className={`maerke ${a.status === "tilbud" ? "gul" : a.status === "aktiv" ? "blaa" : ""}`}>{STATUSSER.find((s) => s.v === a.status)?.t}</span>
+        {a.egenannonce && <span className="maerke">Egenannonce</span>}
+      </div>
+
+      {/* Kunde */}
+      <section className="panel">
+        {kunde ? (
+          <p style={{ margin: 0 }}>Kunde: <Link to={`/backbone/kunder/${kunde.id}`}><strong>{kunde.navn}</strong></Link>
+            <span className="muted"> · {kunde.kundenummer ?? "Emne"}</span>
+            {ny && <button className="btn-link small" onClick={() => { setKunde(null); setA({ ...a, kunde_id: "" }); }}>Skift</button>}</p>
+        ) : (
+          <div>
+            <label className="feltnavn">Vælg kunde</label>
+            <input className="soeg" placeholder="Søg på navn eller kundenummer" value={kundeSoeg} onChange={(e) => setKundeSoeg(e.target.value)} autoFocus aria-label="Søg kunde" />
+            <ul className="enkel hits">{kundeHits.map((k) => (
+              <li key={k.id}><button className="btn-link" onClick={() => { setKunde(k); setA({ ...a, kunde_id: k.id, side_id: a.side_id ?? k.fast_side_id }); }}>{k.navn}</button> <span className="muted small">{k.kundenummer ?? "Emne"}</span></li>
+            ))}</ul>
+          </div>
+        )}
+      </section>
+
+      <div className="kort-gitter">
+        <section className="panel form-gitter">
+          <h2>Aftalen</h2>
+          <label className="bred">Titel<input value={a.titel} placeholder="fx Årsaftale 2027 eller Julekampagne" disabled={!kanRette} onChange={(e) => setAftale({ titel: e.target.value })} /></label>
+          <label>Type<select value={a.type} disabled={!kanRette} onChange={(e) => setAftale({ type: e.target.value as AftaleT["type"] })}>{TYPER.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select></label>
+          <label>Status<select value={a.status} disabled={!kanRette} onChange={(e) => setAftale({ status: e.target.value as AftaleT["status"] })}>{STATUSSER.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select></label>
+          <label>Fra<input type="date" value={a.fra_dato} disabled={!kanRette} onChange={(e) => e.target.value && setAftale({ fra_dato: e.target.value })} /></label>
+          <label>Til (tom = løbende)<input type="date" value={a.til_dato ?? ""} disabled={!kanRette} onChange={(e) => setAftale({ til_dato: e.target.value || null })} /></label>
+          <label className="bred">Hvilke uger<select value={a.moenster} disabled={!kanRette} onChange={(e) => setAftale({ moenster: e.target.value as AftaleT["moenster"] })}>{MOENSTRE.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select></label>
+          <label className="bred inline"><input type="checkbox" checked={a.egenannonce} disabled={!kanRette} onChange={(e) => setAftale({ egenannonce: e.target.checked })} /> Egenannonce (faktureres ikke)</label>
+          <label className="bred">Note<textarea rows={2} value={a.note} disabled={!kanRette} onChange={(e) => setAftale({ note: e.target.value })} /></label>
+        </section>
+
+        <div>
+          <section className="panel form-gitter">
+            <h2>Annoncen</h2>
+            <label>Størrelse<span className="row"><input type="number" min={1} max={pub.spalter} value={a.spalter} disabled={!kanRette} aria-label="Spalter" onChange={(e) => setAftale({ spalter: Number(e.target.value) })} /> sp. ×
+              <input type="number" min={1} step="0.5" value={a.hoejde_mm} disabled={!kanRette} aria-label="Højde i mm" onChange={(e) => setAftale({ hoejde_mm: Number(e.target.value) })} /> mm</span></label>
+            <label>Købt placering (pris)<select value={a.placering_id} disabled={!kanRette} onChange={(e) => setAftale({ placering_id: e.target.value })}>
+              {prisklasser.map((p) => <option key={p.id} value={p.id}>{p.navn}</option>)}</select></label>
+            <label className="bred">Hvor den skal stå<select value={a.side_id ?? ""} disabled={!kanRette} onChange={(e) => setAftale({ side_id: e.target.value || null })}>
+              <option value="">Hvor der er plads</option>{sidevalg.map((p) => <option key={p.id} value={p.id}>{p.navn}</option>)}</select></label>
+            {seSalg && (
+              <p className="bred muted small">{forslagFejl ?? (forslag ? <>Pris pr. uge: <strong>{kr(Number(forslag.netto))} kr.</strong> ({Number(forslag.andel_af_side).toLocaleString("da-DK")} % af en side{Number(forslag.samlet_rabat) > 0 ? `, rabat ${Number(forslag.samlet_rabat).toLocaleString("da-DK")} %` : ""}){o.pakkepris !== null && " – men pakkeprisen gælder"}</> : "")}</p>
+            )}
+          </section>
+          {seSalg && (
+            <section className="panel form-gitter">
+              <h2>Pakkepris</h2>
+              <label className="bred inline"><input type="checkbox" checked={o.pakkepris !== null} onChange={(e) => { setBesked(null); setO(e.target.checked ? { pakkepris: 0, fakturaplan: "delt" } : { pakkepris: null, fakturaplan: null }); }} /> Aftalen har en samlet pakkepris (ingen rabat oveni)</label>
+              {o.pakkepris !== null && (
+                <>
+                  <label>Pakkepris i alt<span className="row"><input inputMode="decimal" value={o.pakkepris} aria-label="Pakkepris" onChange={(e) => { setBesked(null); setO({ ...o, pakkepris: Number(e.target.value.replace(",", ".")) || 0 }); }} /> kr.</span></label>
+                  <label>Fakturaplan<select value={o.fakturaplan ?? ""} onChange={(e) => { setBesked(null); setO({ ...o, fakturaplan: e.target.value as Oekonomi["fakturaplan"] }); }}>
+                    {FAKTURAPLANER.map((f) => <option key={f.v} value={f.v}>{f.t}</option>)}</select></label>
+                </>
+              )}
+            </section>
+          )}
+        </div>
+      </div>
+
+      <section className="panel">
+        <div className="row wrap"><h2 style={{ margin: 0 }}>Uger</h2>
+          <span className="muted small">{aktiveRaekker.length} annoncer{seSalg && !ny && priser.size > 0 && ` · i alt ${kr(sum)} kr.`}</span>
+          {a.moenster !== "valgte" && kanRette && <span className="muted small">· Sæt eller fjern et flueben for at vælge uger selv</span>}
+        </div>
+        <div className="table-wrap scroll">
+          <table className="table kort uger">
+            <thead><tr><th className="c">Med</th><th>Nr.</th><th>Uge</th><th>Størrelse</th><th>Købt</th><th>Side</th>{seSalg && <th>Pris</th>}<th className="c">Aflyst</th><th>Note</th></tr></thead>
+            <tbody>
+              {synligeUdgaver.map((u) => {
+                const x = bookede.get(u.id);
+                const med = !!x && !slet.has(x.id);
+                const v = x ? visRaekke(x) : null;
+                const pris = x ? priser.get(x.id) : undefined;
+                const aendret = x && (x.ny || (oi.has(x.id) && IND_FELTER.some((f) => !lig(x[f], oi.get(x.id)![f]))));
+                const fortid = u.udgivelsesdato < idag();
+                const tillaeg = tillaegBookede.filter((t) => t.udgave_id === u.id);
+                return [
+                  <tr key={u.id} className={!med ? (x ? "slettes" : "ikke-med") : aendret ? (x!.ny ? "ny" : "aendret") : x!.aflyst ? "inaktiv" : x!.afvigende ? "afviger" : ""}>
+                    <td className="c" data-label="Med"><input type="checkbox" checked={med} disabled={!kanRette || (u.aflyst && !x)} aria-label={`Med i uge ${ugeNr(u)}`} onChange={(e) => skiftUge(u, e.target.checked)} /></td>
+                    <td className="kort-titel nowrap">{x ? annoncenr(orig.a.ordrenummer, x.loebenummer) : ""}{x?.afvigende && <span className="maerke gul">Afvigende</span>}</td>
+                    <td data-label="Uge" className="nowrap"><strong>{ugeNr(u)}</strong> <span className="muted small">{datoKort(u.udgivelsesdato)}{u.aflyst ? " · aflyst udgave" : ""}{fortid ? " · udkommet" : ""}</span></td>
+                    {med && v ? (
+                      <>
+                        <td data-label="Størrelse" className="nowrap">
+                          <input type="number" min={1} max={pub.spalter} className="lille" value={v.spalter} disabled={!kanRette} aria-label="Spalter i ugen" onChange={(e) => goerAfvigende(x!, { spalter: Number(e.target.value) })} /> ×
+                          <input type="number" min={1} step="0.5" className="lille" value={v.hoejde_mm} disabled={!kanRette} aria-label="Højde i ugen" onChange={(e) => goerAfvigende(x!, { hoejde_mm: Number(e.target.value) })} />
+                        </td>
+                        <td data-label="Købt"><select value={v.placering_id} disabled={!kanRette} aria-label="Købt placering i ugen" onChange={(e) => goerAfvigende(x!, { placering_id: e.target.value })}>
+                          {prisklasser.map((p) => <option key={p.id} value={p.id}>{p.navn}</option>)}</select>
+                          {x!.afvigende && kanRette && <button className="btn-link small" onClick={() => retRaekke(x!.id, { afvigende: false, spalter: a.spalter, hoejde_mm: a.hoejde_mm, placering_id: a.placering_id })}>Som aftalen</button>}</td>
+                        <td data-label="Side"><select value={x!.side_id ?? ""} aria-label="Side i ugen" onChange={(e) => retRaekke(x!.id, { side_id: e.target.value || null })}>
+                          <option value="">Hvor der er plads</option>{sidevalg.map((p) => <option key={p.id} value={p.id}>{p.navn}</option>)}</select>
+                          {x!.side_id && x!.side_id !== v.placering_id && plNavn.get(x!.side_id) !== plNavn.get(v.placering_id) && <div className="small muted">Pris som {plNavn.get(v.placering_id)}</div>}</td>
+                        {seSalg && <td data-label="Pris" className="nowrap">{aendret ? <span className="muted small">gem for pris</span> : pris ? (pris.netto === null ? <span className="error small">{pris.pris_info.includes("ingen pris") ? "Ingen pris" : "Fejl"}</span> : `${kr(Number(pris.netto))} kr.`) : "–"}</td>}
+                        <td className="c" data-label="Aflyst"><input type="checkbox" checked={x!.aflyst} disabled={!kanRette} aria-label="Aflyst" onChange={(e) => retRaekke(x!.id, { aflyst: e.target.checked })} /></td>
+                        <td data-label="Note"><input value={x!.note} aria-label="Note til ugen" onChange={(e) => retRaekke(x!.id, { note: e.target.value })} />
+                          {kanRette && u.tillaeg.filter((t) => !t.aflyst && !tillaeg.some((y) => y.tillaeg_id === t.id)).map((t) => (
+                            <button key={t.id} className="btn-link small" onClick={() => setInd((l) => [...l, nyRaekke(u.id, a, t.id)])}>+ {t.navn}</button>))}</td>
+                      </>
+                    ) : <td colSpan={seSalg ? 6 : 5} className="kort-skjul" />}
+                  </tr>,
+                  ...tillaeg.filter((t) => !slet.has(t.id) || !t.ny).map((t) => (
+                    <tr key={t.id} className={`tillaeg ${slet.has(t.id) ? "slettes" : t.ny ? "ny" : ""}`}>
+                      <td className="c"><input type="checkbox" checked={!slet.has(t.id)} disabled={!kanRette} aria-label="Med i tillæg" onChange={(e) => {
+                        if (t.ny && !e.target.checked) setInd((l) => l.filter((y) => y.id !== t.id));
+                        else setSlet((s) => { const z = new Set(s); if (e.target.checked) z.delete(t.id); else z.add(t.id); return z; });
+                      }} /></td>
+                      <td className="kort-titel nowrap">{annoncenr(orig.a.ordrenummer, t.loebenummer)}</td>
+                      <td data-label="Tillæg" colSpan={2}>I tillægget <strong>{u.tillaeg.find((y) => y.id === t.tillaeg_id)?.navn}</strong></td>
+                      <td data-label="Købt">{plNavn.get(visRaekke(t).placering_id)}</td><td />
+                      {seSalg && <td data-label="Pris">{priser.get(t.id)?.netto != null ? `${kr(Number(priser.get(t.id)!.netto))} kr.` : "–"}</td>}
+                      <td className="c"><input type="checkbox" checked={t.aflyst} disabled={!kanRette} aria-label="Aflyst" onChange={(e) => retRaekke(t.id, { aflyst: e.target.checked })} /></td>
+                      <td><input value={t.note} aria-label="Note" onChange={(e) => retRaekke(t.id, { note: e.target.value })} /></td>
+                    </tr>
+                  )),
+                ];
+              })}
+            </tbody>
+          </table>
+        </div>
+        {synligeUdgaver.length === 0 && <p className="muted">Der er ingen udgaver i perioden. Opret udgaver under Indstillinger → Publikationer og udgaver.</p>}
+      </section>
+
+      <GemBar antal={antal} gemmer={gemmer} besked={besked?.tekst ?? null} fejl={!!besked?.fejl}
+        onGem={gem} onFortryd={() => { setA(orig.a); setO(orig.o); setInd(orig.ind); setSlet(new Set()); setBesked(null); }} />
+    </div>
+  );
+}
