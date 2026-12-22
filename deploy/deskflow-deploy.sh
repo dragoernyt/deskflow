@@ -108,7 +108,15 @@ migrate() {
   echo "Henter kode fra GitHub (gren: main) …"
   git -C "$REPO" fetch --quiet origin main
   git -C "$REPO" checkout --quiet --force origin/main
-  local list; list="$(pending_migrations)"
+  psql_db -c "select 1" >/dev/null 2>/tmp/deskflow-db-fejl || {
+    if grep -q "password authentication failed" /tmp/deskflow-db-fejl; then
+      die "Forkert databaseadgangskode i $ENVDIR/$env-db.env."
+    fi
+    cat /tmp/deskflow-db-fejl >&2
+    die "Kan ikke forbinde til databasen ($env). Tjek adressen i $ENVDIR/$env-db.env."
+  }
+  rm -f /tmp/deskflow-db-fejl
+  local list; list="$(pending_migrations)" || die "Kunne ikke læse listen over kørte databaseændringer."
   if [[ -z "$list" ]]; then echo "OK: databasen ($env) er opdateret. Ingen nye ændringer."; return; fi
   echo "Nye databaseændringer til $env:"; sed 's:.*/:  :' <<<"$list"
   [[ -n "$only_status" ]] && return
