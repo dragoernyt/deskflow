@@ -26,10 +26,21 @@ Studio og deskflow.dk røres ikke af noget her.
    `caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy`
 6. **Første udrulning:** `deskflow-deploy test`
 
+## Engangsopsætning af databaseændringer (migreringer)
+
+1. `apt-get install -y postgresql-client`
+2. I Supabase-projektet (deskflow-test): tryk **Connect** øverst, vælg **Session pooler**, og kopiér forbindelsesadressen (URI). Indsæt databaseadgangskoden i stedet for `[YOUR-PASSWORD]`.
+3. `nano /etc/deskflow/test-db.env` med én linje: `DATABASE_URL=<adressen>`. Gem, og kør `chmod 600 /etc/deskflow/test-db.env`.
+   Filen indeholder databasens adgangskode. Den må aldrig i chatten eller i GitHub.
+
 ## Daglig brug
 
 - `deskflow-deploy test` – læg nyeste version ud på test
 - `deskflow-deploy rollback test` – gå tilbage til forrige version
 - `deskflow-deploy status test` – se hvad der kører
+- `deskflow-deploy migrate-status test` – se hvilke databaseændringer der mangler
+- `deskflow-deploy migrate test` – kør nye databaseændringer. Fejler en, rulles den helt tilbage
+
+Rækkefølge ved et nyt trin: først `migrate`, derefter `deskflow-deploy test`.
 
 Ændres selve scriptet, installeres det igen med `install -m 755 …` fra trin 3.

@@ -1,24 +1,40 @@
 import { Link } from "react-router-dom";
-import { displayName, useAuth } from "../auth";
+import { erIntern, useMe } from "../me";
 import { studioUrl } from "../supabase";
 
 export default function Dashboard() {
-  const { session } = useAuth();
-  const first = session ? displayName(session).split(" ")[0] : "";
+  const { profil, roller, loading, error } = useMe();
+  if (loading) return <p className="muted">Indlæser …</p>;
+  const first = (profil?.fulde_navn || profil?.email || "").split(" ")[0];
+  const intern = erIntern(roller);
+
   return (
     <>
       <h1>Hej {first}</h1>
-      <p className="muted">Vælg, hvad du vil arbejde med.</p>
-      <div className="tiles">
-        <a className="tile" href={studioUrl}>
-          <span className="tile-title">Studio</span>
-          <span className="tile-text">Billeder: konvertering og upload</span>
-        </a>
-        <Link className="tile" to="/backbone">
-          <span className="tile-title">Backbone</span>
-          <span className="tile-text">Annoncer og kunder</span>
-        </Link>
-      </div>
+      {error && <p className="error">{error}</p>}
+      {profil && !profil.aktiv && (
+        <p className="notice">Din bruger er slået fra. Kontakt en administrator.</p>
+      )}
+      {profil?.aktiv && roller.length === 0 && (
+        <p className="notice">Du har endnu ikke fået en rolle i Deskflow. Kontakt en administrator.</p>
+      )}
+      {roller.length > 0 && (
+        <>
+          <p className="muted">Vælg, hvad du vil arbejde med.</p>
+          <div className="tiles">
+            {intern && (
+              <a className="tile" href={studioUrl}>
+                <span className="tile-title">Studio</span>
+                <span className="tile-text">Billeder: konvertering og upload</span>
+              </a>
+            )}
+            <Link className="tile" to="/backbone">
+              <span className="tile-title">Backbone</span>
+              <span className="tile-text">{intern ? "Annoncer og kunder" : "Rettighedsskema"}</span>
+            </Link>
+          </div>
+        </>
+      )}
     </>
   );
 }

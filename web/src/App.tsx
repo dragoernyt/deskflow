@@ -1,10 +1,22 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth";
+import { MeProvider, useMe, type Rolle } from "./me";
 import { configOk } from "./supabase";
 import Layout from "./Layout";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import BackboneHome from "./pages/BackboneHome";
+import MinProfil from "./pages/MinProfil";
+import Administration from "./pages/Administration";
+import Indstillinger from "./pages/Indstillinger";
+import Aktivitet from "./pages/Aktivitet";
+import type { ReactNode } from "react";
+
+function Kraever({ roller, children }: { roller: Rolle[]; children: ReactNode }) {
+  const { har, loading } = useMe();
+  if (loading) return <p className="muted">Indlæser …</p>;
+  return har(...roller) ? <>{children}</> : <Navigate to="/" replace />;
+}
 
 export default function App() {
   const { session, loading } = useAuth();
@@ -23,12 +35,18 @@ export default function App() {
   if (!session) return <Login />;
 
   return (
-    <Routes>
-      <Route element={<Layout />}>
-        <Route index element={<Dashboard />} />
-        <Route path="backbone/*" element={<BackboneHome />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Route>
-    </Routes>
+    <MeProvider>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<Dashboard />} />
+          <Route path="backbone/*" element={<BackboneHome />} />
+          <Route path="profil" element={<MinProfil />} />
+          <Route path="administration" element={<Kraever roller={["administrator"]}><Administration /></Kraever>} />
+          <Route path="indstillinger" element={<Kraever roller={["administrator"]}><Indstillinger /></Kraever>} />
+          <Route path="aktivitet" element={<Kraever roller={["administrator"]}><Aktivitet /></Kraever>} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </MeProvider>
   );
 }

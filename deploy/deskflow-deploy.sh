@@ -45,7 +45,7 @@ deploy() {
   ( cd "$REPO/web"
     npm ci --silent --no-audit --no-fund
     set -a; . "$ENVDIR/$env.env"; set +a
-    npm run build --silent )
+    DESKFLOW_VERSION="$sha" npm run build --silent )
 
   local target="$RELEASES/$env/$(date +%Y%m%d-%H%M%S)-$sha"
   mkdir -p "$target"
@@ -92,7 +92,7 @@ db_url() {
 psql_db() { PGCONNECT_TIMEOUT=15 psql "$DB" -X -q -v ON_ERROR_STOP=1 "$@"; }
 
 pending_migrations() {
-  psql_db -c "create schema if not exists deskflow_meta;
+  psql_db -c "set client_min_messages = warning; create schema if not exists deskflow_meta;
     create table if not exists deskflow_meta.migreringer (fil text primary key, koert timestamptz not null default now());" >/dev/null
   local done; done="$(psql_db -At -c "select fil from deskflow_meta.migreringer")"
   for f in "$REPO"/supabase/migrations/*.sql; do
@@ -119,7 +119,7 @@ migrate() {
   while read -r f; do
     local name; name="$(basename "$f")"
     echo "Kører $name …"
-    psql_db --single-transaction -f "$f" \
+    psql_db --single-transaction -c "set client_min_messages = warning" -f "$f" \
       -c "insert into deskflow_meta.migreringer (fil) values ('$name')" \
       || die "$name fejlede. Den er rullet helt tilbage, så databasen er uændret."
   done <<<"$list"
