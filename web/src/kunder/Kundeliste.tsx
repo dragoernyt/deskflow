@@ -6,8 +6,8 @@ import { eksporterCsv } from "../eksport";
 import { KATEGORI_KORT, SALGSSTATUS_TEKST, type Kategori, type Saelger } from "./typer";
 
 type Raekke = {
-  id: string; kundenummer: number; gammelt_kundenummer: string; navn: string; kategori: Kategori;
-  status: "aaben" | "lukket"; telefon: string; mobil: string; email: string; by: string; postnr: string;
+  id: string; kundenummer: number | null; gammelt_kundenummer: string; navn: string; kategori: Kategori;
+  status: "emne" | "aaben" | "lukket"; telefon: string; mobil: string; email: string; by: string; postnr: string;
   adresse: string; cvr: string; saelger_id: string | null; medie: string;
   kontaktpersoner: { navn: string; email: string; telefon: string }[];
   kunde_salg?: { salgsstatus: string } | null;
@@ -25,7 +25,7 @@ export default function Kundeliste() {
   const [indlaeser, setIndlaeser] = useState(true);
   const [soeg, setSoeg] = useState("");
   const [mine, setMine] = useState(har("saelger"));
-  const [status, setStatus] = useState<"aaben" | "lukket" | "alle">("aaben");
+  const [status, setStatus] = useState<"emne" | "aaben" | "lukket" | "alle">("aaben");
   const [kategori, setKategori] = useState<Kategori | "alle">("alle");
 
   useEffect(() => {
@@ -54,7 +54,7 @@ export default function Kundeliste() {
       if (kategori !== "alle" && k.kategori !== kategori) return false;
       if (!q) return true;
       return k.navn.toLowerCase().includes(q)
-        || String(k.kundenummer).startsWith(q)
+        || (k.kundenummer !== null && String(k.kundenummer).startsWith(q))
         || (k.gammelt_kundenummer && k.gammelt_kundenummer.toLowerCase().startsWith(q))
         || (k.cvr && k.cvr.includes(qn))
         || k.email.toLowerCase().includes(q)
@@ -70,7 +70,7 @@ export default function Kundeliste() {
       { navn: "Gammelt kundenummer", vaerdi: (k: Raekke) => k.gammelt_kundenummer },
       { navn: "Navn", vaerdi: (k: Raekke) => k.navn },
       { navn: "Kategori", vaerdi: (k: Raekke) => KATEGORI_KORT[k.kategori] },
-      { navn: "Status", vaerdi: (k: Raekke) => (k.status === "aaben" ? "Åben" : "Lukket") },
+      { navn: "Status", vaerdi: (k: Raekke) => ({ emne: "Emne", aaben: "Kunde", lukket: "Lukket" }[k.status]) },
       { navn: "Adresse", vaerdi: (k: Raekke) => k.adresse },
       { navn: "Postnr", vaerdi: (k: Raekke) => k.postnr },
       { navn: "By", vaerdi: (k: Raekke) => k.by },
@@ -101,7 +101,7 @@ export default function Kundeliste() {
         <div className="row wrap">
           <label className="inline"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Mine kunder</label>
           <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Status">
-            <option value="aaben">Åbne</option><option value="lukket">Lukkede</option><option value="alle">Alle</option>
+            <option value="aaben">Kunder</option><option value="emne">Emner</option><option value="lukket">Lukkede</option><option value="alle">Alle</option>
           </select>
           <select value={kategori} onChange={(e) => setKategori(e.target.value as typeof kategori)} aria-label="Kategori">
             <option value="alle">Alle kategorier</option>
@@ -129,12 +129,13 @@ export default function Kundeliste() {
               {vist.map((k) => (
                 <tr key={k.id} onClick={() => navigate(`/backbone/kunder/${k.id}`)} className={k.status === "lukket" ? "inaktiv" : ""}>
                   <td className="kort-titel nowrap">
-                    <span className="muted small">{k.kundenummer}</span>
+                    <span className="muted small">{k.kundenummer ?? "Emne"}</span>
                     <Link to={`/backbone/kunder/${k.id}`} className="kun-mobil-blok kundenavn" onClick={(e) => e.stopPropagation()}>{k.navn}</Link>
                   </td>
                   <td className="kun-stor-celle"><Link to={`/backbone/kunder/${k.id}`} onClick={(e) => e.stopPropagation()}>{k.navn}</Link>
                     {k.kategori !== "erhverv" && <span className="maerke">{KATEGORI_KORT[k.kategori]}</span>}
-                    {k.status === "lukket" && <span className="maerke">Lukket</span>}</td>
+                    {k.status === "lukket" && <span className="maerke">Lukket</span>}
+                    {k.status === "emne" && <span className="maerke gul">Emne</span>}</td>
                   <td data-label="By">{k.by}</td>
                   <td data-label="Telefon" className="nowrap">{k.telefon || k.mobil}</td>
                   <td data-label="E-mail">{k.email}</td>

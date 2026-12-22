@@ -56,10 +56,10 @@ do $$ begin
     raise exception 'to hovedkontakter';
   exception when unique_violation then null; end;
 end $$;
--- Rabat over 40 afvises
+-- Rabat over 100 afvises
 do $$ begin
-  begin insert into public.kunde_rabatter (kunde_id, procent) select id, 45 from public.kunder where kundenummer=10001;
-    raise exception 'rabat 45 accepteret';
+  begin insert into public.kunde_rabatter (kunde_id, procent) select id, 120 from public.kunder where kundenummer=10001;
+    raise exception 'rabat 120 accepteret';
   exception when check_violation then null; end;
 end $$;
 -- Samtykkedato sættes automatisk

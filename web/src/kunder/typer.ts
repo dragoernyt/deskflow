@@ -14,7 +14,7 @@ export type Kunde = {
   medie: "dragoer-nyt" | "amager-nyt" | "begge";
   kilde_id: string | null;
   saelger_id: string | null;
-  status: "aaben" | "lukket";
+  status: "emne" | "aaben" | "lukket";
   materialenoter: string;
   kommentar: string;
   faktura_email: string;
@@ -41,8 +41,37 @@ export type Betaler = {
 };
 
 export type Rabat = {
-  id: string; procent: number; gyldig_fra: string; gyldig_til: string | null; betegnelse: string; ny?: boolean;
+  id: string; trin_id: string | null; procent: number | null; gyldig_fra: string; gyldig_til: string | null;
+  betegnelse: string; ny?: boolean;
 };
+
+export type Trin = {
+  id: string; navn: string; antal_indrykninger: number | null; periode_maaneder: number; raekkefoelge: number; aktiv: boolean;
+  satser: { procent: number; gyldig_fra: string }[];
+};
+
+/** Procentsats for et trin på en dato (seneste gyldig-fra før eller på datoen) */
+export function trinProcent(t: Trin | undefined, dato: string) {
+  if (!t) return 0;
+  const s = [...t.satser].filter((x) => x.gyldig_fra <= dato).sort((a, b) => b.gyldig_fra.localeCompare(a.gyldig_fra))[0];
+  return s ? Number(s.procent) : 0;
+}
+
+/** Samme regel som databasens gaeldende_rabat: manuel rabat går forud for rabataftale */
+export function gaeldendeRabat(rabatter: Rabat[], trin: Trin[], dato: string) {
+  const aktiv = (r: Rabat) => r.gyldig_fra <= dato && (!r.gyldig_til || r.gyldig_til >= dato);
+  const nyest = (a: Rabat, b: Rabat) => b.gyldig_fra.localeCompare(a.gyldig_fra);
+  const manuel = rabatter.filter((r) => r.procent !== null && aktiv(r)).sort(nyest)[0];
+  if (manuel) return { procent: Number(manuel.procent), kilde: "Manuel rabat" };
+  const aftale = rabatter.filter((r) => r.trin_id && aktiv(r)).sort(nyest)[0];
+  if (aftale) {
+    const t = trin.find((x) => x.id === aftale.trin_id);
+    return { procent: trinProcent(t, dato), kilde: t?.navn ?? "Rabataftale" };
+  }
+  return { procent: 0, kilde: "" };
+}
+
+export const STATUS_TEKST: Record<string, string> = { emne: "Emne", aaben: "Kunde", lukket: "Lukket" };
 
 export type Journal = {
   id: string; kunde_id: string; type: "journal" | "salg"; tekst: string; kontaktperson_id: string | null;

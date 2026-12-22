@@ -9,6 +9,8 @@ function hjemmeskaerm(env: Record<string, string>): Plugin {
     name: "deskflow-hjemmeskaerm",
     transformIndexHtml: (html) => html.replaceAll("%APP_NAVN%", navn),
     generateBundle() {
+      // Bruges af opdateringsbjælken til at opdage en ny version
+      this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ version: process.env.DESKFLOW_VERSION || "lokal" }) });
       this.emitFile({
         type: "asset",
         fileName: "manifest.webmanifest",

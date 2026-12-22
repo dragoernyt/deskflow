@@ -244,3 +244,49 @@ input[type=checkbox], input[type=radio], input[type=range] { padding: 0; }
 @media (max-width: 1024px) {
   .kort-gitter > div:nth-child(2) { order: -1; }
 }
+
+/* ── Kundekortets faner ── */
+.faneside { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+.fanenav { position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 0.15rem; }
+.fanenav button { display: flex; align-items: center; justify-content: space-between; text-align: left; font: inherit; font-weight: 600;
+  color: var(--muted); background: none; border: 0; border-left: 3px solid transparent; padding: 0.55rem 0.8rem; cursor: pointer; border-radius: 0 6px 6px 0; }
+.fanenav button:hover { color: var(--ink); background: #eef1f5; }
+.fanenav button.aktiv { color: var(--ink); border-left-color: var(--accent); background: var(--card); }
+.fanenav .tal { font-size: 0.72rem; font-weight: 700; color: var(--muted); background: #eef1f5; border-radius: 999px; padding: 0.05rem 0.45rem; }
+.fanenav .tal.advar { color: #fff; background: var(--warn); }
+.faneindhold h2 { margin: 0 0 0.8rem; font-size: 1.05rem; }
+.faneindhold .panel { max-width: 760px; }
+.overblik { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; max-width: 900px; }
+.overblik .panel { margin: 0; }
+.overblik p { margin: 0.3rem 0; }
+.h2-link { font: inherit; font-weight: 700; color: var(--ink); padding: 0; }
+.h2-link:hover { color: var(--accent); }
+.enkel { margin: 0; padding-left: 1.1rem; }
+.maerke.gul { color: var(--warn); border-color: #f5d08a; background: #fff7e6; }
+button.btn-lille { background: none; cursor: pointer; font: inherit; font-size: 0.85rem; font-weight: 600; }
+.procent-felt { width: 4.5rem; text-align: right; }
+
+@media (max-width: 1024px) {
+  .faneside { grid-template-columns: 1fr; }
+  .fanenav { position: sticky; top: 3.2rem; z-index: 5; flex-direction: row; overflow-x: auto; gap: 0.2rem;
+    background: var(--bg); padding: 0.3rem 0; margin: 0 -0.9rem; padding-left: 0.9rem; scrollbar-width: none; }
+  .fanenav::-webkit-scrollbar { display: none; }
+  .fanenav button { flex-shrink: 0; border-left: 0; border-bottom: 3px solid transparent; border-radius: 6px 6px 0 0; padding: 0.5rem 0.8rem; gap: 0.4rem; }
+  .fanenav button.aktiv { border-bottom-color: var(--accent); }
+}
+@media (min-width: 600px) and (max-width: 1024px) { .fanenav { top: 0; margin: 0; padding-left: 0; } }
+
+/* ── Salg ── */
+.salgstavle { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.salgskolonne { background: #eef1f5; border-radius: 10px; padding: 0.7rem; }
+.salgskolonne h2 { margin: 0 0 0.6rem; font-size: 0.95rem; display: flex; justify-content: space-between; }
+.salgskort { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.75rem; margin-bottom: 0.5rem; text-decoration: none; color: var(--ink); }
+.salgskort:hover { border-color: var(--accent); }
+.salgskort .navn { font-weight: 600; }
+.salgskort .linje { font-size: 0.8rem; color: var(--muted); margin-top: 0.2rem; }
+.forfaldne { border-left: 4px solid var(--warn); }
+.forfaldne li { margin: 0.35rem 0; }
+@media (max-width: 1024px) { .salgstavle { grid-template-columns: 1fr; } }
+.opdatering { display: block; width: 100%; border: 0; font: inherit; font-size: 0.95rem; color: #fff; background: var(--accent); padding: 0.75rem 1rem; cursor: pointer; text-align: center; }
+.faneside > * { min-width: 0; }
+@media (max-width: 1024px) { .faneside { grid-template-columns: minmax(0, 1fr); } }

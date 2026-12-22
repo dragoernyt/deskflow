@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { displayName, useAuth } from "./auth";
 import { useMe } from "./me";
 import { deskflowEnv, supabase } from "./supabase";
+import OpdateringsBjaelke from "./OpdateringsBjaelke";
 
 export default function Layout() {
   const { session } = useAuth();
@@ -43,6 +44,7 @@ export default function Layout() {
           <button className="btn-link" onClick={() => supabase.auth.signOut()}>Log ud</button>
         </nav>
       )}
+      <OpdateringsBjaelke />
       <main className="content">
         <Outlet />
       </main>
