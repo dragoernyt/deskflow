@@ -4,6 +4,7 @@ import { supabase } from "../supabase";
 import { SALG_ROLLER, useMe } from "../me";
 import { tidspunkt } from "../format";
 import GemBar from "../GemBar";
+import UgeMaerke from "../UgeMaerke";
 import {
   KATEGORIER, KUNDE_FELTER, MEDIER, SALGSSTATUS, SALGSSTATUS_TEKST, gaeldendeRabat, tomKontakt, tomKunde, trinProcent,
   type Betaler, type Journal, type Kontakt, type Kunde, type Rabat, type Saelger, type Trin, type Valg,
@@ -659,6 +660,7 @@ export default function Kundekort() {
           {fane === "stamdata" && !ny && erAdmin && (
             <p className="small" style={{ textAlign: "right" }}><button className="btn-link danger" onClick={sletKunde}>Slet kunden</button></p>
           )}
+          {fane === "overblik" && !ny && id && <NaesteAnnoncer kundeId={id} />}
           {fane === "overblik" && orig.kunde.oprettet && (
             <p className="muted small" style={{ textAlign: "right" }}>Oprettet {tidspunkt(orig.kunde.oprettet)}{orig.kunde.oprettet_af && navne.get(orig.kunde.oprettet_af) ? ` af ${navne.get(orig.kunde.oprettet_af)}` : ""}</p>
           )}
@@ -747,6 +749,46 @@ function JournalBoks({ kundeId, journal, kontakter, navne, seSalg, migId, erAdmi
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** De næste annoncer for kunden på tværs af aftaler */
+function NaesteAnnoncer({ kundeId }: { kundeId: string }) {
+  type R = { id: string; loebenummer: number; spalter: number; hoejde_mm: number; placering_id: string; side_id: string | null;
+    udgaver: { udgivelsesdato: string }; aftaler: { id: string; ordrenummer: number; titel: string } };
+  const [rows, setRows] = useState<R[] | null>(null);
+  const [pl, setPl] = useState(new Map<string, string>());
+  useEffect(() => {
+    const idag = new Date().toISOString().slice(0, 10);
+    Promise.all([
+      supabase.from("indrykninger")
+        .select("id, loebenummer, spalter, hoejde_mm, placering_id, side_id, udgaver!inner(udgivelsesdato), aftaler!inner(id, ordrenummer, titel, kunde_id, status)")
+        .eq("aftaler.kunde_id", kundeId).neq("aftaler.status", "aflyst").eq("aflyst", false).gte("udgaver.udgivelsesdato", idag),
+      supabase.from("placeringer").select("id, navn"),
+    ]).then(([r, p]) => {
+      const l = ((r.data ?? []) as unknown as R[]).sort((a, b) => a.udgaver.udgivelsesdato.localeCompare(b.udgaver.udgivelsesdato)).slice(0, 6);
+      setRows(l);
+      setPl(new Map(((p.data ?? []) as { id: string; navn: string }[]).map((x) => [x.id, x.navn])));
+    });
+  }, [kundeId]);
+  if (rows === null) return null;
+  return (
+    <section className="panel" aria-label="Næste annoncer">
+      <div className="row"><h2 style={{ margin: 0 }}>Næste annoncer</h2><div className="spacer" />
+        <Link className="small" to={`/backbone/aftaler/ny?kunde=${kundeId}`}>+ Ny aftale</Link></div>
+      {rows.length === 0 ? <p className="muted small">Ingen kommende annoncer.</p> : (
+        <ul className="enkel naeste-annoncer">
+          {rows.map((x) => (
+            <li key={x.id}>
+              <UgeMaerke dato={x.udgaver.udgivelsesdato} />
+              <span>{x.spalter} × {Number(x.hoejde_mm).toLocaleString("da-DK")} mm</span>
+              <span className="muted">{x.side_id ? pl.get(x.side_id) : pl.get(x.placering_id)}</span>
+              <Link to={`/backbone/aftaler/${x.aftaler.id}`} className="small">{x.aftaler.ordrenummer}-{String(x.loebenummer).padStart(2, "0")}{x.aftaler.titel && ` · ${x.aftaler.titel}`}</Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

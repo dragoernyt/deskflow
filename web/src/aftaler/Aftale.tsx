@@ -4,12 +4,17 @@ import { supabase } from "../supabase";
 import { SALG_ROLLER, useMe } from "../me";
 import { datoKort } from "../format";
 import GemBar from "../GemBar";
+import UgeMaerke from "../UgeMaerke";
+import { NoteDialog, hentNoter, type Note } from "./Noter";
 import {
   FAKTURAPLANER, MOENSTRE, STATUSSER, TYPER, annoncenr, isoUge, kr, passerMoenster,
   type Aftale as AftaleT, type Indrykning, type Oekonomi, type Placering, type Pris, type UdgaveMini,
 } from "./typer";
 
 type KundeMini = { id: string; navn: string; kundenummer: number | null; status: string; fast_side_id: string | null };
+type KundeBoks = { telefon: string; email: string; materialenoter: string; saelger_id: string | null;
+  kontaktpersoner: { navn: string; telefon: string; email: string; hovedkontakt: boolean }[] };
+type Forslag = { trin_id: string; navn: string; procent: number; antal: number; gyldig_fra: string };
 type Beregning = { netto: number; brutto: number; samlet_rabat: number; andel_af_side: number; kvantum_navn: string | null; kunde_rabat: number };
 
 const idag = () => new Date().toISOString().slice(0, 10);
@@ -22,7 +27,7 @@ export default function Aftale() {
   const ny = id === "ny";
   const [sp] = useSearchParams();
   const navigate = useNavigate();
-  const { har } = useMe();
+  const { har, profil } = useMe();
   const seSalg = har(...SALG_ROLLER);
 
   const [pub, setPub] = useState<{ id: string; spalter: number; sidehoejde_mm: number } | null>(null);
@@ -38,6 +43,14 @@ export default function Aftale() {
   const [forslag, setForslag] = useState<Beregning | null>(null);
   const [forslagFejl, setForslagFejl] = useState<string | null>(null);
   const [kundeSoeg, setKundeSoeg] = useState("");
+  const [boks, setBoks] = useState<KundeBoks | null>(null);
+  const [saelger, setSaelger] = useState("");
+  const [rabatIdag, setRabatIdag] = useState<number | null>(null);
+  const [rabatStart, setRabatStart] = useState<number | null>(null);
+  const [noter, setNoter] = useState<Note[]>([]);
+  const [navne, setNavne] = useState(new Map<string, string>());
+  const [noteDialog, setNoteDialog] = useState<"flag" | "note" | null>(null);
+  const [boksNr, setBoksNr] = useState(0);
   const [kundeHits, setKundeHits] = useState<KundeMini[]>([]);
   const [gemmer, setGemmer] = useState(false);
   const [besked, setBesked] = useState<{ tekst: string; fejl: boolean } | null>(null);
@@ -99,6 +112,57 @@ export default function Aftale() {
     setKunde((kd as KundeMini) ?? null);
   }, [id, ny, sp, seSalg]);
   useEffect(() => { hent(); }, [hent]);
+
+  // Kundeboks: kontakt, sælger og rabat i dag
+  const kid = kunde?.id;
+  useEffect(() => {
+    if (!kid) { setBoks(null); return; }
+    (async () => {
+      const start = a?.fra_dato && a.fra_dato > idag() ? a.fra_dato : null;
+      const [k, s, r, r2] = await Promise.all([
+        supabase.from("kunder").select("telefon, email, materialenoter, saelger_id, kontaktpersoner(navn, telefon, email, hovedkontakt)").eq("id", kid).maybeSingle(),
+        supabase.rpc("saelgere"),
+        seSalg ? supabase.rpc("gaeldende_rabat", { p_kunde_id: kid, p_dato: idag() }) : Promise.resolve({ data: null }),
+        seSalg && start ? supabase.rpc("gaeldende_rabat", { p_kunde_id: kid, p_dato: start }) : Promise.resolve({ data: null }),
+      ]);
+      setRabatStart(r2.data === null || r2.data === undefined ? null : Number(r2.data));
+      const kb = k.data as KundeBoks | null;
+      setBoks(kb);
+      const sl = ((s.data ?? []) as { id: string; fulde_navn: string; initialer: string }[]).find((x) => x.id === kb?.saelger_id);
+      setSaelger(sl ? sl.fulde_navn || sl.initialer : "");
+      setRabatIdag(r.data === null || r.data === undefined ? null : Number(r.data));
+    })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kid, seSalg, boksNr, a?.fra_dato]);
+
+  // Flag og noter
+  const hentNoterNu = useCallback(async () => {
+    if (ny || !id) return;
+    setNoter((await hentNoter([id])).get(id) ?? []);
+  }, [id, ny]);
+  useEffect(() => {
+    hentNoterNu();
+    supabase.from("profiler").select("id, fulde_navn, initialer").then(({ data }) =>
+      setNavne(new Map(((data ?? []) as { id: string; fulde_navn: string; initialer: string }[]).map((x) => [x.id, x.fulde_navn || x.initialer]))));
+  }, [hentNoterNu]);
+
+  // Efter gem: har kunden en rabataftale? Ellers spørg, eller sæt et flag.
+  async function tjekRabat(aid: string) {
+    if (!seSalg) return;
+    const { data } = await supabase.rpc("foreslaa_rabattrin", { p_aftale_id: aid });
+    const f = ((data ?? []) as Forslag[])[0];
+    if (!f) return;
+    const { data: aabne } = await supabase.from("aftale_noter").select("id").eq("aftale_id", aid).eq("type", "flag").eq("loest", false).eq("overskrift", "Kunden har ingen rabataftale");
+    if ((aabne ?? []).length) return;
+    const ja = window.confirm(`Kunden har ingen rabataftale.\n\nAftalen giver ${f.antal} annoncer, så kunden kan få "${f.navn}" (${String(f.procent).replace(".", ",")} %) fra ${datoKort(f.gyldig_fra)}.\n\nVil du give kunden den rabat nu?\n\nTryk Annuller for at sætte et flag i stedet.`);
+    if (ja) {
+      await supabase.from("kunde_rabatter").insert({ kunde_id: kunde!.id, trin_id: f.trin_id, gyldig_fra: f.gyldig_fra, betegnelse: f.navn });
+      setBoksNr((n) => n + 1);
+    } else {
+      await supabase.from("aftale_noter").insert({ aftale_id: aid, type: "flag", overskrift: "Kunden har ingen rabataftale",
+        tekst: `Aftalen giver ${f.antal} annoncer. Forslag: ${f.navn} (${String(f.procent).replace(".", ",")} %).` });
+    }
+  }
 
   // Pris pr. indrykning for aftalens standard (vises, mens man ændrer)
   const fKunde = a?.kunde_id, fPl = a?.placering_id, fSp = a?.spalter, fH = a?.hoejde_mm, fDato = a?.fra_dato;
@@ -239,6 +303,7 @@ export default function Aftale() {
     }
     setGemmer(false);
     const tekst = fejl ? (fejl.includes("indrykning_en_pr_udgave") ? "Kunden har allerede en annonce i en af udgaverne på denne aftale." : "Noget kunne ikke gemmes. Siden er genindlæst, så du kan se, hvad der faktisk er gemt.") : "Alle ændringer er gemt.";
+    if (!fejl && aid) await tjekRabat(aid);
     if (ny && aid) {
       setOrig({ a: a!, o, ind }); setSlet(new Set());
       setTimeout(() => navigate(`/backbone/aftaler/${aid}`, { replace: true }), 0);
@@ -246,6 +311,7 @@ export default function Aftale() {
       return;
     }
     await hent();
+    await hentNoterNu();
     setBesked({ tekst, fejl: !!fejl });
   }
 
@@ -265,14 +331,43 @@ export default function Aftale() {
         <h1>{ny ? "Ny aftale" : `Aftale ${orig.a.ordrenummer}`}{orig.a.titel && !ny && <span className="muted"> · {orig.a.titel}</span>}</h1>
         <span className={`maerke ${a.status === "tilbud" ? "gul" : a.status === "aktiv" ? "blaa" : ""}`}>{STATUSSER.find((s) => s.v === a.status)?.t}</span>
         {a.egenannonce && <span className="maerke">Egenannonce</span>}
+        <div className="spacer" />
+        {!ny && (() => {
+          const aabne = noter.filter((n) => n.type === "flag" && !n.loest).length;
+          const antalNoter = noter.filter((n) => n.type === "note").length;
+          return <span className="row" style={{ gap: "0.4rem" }}>
+            <button className={`btn-link noteknap ${aabne ? "flag-aktiv" : ""}`} onClick={() => setNoteDialog("flag")}>⚑ {aabne ? `${aabne} flag` : "Flag"}</button>
+            <button className="btn-link noteknap" onClick={() => setNoteDialog("note")}>✎ {antalNoter ? `${antalNoter} noter` : "Note"}</button>
+          </span>;
+        })()}
       </div>
+      {noteDialog && (
+        <NoteDialog aftaleId={id!} titel={`Aftale ${orig.a.ordrenummer} · ${kunde?.navn ?? ""}`} noter={noter} navne={navne} startType={noteDialog}
+          migId={profil?.id ?? ""} erAdmin={har("administrator")} onLuk={() => setNoteDialog(null)} onAendret={hentNoterNu} />
+      )}
 
       {/* Kunde */}
       <section className="panel">
         {kunde ? (
-          <p style={{ margin: 0 }}>Kunde: <Link to={`/backbone/kunder/${kunde.id}`}><strong>{kunde.navn}</strong></Link>
-            <span className="muted"> · {kunde.kundenummer ?? "Emne"}</span>
-            {ny && <button className="btn-link small" onClick={() => { setKunde(null); setA({ ...a, kunde_id: "" }); }}>Skift</button>}</p>
+          <div className="kundeboks">
+            <p style={{ margin: 0 }}>Kunde: <Link to={`/backbone/kunder/${kunde.id}`}><strong>{kunde.navn}</strong></Link>
+              <span className="muted"> · {kunde.kundenummer ?? "Emne"}</span>
+              {ny && <button className="btn-link small" onClick={() => { setKunde(null); setA({ ...a, kunde_id: "" }); }}>Skift</button>}</p>
+            {boks && (() => {
+              const hk = boks.kontaktpersoner.find((c) => c.hovedkontakt) ?? boks.kontaktpersoner[0];
+              const tlf = hk?.telefon || boks.telefon, mail = hk?.email || boks.email;
+              return <dl className="kundeboks-felter">
+                {hk && <><dt>Kontakt</dt><dd>{hk.navn}</dd></>}
+                {tlf && <><dt>Telefon</dt><dd><a href={`tel:${tlf.replace(/\s/g, "")}`}>{tlf}</a></dd></>}
+                {mail && <><dt>E-mail</dt><dd><a href={`mailto:${mail}`}>{mail}</a></dd></>}
+                <dt>Sælger</dt><dd>{saelger || <span className="muted">Ingen</span>}</dd>
+                {seSalg && <><dt>Rabat i dag</dt><dd>{rabatIdag ? `${String(rabatIdag).replace(".", ",")} %` : <span className="muted">Ingen rabataftale</span>}</dd></>}
+                {seSalg && a.fra_dato > idag() && rabatStart !== null && rabatStart !== (rabatIdag ?? 0) && <><dt>Ved start</dt>
+                  <dd>Uge <UgeMaerke dato={a.fra_dato} lille />: {rabatStart ? `${String(rabatStart).replace(".", ",")} %` : "ingen rabat"}</dd></>}
+                {boks.materialenoter && <><dt>Faste noter</dt><dd className="journaltekst">{boks.materialenoter}</dd></>}
+              </dl>;
+            })()}
+          </div>
         ) : (
           <div>
             <label className="feltnavn">Vælg kunde</label>
@@ -347,7 +442,7 @@ export default function Aftale() {
                   <tr key={u.id} className={!med ? (x ? "slettes" : "ikke-med") : aendret ? (x!.ny ? "ny" : "aendret") : x!.aflyst ? "inaktiv" : x!.afvigende ? "afviger" : ""}>
                     <td className="c" data-label="Med"><input type="checkbox" checked={med} disabled={!kanRette || (u.aflyst && !x)} aria-label={`Med i uge ${ugeNr(u)}`} onChange={(e) => skiftUge(u, e.target.checked)} /></td>
                     <td className="kort-titel nowrap">{x ? annoncenr(orig.a.ordrenummer, x.loebenummer) : ""}{x?.afvigende && <span className="maerke gul">Afvigende</span>}</td>
-                    <td data-label="Uge" className="nowrap"><strong>{ugeNr(u)}</strong> <span className="muted small">{datoKort(u.udgivelsesdato)}{u.aflyst ? " · aflyst udgave" : ""}{fortid ? " · udkommet" : ""}</span></td>
+                    <td data-label="Uge" className="nowrap"><UgeMaerke dato={u.udgivelsesdato} nr={ugeNr(u)} /> <span className="muted small">{datoKort(u.udgivelsesdato)}{u.aflyst ? " · aflyst udgave" : ""}{fortid ? " · udkommet" : ""}</span></td>
                     {med && v ? (
                       <>
                         <td data-label="Størrelse" className="nowrap">

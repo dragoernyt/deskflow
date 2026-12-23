@@ -3,7 +3,7 @@ import { KUNDE_ROLLER, SALG_ROLLER, useMe } from "../me";
 import Kundeliste from "./Kundeliste";
 import Kundekort from "./Kundekort";
 import Salg from "./Salg";
-import Aftaleliste from "../aftaler/Aftaleliste";
+import Aftaler from "../aftaler/Aftaler";
 import Aftale from "../aftaler/Aftale";
 import HurtigAnnonce from "../aftaler/HurtigAnnonce";
 
@@ -26,7 +26,7 @@ export default function Backbone() {
         {kunder && <Route path="kunder" element={<Kundeliste />} />}
         {kunder && <Route path="kunder/:id" element={<Kundekort />} />}
         {salg && <Route path="salg" element={<Salg />} />}
-        {kunder && <Route path="aftaler" element={<Aftaleliste />} />}
+        {kunder && <Route path="aftaler" element={<Aftaler />} />}
         {kunder && <Route path="aftaler/:id" element={<Aftale />} />}
         {salg && <Route path="hurtig" element={<HurtigAnnonce />} />}
         <Route path="*" element={<Navigate to="/backbone" replace />} />

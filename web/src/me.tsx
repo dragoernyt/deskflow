@@ -9,6 +9,7 @@ export type Profil = {
   initialer: string;
   signatur: string;
   aktiv: boolean;
+  visninger?: Record<string, unknown>;
 };
 
 export type Rolle =

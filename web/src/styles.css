@@ -309,3 +309,71 @@ button.btn-lille { background: none; cursor: pointer; font: inherit; font-size: 
 .table.uger select { max-width: 11rem; }
 .aftale .kort-gitter > div > .panel { margin-bottom: 1rem; }
 @media (max-width: 1024px) { .aftale .kort-gitter > div:nth-child(2) { order: 0; } }
+
+/* ── Ugeoval ── */
+.uge { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; height: 1.45rem;
+  padding: 0 0.5rem; border-radius: 999px; background: #eef3ff; color: var(--accent); border: 1px solid #c7d7fe;
+  font-weight: 700; font-size: 0.82rem; cursor: help; white-space: nowrap; outline: none; }
+.uge.lille { min-width: 1.6rem; height: 1.2rem; font-size: 0.72rem; padding: 0 0.35rem; }
+.uge:hover::after, .uge:focus::after { content: attr(data-dato); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
+  background: var(--ink); color: #fff; font-weight: 500; font-size: 0.78rem; padding: 0.3rem 0.55rem; border-radius: 6px; white-space: nowrap; z-index: 30; pointer-events: none; }
+
+/* ── Tabel med kolonnevalg ── */
+.tabel-vaerktoej { margin-bottom: 0.4rem; flex-wrap: wrap; }
+.kolonnevalg { position: relative; }
+.kolonnevalg-boks { position: absolute; right: 0; top: 1.6rem; z-index: 25; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.12); padding: 0.7rem 0.9rem; display: flex; flex-direction: column; gap: 0.35rem; min-width: 14rem; max-height: 60vh; overflow: auto; }
+th.sorterbar { cursor: pointer; user-select: none; }
+th.sorterbar:hover { color: var(--ink); }
+.sortpil { font-size: 0.7rem; }
+
+
+/* ── Flag og noter ── */
+.noteikoner { display: inline-flex; gap: 0.2rem; }
+.noteikon { position: relative; background: none; border: 1px solid transparent; border-radius: 6px; font-size: 1rem; line-height: 1; padding: 0.2rem 0.35rem; cursor: pointer; color: var(--muted); }
+.noteikon.tom { opacity: 0.25; }
+tr:hover .noteikon.tom, .noteikon.tom:focus { opacity: 0.6; }
+.noteikon.flag.aktiv { color: var(--error); border-color: #fecdca; background: #fef3f2; }
+.noteikon.flag.loest { color: #12b76a; }
+.noteikon.note.aktiv { color: var(--accent); border-color: #c7d7fe; background: #eef3ff; }
+.noteikon sup { font-size: 0.6rem; margin-left: 1px; }
+.noteboble { display: none; position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; width: 16rem; text-align: left; white-space: normal;
+  background: var(--ink); color: #fff; font-size: 0.8rem; line-height: 1.35; padding: 0.55rem 0.7rem; border-radius: 8px; box-shadow: 0 8px 20px rgba(0,0,0,0.2); }
+.noteikon:hover .noteboble, .noteikon:focus .noteboble { display: block; }
+.boble-tekst { display: block; white-space: pre-wrap; margin-top: 0.2rem; color: #e4e7ec; }
+.boble-meta { display: block; margin-top: 0.3rem; color: #98a2b3; font-size: 0.72rem; }
+.dialog-baggrund { position: fixed; inset: 0; background: rgba(16,24,40,0.45); z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: 5vh 1rem; overflow: auto; }
+.dialog { background: var(--card); border-radius: 12px; padding: 1.2rem 1.4rem; width: 100%; max-width: 560px; box-shadow: 0 20px 50px rgba(0,0,0,0.25); }
+.journal li.flag-aaben { border-left: 3px solid var(--error); padding-left: 0.6rem; }
+.journal li.flag-loest { border-left: 3px solid #12b76a; padding-left: 0.6rem; }
+@media (max-width: 599px) { .dialog-baggrund { padding: 0; } .dialog { border-radius: 0; min-height: 100vh; } .noteboble { right: auto; left: 0; } }
+
+/* ── Aftaler: Uge og År ── */
+.fane-knap { background: none; border: 0; font: inherit; font-weight: 600; color: var(--muted); padding: 0.5rem 0; cursor: pointer; border-bottom: 2px solid transparent; }
+.fane-knap.active { color: var(--ink); border-bottom-color: var(--accent); }
+.ugebjaelke { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; padding: 0.6rem 1rem; }
+.ugebjaelke > .btn-link[aria-label] { font-size: 1.4rem; line-height: 1; padding: 0 0.3rem; }
+.uge-titel { font-weight: 700; font-size: 1.1rem; display: inline-flex; align-items: center; gap: 0.4rem; }
+.aartavle-wrap { overflow: auto; max-height: calc(100vh - 260px); border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.aartavle { border-collapse: separate; border-spacing: 0; font-size: 0.78rem; }
+.aartavle th, .aartavle td { border-bottom: 1px solid var(--line); text-align: center; padding: 0.3rem 0.15rem; min-width: 1.4rem; }
+.aartavle thead th { position: sticky; top: 0; background: var(--card); z-index: 2; color: var(--muted); font-weight: 600; }
+.aartavle .fast { position: sticky; left: 0; background: var(--card); text-align: left; min-width: 13rem; max-width: 16rem; padding: 0.35rem 0.6rem; z-index: 1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-right: 1px solid var(--line); }
+.aartavle thead .fast { z-index: 3; }
+.aartavle tbody tr { cursor: pointer; }
+.aartavle tbody tr:hover td { background: #f8faff; }
+.prik { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.prik.afv { background: var(--warn); }
+.prik.afl { background: #d0d5dd; }
+.aarforklaring { display: inline-flex; gap: 0.6rem; align-items: center; color: var(--muted); }
+@media (max-width: 599px) { .aartavle .fast { min-width: 8rem; max-width: 9rem; } .aartavle-wrap { max-height: none; } }
+
+/* ── Kundeboks på aftalen ── */
+.kundeboks-felter { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 0.9rem; margin: 0.6rem 0 0; font-size: 0.9rem; }
+.kundeboks-felter dt { color: var(--muted); }
+.kundeboks-felter dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.noteknap { border: 1px solid var(--line); border-radius: 999px; padding: 0.2rem 0.7rem; text-decoration: none; }
+.noteknap.flag-aktiv { color: var(--error); border-color: #fecdca; background: #fef3f2; }
+.ekstra-filtre { margin-top: 0.5rem; } .ekstra-filtre select { max-width: 12rem; }
+.naeste-annoncer li { display: flex; gap: 0.7rem; align-items: center; flex-wrap: wrap; padding: 0.35rem 0; border-bottom: 1px solid var(--line); } .naeste-annoncer li:last-child { border-bottom: 0; }

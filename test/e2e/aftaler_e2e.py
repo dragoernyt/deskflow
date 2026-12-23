@@ -74,8 +74,10 @@ with sync_playwright() as p:
     tjek(sql("select a.type || ' ' || p.navn from aftaler a join indrykninger i on i.aftale_id=a.id join placeringer p on p.id=i.side_id where a.ordrenummer=70003") == "engang Kommunesiden", "Engangsaftale på Kommunesiden")
     pg.screenshot(path="/tmp/shots/a2-hurtig.png")
     # Aftalelisten
-    pg.goto(f"{U}/backbone/aftaler"); pg.wait_for_timeout(1200)
-    pg.uncheck("text=Mine kunder"); pg.wait_for_timeout(200)
+    pg.goto(f"{U}/backbone/aftaler"); pg.wait_for_timeout(1500)
+    tjek(pg.locator("button[role=tab][aria-selected=true]").inner_text() == "Uge", "Aftaler åbner på Uge")
+    pg.click("button[role=tab]:has-text('Liste')"); pg.wait_for_timeout(1200)
+    pg.select_option("select[aria-label=Status]", "alle"); pg.wait_for_timeout(300)
     tjek(pg.locator("tbody tr").count() == 3, "Aftalelisten viser 3 aftaler")
     pg.screenshot(path="/tmp/shots/a3-liste.png")
     # Rabataftale-flag

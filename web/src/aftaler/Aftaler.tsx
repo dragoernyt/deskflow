@@ -1,0 +1,348 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { supabase } from "../supabase";
+import { SALG_ROLLER, useMe } from "../me";
+import { useVisning } from "../visning";
+import Datatabel, { type Kolonne } from "../Datatabel";
+import UgeMaerke, { isoUge, langDato } from "../UgeMaerke";
+import { MOENSTRE, STATUS_TEKST, TYPE_TEKST, annoncenr, kr } from "./typer";
+import { NoteDialog, NoteIkoner, hentNoter, type Note } from "./Noter";
+
+type Visning = "uge" | "aar" | "liste";
+type Kontakt = { navn: string; telefon: string; email: string; hovedkontakt: boolean };
+type KundeInfo = { id: string; navn: string; kundenummer: number | null; saelger_id: string | null; telefon: string; email: string; materialenoter: string; kontaktpersoner: Kontakt[] };
+type AftaleInfo = { id: string; ordrenummer: number; titel: string; type: string; status: string; egenannonce: boolean; kunde_id: string; kunder: KundeInfo | null };
+type Annonce = {
+  id: string; loebenummer: number; spalter: number; hoejde_mm: number; afvigende: boolean; aflyst: boolean; note: string;
+  placering_id: string; side_id: string | null; tillaeg_id: string | null;
+  udgaver: { id: string; udgivelsesdato: string }; aftaler: AftaleInfo;
+};
+type AftaleRaekke = {
+  id: string; ordrenummer: number; titel: string; type: string; status: string; fra_dato: string; til_dato: string | null; egenannonce: boolean;
+  moenster: string; spalter: number; hoejde_mm: number; placering_id: string; side_id: string | null; note: string; kunder: KundeInfo | null;
+  indrykninger: { aflyst: boolean; udgaver: { udgivelsesdato: string } | null }[];
+};
+
+const idag = () => new Date().toISOString().slice(0, 10);
+const tilDato = (d: Date) => d.toISOString().slice(0, 10);
+const mandag = (dato: string) => { const d = new Date(dato + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return tilDato(d); };
+const plusDage = (dato: string, n: number) => { const d = new Date(dato + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return tilDato(d); };
+const hovedkontakt = (k: KundeInfo | null) => k?.kontaktpersoner.find((c) => c.hovedkontakt) ?? k?.kontaktpersoner[0];
+const sp = (s: number, h: number) => `${s} × ${Number(h).toLocaleString("da-DK")} mm`;
+
+export default function Aftaler() {
+  const { profil, har } = useMe();
+  const seSalg = har(...SALG_ROLLER);
+  const navigate = useNavigate();
+  const [visning, setVisning] = useVisning<Visning>("aftaler.visning", "uge");
+  const [filtre, setFiltre] = useVisning("aftaler.filtre", { mine: false, status: "igang" });
+  const [soeg, setSoeg] = useState("");
+  const [placeringer, setPlaceringer] = useState(new Map<string, string>());
+  const [tillaeg, setTillaeg] = useState(new Map<string, string>());
+  const [saelgere, setSaelgere] = useState(new Map<string, string>());
+  const [navne, setNavne] = useState(new Map<string, string>());
+  const [noter, setNoter] = useState(new Map<string, Note[]>());
+  const [dialog, setDialog] = useState<{ aftaleId: string; titel: string; type: "flag" | "note" } | null>(null);
+
+  useEffect(() => {
+    Promise.all([
+      supabase.from("placeringer").select("id, navn"),
+      supabase.from("tillaeg").select("id, navn"),
+      supabase.rpc("saelgere"),
+      supabase.from("profiler").select("id, fulde_navn, initialer"),
+    ]).then(([p, t, s, n]) => {
+      setPlaceringer(new Map(((p.data ?? []) as { id: string; navn: string }[]).map((x) => [x.id, x.navn])));
+      setTillaeg(new Map(((t.data ?? []) as { id: string; navn: string }[]).map((x) => [x.id, x.navn])));
+      setSaelgere(new Map(((s.data ?? []) as { id: string; initialer: string; fulde_navn: string }[]).map((x) => [x.id, x.initialer || x.fulde_navn])));
+      setNavne(new Map(((n.data ?? []) as { id: string; fulde_navn: string; initialer: string }[]).map((x) => [x.id, x.fulde_navn || x.initialer])));
+    });
+  }, []);
+
+  const opdaterNoter = useCallback(async (ids: string[]) => setNoter(await hentNoter(ids)), []);
+  const matcher = useCallback((k: KundeInfo | null, ordre: number, titel: string) => {
+    if (filtre.mine && k?.saelger_id !== profil?.id) return false;
+    const q = soeg.trim().toLowerCase();
+    return !q || String(ordre).startsWith(q) || titel.toLowerCase().includes(q) || (k?.navn ?? "").toLowerCase().includes(q);
+  }, [filtre.mine, soeg, profil?.id]);
+  const ikoner = (a: { id: string; ordrenummer: number; kunder: KundeInfo | null }) => (
+    <NoteIkoner noter={noter.get(a.id) ?? []} onAabn={(type) => setDialog({ aftaleId: a.id, titel: `Aftale ${a.ordrenummer} · ${a.kunder?.navn ?? ""}`, type })} />
+  );
+
+  return (
+    <>
+      <div className="row wrap" style={{ alignItems: "baseline" }}>
+        <h1>Aftaler</h1>
+        <div className="spacer" />
+        {seSalg && <Link className="btn-link" to="/backbone/hurtig">+ Hurtig annonce</Link>}
+        {seSalg && <Link className="btn btn-inline" to="/backbone/aftaler/ny">+ Ny aftale</Link>}
+      </div>
+      <nav className="faner" role="tablist">
+        {([["uge", "Uge"], ["aar", "År"], ["liste", "Liste"]] as const).map(([v, t]) => (
+          <button key={v} role="tab" aria-selected={visning === v} className={`fane-knap ${visning === v ? "active" : ""}`} onClick={() => setVisning(v)}>{t}</button>
+        ))}
+      </nav>
+      <div className="panel filtre">
+        <input type="search" className="soeg" placeholder="Søg på ordrenummer, titel eller kunde" value={soeg} onChange={(e) => setSoeg(e.target.value)} aria-label="Søg" />
+        <div className="row wrap">
+          <label className="inline"><input type="checkbox" checked={filtre.mine} onChange={(e) => setFiltre({ ...filtre, mine: e.target.checked })} /> Kun mine kunder</label>
+          {visning === "liste" && (
+            <select value={filtre.status} onChange={(e) => setFiltre({ ...filtre, status: e.target.value })} aria-label="Status">
+              <option value="igang">I gang (tilbud, accepteret, aktiv)</option>
+              <option value="tilbud">Tilbud</option><option value="aktiv">Aktive</option><option value="afsluttet">Afsluttede</option><option value="aflyst">Aflyste</option><option value="alle">Alle</option>
+            </select>
+          )}
+        </div>
+      </div>
+
+      {visning === "uge" && <UgeVisning {...{ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, opdaterNoter, navigate }} />}
+      {visning === "aar" && <AarVisning {...{ placeringer, matcher, opdaterNoter, navigate }} />}
+      {visning === "liste" && <ListeVisning {...{ status: filtre.status, placeringer, saelgere, matcher, ikoner, opdaterNoter, navigate }} />}
+
+      {dialog && (
+        <NoteDialog aftaleId={dialog.aftaleId} titel={dialog.titel} noter={noter.get(dialog.aftaleId) ?? []} navne={navne} startType={dialog.type}
+          migId={profil?.id ?? ""} erAdmin={har("administrator")} onLuk={() => setDialog(null)}
+          onAendret={() => opdaterNoter([...new Set([...noter.keys(), dialog.aftaleId])])} />
+      )}
+    </>
+  );
+}
+
+type Faelles = {
+  placeringer: Map<string, string>;
+  matcher: (k: KundeInfo | null, ordre: number, titel: string) => boolean;
+  opdaterNoter: (ids: string[]) => Promise<void>;
+  navigate: (to: string) => void;
+};
+
+// ─────────────────────────────────────────────────────────────
+// Uge: næste uges annoncer. Skifter onsdag (udgivelsesdagen).
+// ─────────────────────────────────────────────────────────────
+function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, opdaterNoter, navigate }: Faelles & {
+  seSalg: boolean; tillaeg: Map<string, string>; saelgere: Map<string, string>;
+  ikoner: (a: { id: string; ordrenummer: number; kunder: KundeInfo | null }) => ReactNode;
+}) {
+  const [start, setStart] = useState<string | null>(null);
+  const [annoncer, setAnnoncer] = useState<Annonce[]>([]);
+  const [udgaver, setUdgaver] = useState<{ id: string; udgivelsesdato: string; aflyst: boolean }[]>([]);
+  const [priser, setPriser] = useState(new Map<string, number | null>());
+  const [indlaeser, setIndlaeser] = useState(true);
+
+  // Standard: ugen for den første udgave efter i dag (på en onsdag er det altså næste uge)
+  useEffect(() => {
+    supabase.from("udgaver").select("udgivelsesdato").gt("udgivelsesdato", idag()).eq("aflyst", false).order("udgivelsesdato").limit(1)
+      .then(({ data }) => setStart(mandag(((data ?? []) as { udgivelsesdato: string }[])[0]?.udgivelsesdato ?? idag())));
+  }, []);
+
+  useEffect(() => {
+    if (!start) return;
+    const slut = plusDage(start, 6);
+    setIndlaeser(true);
+    (async () => {
+      const [a, u, p] = await Promise.all([
+        supabase.from("indrykninger")
+          .select("id, loebenummer, spalter, hoejde_mm, afvigende, aflyst, note, placering_id, side_id, tillaeg_id, udgaver!inner(id, udgivelsesdato), aftaler!inner(id, ordrenummer, titel, type, status, egenannonce, kunde_id, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)))")
+          .gte("udgaver.udgivelsesdato", start).lte("udgaver.udgivelsesdato", slut).neq("aftaler.status", "aflyst"),
+        supabase.from("udgaver").select("id, udgivelsesdato, aflyst").gte("udgivelsesdato", start).lte("udgivelsesdato", slut).order("udgivelsesdato"),
+        seSalg ? supabase.rpc("priser_i_periode", { p_fra: start, p_til: slut }) : Promise.resolve({ data: [] }),
+      ]);
+      const l = ((a.data ?? []) as unknown as Annonce[]).map((x) => ({ ...x, hoejde_mm: Number(x.hoejde_mm) }));
+      setAnnoncer(l);
+      setUdgaver((u.data ?? []) as typeof udgaver);
+      setPriser(new Map(((p.data ?? []) as { indrykning_id: string; netto: number | null }[]).map((x) => [x.indrykning_id, x.netto === null ? null : Number(x.netto)])));
+      await opdaterNoter([...new Set(l.map((x) => x.aftaler.id))]);
+      setIndlaeser(false);
+    })();
+  }, [start, seSalg, opdaterNoter]);
+
+  if (!start) return <p className="muted">Indlæser …</p>;
+  const vist = annoncer.filter((x) => matcher(x.aftaler.kunder, x.aftaler.ordrenummer, x.aftaler.titel));
+  const aktive = vist.filter((x) => !x.aflyst);
+  const spaltemm = aktive.reduce((s, x) => s + x.spalter * x.hoejde_mm, 0);
+  const sum = aktive.reduce((s, x) => s + (priser.get(x.id) ?? 0), 0);
+  const udgNr = (uid: string) => {
+    const aktiveUdg = udgaver.filter((u) => !u.aflyst);
+    const i = aktiveUdg.findIndex((u) => u.id === uid);
+    return aktiveUdg.length > 1 && i >= 0 ? `${isoUge(aktiveUdg[i].udgivelsesdato)}-${i + 1}` : undefined;
+  };
+
+  const kolonner: Kolonne<Annonce>[] = [
+    { id: "annoncenr", navn: "Annonce", titel: true, standard: true, sort: (x) => `${x.aftaler.ordrenummer}-${String(x.loebenummer).padStart(3, "0")}`,
+      vis: (x) => <>{annoncenr(x.aftaler.ordrenummer, x.loebenummer)} <span className="kun-mobil-blok kundenavn">{x.aftaler.kunder?.navn}</span>
+        {x.aflyst && <span className="maerke">Aflyst</span>}{x.aftaler.status === "tilbud" && <span className="maerke gul">Tilbud</span>}</> },
+    ...(udgaver.filter((u) => !u.aflyst).length > 1 ? [{ id: "udgave", navn: "Udgave", standard: true, sort: (x: Annonce) => x.udgaver.udgivelsesdato,
+      vis: (x: Annonce) => <UgeMaerke dato={x.udgaver.udgivelsesdato} nr={udgNr(x.udgaver.id)} /> }] : []),
+    { id: "kunde", navn: "Kunde", standard: true, klasse: "kun-stor-celle", sort: (x) => x.aftaler.kunder?.navn, vis: (x) => x.aftaler.kunder?.navn },
+    { id: "titel", navn: "Titel", sort: (x) => x.aftaler.titel, vis: (x) => x.aftaler.titel },
+    { id: "stoerrelse", navn: "Størrelse", standard: true, sort: (x) => x.spalter * x.hoejde_mm,
+      vis: (x) => <span className="nowrap">{sp(x.spalter, x.hoejde_mm)}{x.afvigende && <span className="maerke gul">Afv.</span>}</span> },
+    { id: "koebt", navn: "Købt", standard: true, sort: (x) => placeringer.get(x.placering_id), vis: (x) => placeringer.get(x.placering_id) },
+    { id: "side", navn: "Side", standard: true, sort: (x) => (x.side_id ? placeringer.get(x.side_id) : ""), vis: (x) => (x.side_id ? placeringer.get(x.side_id) : <span className="muted">Hvor der er plads</span>) },
+    { id: "tillaeg", navn: "Tillæg", sort: (x) => (x.tillaeg_id ? tillaeg.get(x.tillaeg_id) : ""), vis: (x) => (x.tillaeg_id ? tillaeg.get(x.tillaeg_id) : "") },
+    { id: "status", navn: "Aftalestatus", sort: (x) => x.aftaler.status, vis: (x) => STATUS_TEKST[x.aftaler.status] },
+    { id: "type", navn: "Type", sort: (x) => x.aftaler.type, vis: (x) => TYPE_TEKST[x.aftaler.type] },
+    { id: "kontakt", navn: "Kontaktperson", standard: true, sort: (x) => hovedkontakt(x.aftaler.kunder)?.navn, vis: (x) => hovedkontakt(x.aftaler.kunder)?.navn },
+    { id: "telefon", navn: "Telefon", sort: (x) => hovedkontakt(x.aftaler.kunder)?.telefon || x.aftaler.kunder?.telefon,
+      vis: (x) => { const t = hovedkontakt(x.aftaler.kunder)?.telefon || x.aftaler.kunder?.telefon; return t ? <a href={`tel:${t.replace(/\s/g, "")}`} onClick={(e) => e.stopPropagation()}>{t}</a> : ""; } },
+    { id: "email", navn: "E-mail", sort: (x) => hovedkontakt(x.aftaler.kunder)?.email || x.aftaler.kunder?.email,
+      vis: (x) => { const m = hovedkontakt(x.aftaler.kunder)?.email || x.aftaler.kunder?.email; return m ? <a href={`mailto:${m}`} onClick={(e) => e.stopPropagation()}>{m}</a> : ""; } },
+    { id: "saelger", navn: "Sælger", standard: true, sort: (x) => saelgere.get(x.aftaler.kunder?.saelger_id ?? ""), vis: (x) => saelgere.get(x.aftaler.kunder?.saelger_id ?? "") },
+    { id: "fastenoter", navn: "Faste noter", sort: (x) => x.aftaler.kunder?.materialenoter, vis: (x) => <span className="small">{x.aftaler.kunder?.materialenoter}</span> },
+    { id: "ugenote", navn: "Ugens note", sort: (x) => x.note, vis: (x) => <span className="small">{x.note}</span> },
+    ...(seSalg ? [{ id: "pris", navn: "Pris", standard: true, sort: (x: Annonce) => priser.get(x.id) ?? null,
+      vis: (x: Annonce) => <span className="nowrap">{priser.get(x.id) == null ? "–" : `${kr(priser.get(x.id)!)} kr.`}</span> }] : []),
+    { id: "noter", navn: "Flag/note", standard: true, klasse: "c", vis: (x) => ikoner(x.aftaler) },
+  ];
+
+  return (
+    <>
+      <div className="ugebjaelke panel">
+        <button className="btn-link" onClick={() => setStart(plusDage(start, -7))} aria-label="Forrige uge">‹</button>
+        <span className="uge-titel">Uge <UgeMaerke dato={start} /></span>
+        <span className="muted small">{udgaver.length ? udgaver.map((u) => langDato(u.udgivelsesdato) + (u.aflyst ? " (aflyst)" : "")).join(" og ") : "Ingen udgave denne uge"}</span>
+        <button className="btn-link" onClick={() => setStart(plusDage(start, 7))} aria-label="Næste uge">›</button>
+        <div className="spacer" />
+        <button className="btn-link small" onClick={() => supabase.from("udgaver").select("udgivelsesdato").gt("udgivelsesdato", idag()).eq("aflyst", false).order("udgivelsesdato").limit(1)
+          .then(({ data }) => setStart(mandag(((data ?? []) as { udgivelsesdato: string }[])[0]?.udgivelsesdato ?? idag())))}>Næste udgave</button>
+      </div>
+      {!indlaeser && <p className="muted small">{aktive.length} annoncer · {spaltemm.toLocaleString("da-DK")} spaltemm{seSalg && aktive.length > 0 && ` · i alt ${kr(sum)} kr.`}</p>}
+      {indlaeser ? <p className="muted">Indlæser …</p> : (
+        <Datatabel id="aftaler.uge" kolonner={kolonner} rows={vist} noegle={(x) => x.id}
+          standardSort={{ id: "kunde", ned: false }} onKlik={(x) => navigate(`/backbone/aftaler/${x.aftaler.id}`)}
+          raekkeKlasse={(x) => (x.aflyst ? "inaktiv" : x.afvigende ? "afviger" : "")}
+          tom={<p className="muted">Ingen annoncer i uge {isoUge(start)}.</p>} />
+      )}
+    </>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// År: én række pr. aftale, ugerne som kolonner
+// ─────────────────────────────────────────────────────────────
+function AarVisning({ placeringer, matcher, opdaterNoter, navigate }: Faelles) {
+  const [aar, setAar] = useState(Number(idag().slice(0, 4)) + (Number(idag().slice(5, 7)) === 12 ? 1 : 0));
+  const [annoncer, setAnnoncer] = useState<Annonce[]>([]);
+  const [indlaeser, setIndlaeser] = useState(true);
+
+  useEffect(() => {
+    setIndlaeser(true);
+    supabase.from("indrykninger")
+      .select("id, loebenummer, spalter, hoejde_mm, afvigende, aflyst, note, placering_id, side_id, tillaeg_id, udgaver!inner(id, udgivelsesdato), aftaler!inner(id, ordrenummer, titel, type, status, egenannonce, kunde_id, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)))")
+      .gte("udgaver.udgivelsesdato", `${aar}-01-01`).lte("udgaver.udgivelsesdato", `${aar}-12-31`).neq("aftaler.status", "aflyst")
+      .then(async ({ data }) => {
+        const l = ((data ?? []) as unknown as Annonce[]).map((x) => ({ ...x, hoejde_mm: Number(x.hoejde_mm) }));
+        setAnnoncer(l);
+        await opdaterNoter([]);
+        setIndlaeser(false);
+      });
+  }, [aar, opdaterNoter]);
+
+  const raekker = useMemo(() => {
+    const m = new Map<string, { a: AftaleInfo; uger: Map<number, Annonce[]> }>();
+    for (const x of annoncer) {
+      if (!matcher(x.aftaler.kunder, x.aftaler.ordrenummer, x.aftaler.titel)) continue;
+      const r = m.get(x.aftaler.id) ?? { a: x.aftaler, uger: new Map() };
+      const u = isoUge(x.udgaver.udgivelsesdato);
+      // Uger fra årsskiftet (fx uge 53 eller uge 1 i et andet år) lægges i yderkanten
+      const n = x.udgaver.udgivelsesdato.slice(5, 7) === "01" && u > 50 ? 0 : x.udgaver.udgivelsesdato.slice(5, 7) === "12" && u === 1 ? 54 : u;
+      r.uger.set(n, [...(r.uger.get(n) ?? []), x]);
+      m.set(x.aftaler.id, r);
+    }
+    return [...m.values()].sort((p, q) => (p.a.kunder?.navn ?? "").localeCompare(q.a.kunder?.navn ?? "", "da"));
+  }, [annoncer, matcher]);
+  const maxUge = Math.max(52, ...annoncer.map((x) => isoUge(x.udgaver.udgivelsesdato)).filter((u) => u < 54));
+  const uger = Array.from({ length: maxUge }, (_, i) => i + 1);
+
+  return (
+    <>
+      <div className="ugebjaelke panel">
+        <button className="btn-link" onClick={() => setAar(aar - 1)} aria-label="Forrige år">‹</button>
+        <span className="uge-titel">{aar}</span>
+        <button className="btn-link" onClick={() => setAar(aar + 1)} aria-label="Næste år">›</button>
+        <span className="muted small">{raekker.length} aftaler · {annoncer.filter((x) => !x.aflyst).length} annoncer</span>
+        <div className="spacer" />
+        <span className="small aarforklaring"><i className="prik" /> annonce <i className="prik afv" /> afvigende <i className="prik afl" /> aflyst</span>
+      </div>
+      {indlaeser ? <p className="muted">Indlæser …</p> : raekker.length === 0 ? <p className="muted">Ingen annoncer i {aar}.</p> : (
+        <div className="aartavle-wrap">
+          <table className="aartavle">
+            <thead>
+              <tr><th className="fast">Aftale</th>{uger.map((u) => <th key={u}>{u}</th>)}</tr>
+            </thead>
+            <tbody>
+              {raekker.map(({ a, uger: m }) => (
+                <tr key={a.id} onClick={() => navigate(`/backbone/aftaler/${a.id}`)}>
+                  <td className="fast"><strong>{a.kunder?.navn}</strong><span className="muted small"> {a.ordrenummer}{a.titel && ` · ${a.titel}`}</span></td>
+                  {uger.map((u) => {
+                    const l = m.get(u);
+                    if (!l) return <td key={u} />;
+                    const x = l[0];
+                    const tekst = l.map((y) => `${annoncenr(a.ordrenummer, y.loebenummer)}: ${sp(y.spalter, y.hoejde_mm)}, ${y.side_id ? placeringer.get(y.side_id) : placeringer.get(y.placering_id)}${y.aflyst ? " (aflyst)" : ""}`).join("\n");
+                    return <td key={u} title={`Uge ${u} · ${langDato(x.udgaver.udgivelsesdato)}\n${tekst}`}>
+                      <i className={`prik ${l.every((y) => y.aflyst) ? "afl" : l.some((y) => y.afvigende) ? "afv" : ""}`} />{l.length > 1 && <sup>{l.length}</sup>}</td>;
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// Liste: aftalerne med selvvalgte kolonner
+// ─────────────────────────────────────────────────────────────
+function ListeVisning({ status, placeringer, saelgere, matcher, ikoner, opdaterNoter, navigate }: Faelles & {
+  status: string; saelgere: Map<string, string>;
+  ikoner: (a: { id: string; ordrenummer: number; kunder: KundeInfo | null }) => ReactNode;
+}) {
+  const [rows, setRows] = useState<AftaleRaekke[]>([]);
+  const [indlaeser, setIndlaeser] = useState(true);
+  useEffect(() => {
+    supabase.from("aftaler")
+      .select("id, ordrenummer, titel, type, status, fra_dato, til_dato, egenannonce, moenster, spalter, hoejde_mm, placering_id, side_id, note, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)), indrykninger(aflyst, udgaver(udgivelsesdato))")
+      .order("ordrenummer", { ascending: false })
+      .then(async ({ data }) => {
+        const l = (data ?? []) as unknown as AftaleRaekke[];
+        setRows(l); await opdaterNoter(l.map((x) => x.id)); setIndlaeser(false);
+      });
+  }, [opdaterNoter]);
+
+  const vist = rows.filter((r) => {
+    if (status === "igang" && !["tilbud", "accepteret", "aktiv"].includes(r.status)) return false;
+    if (status !== "igang" && status !== "alle" && r.status !== status) return false;
+    return matcher(r.kunder, r.ordrenummer, r.titel);
+  });
+  const naeste = (r: AftaleRaekke) => r.indrykninger.filter((i) => !i.aflyst && i.udgaver && i.udgaver.udgivelsesdato >= idag()).map((i) => i.udgaver!.udgivelsesdato).sort()[0];
+
+  const kolonner: Kolonne<AftaleRaekke>[] = [
+    { id: "ordre", navn: "Ordre", titel: true, standard: true, sort: (r) => r.ordrenummer,
+      vis: (r) => <>{r.ordrenummer} <span className="kun-mobil-blok kundenavn">{r.kunder?.navn}</span></> },
+    { id: "kunde", navn: "Kunde", standard: true, klasse: "kun-stor-celle", sort: (r) => r.kunder?.navn, vis: (r) => r.kunder?.navn },
+    { id: "titel", navn: "Titel", standard: true, sort: (r) => r.titel, vis: (r) => <>{r.titel}{r.egenannonce && <span className="maerke">Egen</span>}</> },
+    { id: "type", navn: "Type", sort: (r) => r.type, vis: (r) => TYPE_TEKST[r.type] },
+    { id: "status", navn: "Status", standard: true, sort: (r) => r.status,
+      vis: (r) => <span className={`maerke ${r.status === "tilbud" ? "gul" : r.status === "aktiv" ? "blaa" : ""}`}>{STATUS_TEKST[r.status]}</span> },
+    { id: "periode", navn: "Periode", standard: true, sort: (r) => r.fra_dato,
+      vis: (r) => <span className="nowrap"><UgeMaerke dato={r.fra_dato} lille /> → {r.til_dato ? <UgeMaerke dato={r.til_dato} lille /> : "løbende"}</span> },
+    { id: "naeste", navn: "Næste", standard: true, sort: (r) => naeste(r) ?? null, vis: (r) => (naeste(r) ? <UgeMaerke dato={naeste(r)!} /> : "–") },
+    { id: "stoerrelse", navn: "Størrelse", standard: true, sort: (r) => r.spalter * Number(r.hoejde_mm), vis: (r) => <span className="nowrap">{sp(r.spalter, r.hoejde_mm)}</span> },
+    { id: "koebt", navn: "Købt", standard: true, sort: (r) => placeringer.get(r.placering_id), vis: (r) => placeringer.get(r.placering_id) },
+    { id: "side", navn: "Side", standard: true, sort: (r) => (r.side_id ? placeringer.get(r.side_id) : ""), vis: (r) => (r.side_id ? placeringer.get(r.side_id) : <span className="muted">Hvor der er plads</span>) },
+    { id: "moenster", navn: "Uger", sort: (r) => r.moenster, vis: (r) => MOENSTRE.find((m) => m.v === r.moenster)?.t },
+    { id: "saelger", navn: "Sælger", sort: (r) => saelgere.get(r.kunder?.saelger_id ?? ""), vis: (r) => saelgere.get(r.kunder?.saelger_id ?? "") },
+    { id: "kontakt", navn: "Kontaktperson", sort: (r) => hovedkontakt(r.kunder)?.navn, vis: (r) => hovedkontakt(r.kunder)?.navn },
+    { id: "telefon", navn: "Telefon", sort: (r) => hovedkontakt(r.kunder)?.telefon || r.kunder?.telefon, vis: (r) => hovedkontakt(r.kunder)?.telefon || r.kunder?.telefon },
+    { id: "email", navn: "E-mail", sort: (r) => hovedkontakt(r.kunder)?.email || r.kunder?.email, vis: (r) => hovedkontakt(r.kunder)?.email || r.kunder?.email },
+    { id: "antal", navn: "Annoncer", sort: (r) => r.indrykninger.filter((i) => !i.aflyst).length, vis: (r) => r.indrykninger.filter((i) => !i.aflyst).length },
+    { id: "note", navn: "Note", sort: (r) => r.note, vis: (r) => <span className="small">{r.note}</span> },
+    { id: "noter", navn: "Flag/note", standard: true, klasse: "c", vis: (r) => ikoner(r) },
+  ];
+
+  return indlaeser ? <p className="muted">Indlæser …</p> : (
+    <Datatabel id="aftaler.liste" kolonner={kolonner} rows={vist} noegle={(r) => r.id} standardSort={{ id: "ordre", ned: true }}
+      onKlik={(r) => navigate(`/backbone/aftaler/${r.id}`)} raekkeKlasse={(r) => (["afsluttet", "aflyst"].includes(r.status) ? "inaktiv" : "")}
+      ekstra={<span className="muted small">{vist.length} af {rows.length} aftaler</span>} tom={<p className="muted">Ingen aftaler.</p>} />
+  );
+}
