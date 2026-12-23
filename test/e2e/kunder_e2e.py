@@ -29,7 +29,8 @@ def ctx(b, uid, email, w=1280, h=900, mobile=False):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
     pg = ctx(b, THOMAS, "thomas@dragoernyt.dk").new_page()
-    pg.on("dialog", lambda d: d.accept())
+    ugemt_advarsler = []
+    pg.on("dialog", lambda d: (ugemt_advarsler.append(d.message) if "ikke er gemt" in d.message else None, d.accept()))
     pg.goto("http://localhost:4173/backbone/kunder"); pg.wait_for_timeout(1200)
     tjek(pg.locator("tbody tr").count() == 4, "Alle kunder vises som standard (4)")
     pg.screenshot(path="/tmp/shots/k1-liste.png")
@@ -155,4 +156,5 @@ with sync_playwright() as p:
     m.click("button[role=tab]:has-text('Kontakter')"); m.wait_for_timeout(300); m.screenshot(path="/tmp/shots/k4b-mobil-kontakter.png")
     m.goto("http://localhost:4173/backbone/salg"); m.wait_for_timeout(1000); m.screenshot(path="/tmp/shots/k4c-mobil-salg.png")
     b.close()
+tjek(not ugemt_advarsler, "Ingen 'ikke gemt'-advarsel efter Gem")
 print("\nFEJL:", fejl if fejl else "ingen")

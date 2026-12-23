@@ -306,7 +306,7 @@ export default function Aftale() {
     if (!fejl && aid) await tjekRabat(aid);
     if (ny && aid) {
       setOrig({ a: a!, o, ind }); setSlet(new Set());
-      setTimeout(() => navigate(`/backbone/aftaler/${aid}`, { replace: true }), 0);
+      setTimeout(() => navigate(`/backbone/aftaler/${aid}`, { replace: true, state: { gemt: true } }), 0);
       if (fejl) setTimeout(() => alert(tekst), 300);
       return;
     }

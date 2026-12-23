@@ -7,7 +7,8 @@ sql("insert into priser (placering_id, mm_pris) select id, v from (values ('Fri 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
     pg = ctx(b, THOMAS, "thomas@dragoernyt.dk").new_page()
-    pg.on("dialog", lambda d: d.accept())
+    ugemt_advarsler = []
+    pg.on("dialog", lambda d: (ugemt_advarsler.append(d.message) if "ikke er gemt" in d.message else None, d.accept()))
     kid = sql("select id from kunder where kundenummer=10001")
     pg.goto(f"{U}/backbone/kunder/{kid}?fane=aftaler"); pg.wait_for_timeout(1200)
     tjek("Ingen aftaler endnu" in pg.inner_text(".faneindhold"), "Aftaler-fanen på kundekortet")
@@ -104,4 +105,5 @@ with sync_playwright() as p:
     m.goto(f"{U}/backbone/hurtig"); m.wait_for_timeout(1000)
     tjek(m.evaluate("innerWidth") == 393, "Hurtig annonce: ingen vandret scroll på mobil")
     b.close()
+tjek(not ugemt_advarsler, "Ingen 'ikke gemt'-advarsel efter Gem")
 print("\nFEJL:", fejl if fejl else "ingen")

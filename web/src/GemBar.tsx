@@ -3,8 +3,9 @@ import { useBlocker } from "react-router-dom";
 
 /** Advarer, hvis man forlader siden (eller lukker fanen) med ugemte ændringer. */
 export function useAdvarVedUgemt(ugemt: boolean) {
+  // Et sideskift lige efter Gem (fx fra /ny til den nye aftale) sendes med state { gemt: true } og advares aldrig
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    ugemt && currentLocation.pathname !== nextLocation.pathname);
+    ugemt && currentLocation.pathname !== nextLocation.pathname && !(nextLocation.state as { gemt?: boolean } | null)?.gemt);
 
   useEffect(() => {
     if (blocker.state === "blocked") {

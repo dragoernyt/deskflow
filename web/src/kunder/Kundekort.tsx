@@ -305,7 +305,7 @@ export default function Kundekort() {
       setOrig(t); setManueltNr(""); setSlet(new Set());
       const f = fejl;
       setTimeout(() => {
-        navigate(`/backbone/kunder/${kundeId}?fane=overblik`, { replace: true });
+        navigate(`/backbone/kunder/${kundeId}?fane=overblik`, { replace: true, state: { gemt: true } });
         if (f) setTimeout(() => alert(fejltekst(f)), 300);
       }, 0);
       return;
