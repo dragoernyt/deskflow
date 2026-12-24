@@ -177,7 +177,7 @@ export default function Aftale() {
       else { setForslag((data as Beregning[])[0]); setForslagFejl(null); }
     }, 300);
     return () => clearTimeout(t);
-  }, [seSalg, fKunde, fPl, fSp, fH, fDato]);
+  }, [seSalg, fKunde, fPl, fSp, fH, fDato, boksNr]); // boksNr: hent igen, når kunden har fået rabat
 
   // Kundesøgning for en ny aftale uden kunde
   useEffect(() => {

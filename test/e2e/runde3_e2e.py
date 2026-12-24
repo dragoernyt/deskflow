@@ -26,10 +26,10 @@ with sync_playwright() as p:
 
     # ── Kundekortet: tre lige valg under Hvem betaler
     pg.goto(f"{U}/backbone/kunder/{K2}?fane=fakturering"); pg.wait_for_timeout(1800)
-    valg = pg.locator("fieldset[aria-label='Hvem betaler']")
-    tjek(valg.locator("input[type=radio]").count() == 3, "Tre valg: selv, anden betaler, del")
-    tjek(valg.locator("input[type=radio]").nth(0).is_checked(), "Standard: kunden selv")
-    valg.locator("text=Del regningen mellem to kunder").click()
+    valg = pg.locator("select[aria-label='Hvem betaler']")
+    tjek(valg.locator("option").count() == 3, "Dropdown med tre valg: selv, anden betaler, del")
+    tjek(valg.input_value() == "selv", "Standard: kunden selv")
+    valg.select_option("del")
     pg.fill("input[placeholder='Søg på navn eller kundenummer']", "Blomster"); pg.wait_for_timeout(800)
     pg.locator(".valgliste-fund button", has_text="Dragør Blomster").click(); pg.wait_for_timeout(200)
     tjek(pg.locator(".delskyder input[type=range]").count() == 1, "Deling giver en skyder")
@@ -40,7 +40,7 @@ with sync_playwright() as p:
     pg.click("button:has-text('Gem')"); pg.wait_for_timeout(1500)
     tjek(sql(f"select string_agg(procent::int::text, '/' order by raekkefoelge) from betalingsfordeling where kunde_id='{K2}'") == "60/40", "Kundens deling gemt 60/40 (kunden selv først)")
     # Skift til anden betaler → delingen fjernes
-    valg.locator("text=En anden betaler").click()
+    valg.select_option("anden")
     pg.get_by_label("Betalerens navn").fill("Moderselskab A/S")
     pg.click("button:has-text('Gem')"); pg.wait_for_timeout(1500)
     tjek(sql(f"select count(*) from betalingsfordeling where kunde_id='{K2}'") == "0" and sql(f"select b.navn from kunder k join betalere b on b.id=k.anden_betaler_id where k.id='{K2}'") == "Moderselskab A/S", "Anden betaler erstatter delingen")
@@ -98,7 +98,7 @@ with sync_playwright() as p:
     lp.goto(f"{U}/backbone/aftaler/{A}"); lp.wait_for_timeout(1800)
     tjek(lp.locator("section[aria-label='Hvem betaler']").count() == 0, "Layouter ser ikke Hvem betaler på aftalen")
     lp.goto(f"{U}/backbone/kunder/{K2}?fane=fakturering"); lp.wait_for_timeout(1800)
-    tjek(lp.locator("fieldset[aria-label='Hvem betaler'] input[type=radio]").count() == 2, "Layouter kan ikke dele regningen")
+    tjek(lp.locator("select[aria-label='Hvem betaler'] option").count() == 2, "Layouter kan ikke dele regningen")
 
     # ── Mobil
     m = ctx(b, THOMAS, "thomas@dragoernyt.dk", 393, 852, True).new_page()

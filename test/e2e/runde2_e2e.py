@@ -119,6 +119,7 @@ with sync_playwright() as p:
     tjek(any("ingen rabataftale" in d for d in dialoger) and any("Årskunde" in d for d in dialoger), "Spørger om Årskunde ved gem")
     tjek(sql("select t.navn from kunde_rabatter r join rabattrin t on t.id=r.trin_id join kunder k on k.id=r.kunde_id where k.kundenummer=10002") == "Årskunde", "Årskunde-rabat givet")
     tjek("Ved start" in pg.inner_text(".kundeboks") and "40 %" in pg.inner_text(".kundeboks"), "Kundeboksen viser rabatten fra start")
+    tjek("rabat 40" in pg.locator("p", has_text="Pris pr. uge").inner_text(), "Prisen pr. uge er opdateret med rabatten uden genindlæsning")
     pg.screenshot(path="/tmp/shots/r6-aftale.png", full_page=True)
 
     # ── Rabatforslag (nej) → flag, og ingen ny spørgsmål

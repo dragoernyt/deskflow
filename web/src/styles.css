@@ -391,10 +391,6 @@ tr:hover .noteikon.tom, .noteikon.tom:focus { opacity: 0.6; }
 .indrykket { margin-left: 1.6rem; }
 .fordeling ul { list-style: none; padding-left: 0; margin: 0.4rem 0; }
 .fjern-knap { display: inline-block; width: 1.4rem; text-align: center; }
-.betalingsvalg { border: 0; padding: 0; margin: 0.4rem 0 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; }
-.betalingsvalg legend { font-weight: 600; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.3rem; padding: 0; }
 .opret-boks { border: 1px dashed var(--line); border-radius: 8px; padding: 0.8rem; margin-top: 0.4rem; }
 .chip.valgt { border-color: var(--accent); color: var(--accent); }
-.betalingsvalg label.inline { flex-wrap: nowrap; display: inline-flex; flex-direction: row; align-items: center; gap: 0.45rem; font-size: 0.95rem; font-weight: 500; color: var(--ink); margin: 0; }
-.betalingsvalg input[type=radio] { width: 1.05rem; height: 1.05rem; margin: 0; flex: none; }
-@media (max-width: 599px) { .betalingsvalg { flex-direction: column; } }
+.betalingsvalg select { max-width: 22rem; }

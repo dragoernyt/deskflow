@@ -599,15 +599,19 @@ export default function Kundekort() {
       {felt("EAN", tekst("ean", "text", { inputMode: "numeric" }))}
       {felt("e-conomic kundenr.", <input value={k.economic_kundenummer ?? ""} inputMode="numeric"
         onChange={(e) => setK({ economic_kundenummer: e.target.value ? Number(e.target.value.replace(/\D/g, "")) : null })} />)}
-      <fieldset className="bred betalingsvalg" aria-label="Hvem betaler">
-        <legend>Hvem betaler</legend>
-        <label className="inline"><input type="radio" name="betaler" checked={!t.betaler && !t.deling}
-          onChange={() => { setBesked(null); setT({ ...t, betaler: null, deling: null }); }} /> {k.navn || "Kunden"} selv</label>
-        <label className="inline"><input type="radio" name="betaler" checked={!!t.betaler}
-          onChange={() => { setBesked(null); setT({ ...t, deling: null, betaler: orig.betaler ?? { id: "", navn: "", adresse: "", postnr: "", by: "", faktura_email: "", cvr: "", ean: "", economic_kundenummer: null, ny: true } }); }} /> En anden betaler</label>
-        {seSalg && k.status !== "emne" && <label className="inline"><input type="radio" name="betaler" checked={!!t.deling}
-          onChange={() => { setBesked(null); setT({ ...t, betaler: null, deling: orig.deling ?? { anden: null, egen: 50 } }); }} /> Del regningen mellem to kunder</label>}
-      </fieldset>
+      <label className="bred betalingsvalg">Hvem betaler
+        <select value={t.deling ? "del" : t.betaler ? "anden" : "selv"} aria-label="Hvem betaler" onChange={(e) => {
+          setBesked(null);
+          const v = e.target.value;
+          if (v === "selv") setT({ ...t, betaler: null, deling: null });
+          else if (v === "anden") setT({ ...t, deling: null, betaler: orig.betaler ?? { id: "", navn: "", adresse: "", postnr: "", by: "", faktura_email: "", cvr: "", ean: "", economic_kundenummer: null, ny: true } });
+          else setT({ ...t, betaler: null, deling: orig.deling ?? { anden: null, egen: 50 } });
+        }}>
+          <option value="selv">{k.navn || "Kunden"} selv</option>
+          <option value="anden">En anden betaler</option>
+          {(seSalg && k.status !== "emne") || t.deling ? <option value="del">Del regningen mellem to kunder</option> : null}
+        </select>
+      </label>
       {t.deling && (
         <div className="bred indrykket">
           <DelSkyder ejer={{ id: k.id, navn: k.navn || "Kunden", kundenummer: k.kundenummer }} vaerdi={t.deling} onChange={(d) => { setBesked(null); setT({ ...t, deling: d }); }} />
