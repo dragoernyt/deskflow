@@ -2,7 +2,7 @@ import type { Annoncetype, Status } from "./status";
 export type Aftale = {
   id: string; ordrenummer: number | null; kunde_id: string; publikation_id: string; titel: string;
   type: "loebende" | "kampagne" | "engang"; status: "tilbud" | "accepteret" | "aktiv" | "afsluttet" | "aflyst";
-  egenannonce: boolean; redaktionelt: boolean; fra_dato: string; til_dato: string | null;
+  egenannonce: boolean; redaktionelt: boolean; print: boolean; fra_dato: string; til_dato: string | null;
   moenster: "hver" | "lige" | "ulige" | "hver2" | "hver3" | "hver4" | "foerste_md" | "sidste_md" | "foerste_sidste_md" | "valgte";
   spalter: number; hoejde_mm: number; placering_id: string; side_id: string | null; note: string;
 };

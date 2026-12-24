@@ -5,6 +5,7 @@ import { SALG_ROLLER, useMe } from "../me";
 import { datoKort } from "../format";
 import GemBar from "../GemBar";
 import UgeMaerke, { langDato } from "../UgeMaerke";
+import OnlineLinjer from "../online/OnlineLinjer";
 import Fordeling from "../Fordeling";
 import { NoteDialog, hentNoter, type Note } from "./Noter";
 import MailVindue from "./MailVindue";
@@ -24,7 +25,7 @@ type Beregning = { netto: number; brutto: number; samlet_rabat: number; andel_af
 
 const idag = () => new Date().toISOString().slice(0, 10);
 const lig = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const AFTALE_FELTER = ["kunde_id", "titel", "type", "status", "egenannonce", "redaktionelt", "fra_dato", "til_dato", "moenster", "spalter", "hoejde_mm", "placering_id", "side_id", "note"] as const;
+const AFTALE_FELTER = ["kunde_id", "titel", "type", "status", "egenannonce", "redaktionelt", "print", "fra_dato", "til_dato", "moenster", "spalter", "hoejde_mm", "placering_id", "side_id", "note"] as const;
 const IND_FELTER = ["tillaeg_id", "afvigende", "spalter", "hoejde_mm", "placering_id", "side_id", "sidenummer", "status", "annoncetype", "aflyst", "note"] as const;
 
 let sikretUdgaver = false;
@@ -91,7 +92,7 @@ export default function Aftale() {
       const naeste = ((ud.data ?? []) as UdgaveMini[]).find((u) => u.udgivelsesdato >= idag() && !u.aflyst);
       const start: AftaleT = {
         id: "", ordrenummer: null, kunde_id: k?.id ?? "", publikation_id: p.id, titel: "", type: "engang",
-        status: "aktiv", egenannonce: false, redaktionelt: false, fra_dato: naeste?.udgivelsesdato ?? idag(), til_dato: naeste?.udgivelsesdato ?? idag(), moenster: "hver",
+        status: "aktiv", egenannonce: false, redaktionelt: false, print: true, fra_dato: naeste?.udgivelsesdato ?? idag(), til_dato: naeste?.udgivelsesdato ?? idag(), moenster: "hver",
         spalter: 2, hoejde_mm: 100, placering_id: pls.find((x) => x.navn === "Fri placering")?.id ?? pls[0]?.id ?? "",
         side_id: k?.fast_side_id ?? null, note: "",
       };
@@ -283,8 +284,8 @@ export default function Aftale() {
 
   async function gem() {
     if (!a!.kunde_id) { setBesked({ tekst: "Vælg en kunde.", fejl: true }); return; }
-    if (!(a!.spalter >= 1) || !(a!.hoejde_mm > 0)) { setBesked({ tekst: "Udfyld annoncens størrelse.", fejl: true }); return; }
-    if (a!.spalter > pub!.spalter) { setBesked({ tekst: `Annoncen kan højst være ${pub!.spalter} spalter bred.`, fejl: true }); return; }
+    if (a!.print && (!(a!.spalter >= 1) || !(a!.hoejde_mm > 0))) { setBesked({ tekst: "Udfyld annoncens størrelse.", fejl: true }); return; }
+    if (a!.print && a!.spalter > pub!.spalter) { setBesked({ tekst: `Annoncen kan højst være ${pub!.spalter} spalter bred.`, fejl: true }); return; }
     if (seSalg && o.pakkepris !== null && !o.fakturaplan) { setBesked({ tekst: "Vælg en fakturaplan for pakkeprisen.", fejl: true }); return; }
     if (sletInd.some((x) => (udgaveMap.get(x.udgave_id)?.udgivelsesdato ?? "") < idag())
         && !window.confirm("Du fjerner en uge, der allerede er udkommet. Er du helt sikker?")) return;
@@ -316,7 +317,7 @@ export default function Aftale() {
         : { side_id: x.side_id, sidenummer: x.sidenummer, status: x.status, annoncetype: x.annoncetype, note: x.note }).eq("id", x.id);
       if (r.error) { fejl = r.error.message; break; }
     }
-    if (!fejl && nyeInd.length) {
+    if (!fejl && a!.print && nyeInd.length) {
       // Løbenumre i datoorden
       const sorteret = [...nyeInd].sort((p, q) => (udgaveMap.get(p.udgave_id)?.udgivelsesdato ?? "").localeCompare(udgaveMap.get(q.udgave_id)?.udgivelsesdato ?? ""));
       for (const x of sorteret) {
@@ -463,14 +464,18 @@ export default function Aftale() {
                   <input type="date" value={a.til_dato ?? ""} disabled={!kanRette} aria-label="Til: dato" onChange={(e) => setAftale({ til_dato: e.target.value || null })} /></div></div>
             </>;
           })()}
-          <label className="bred">Hvilke uger<select value={a.moenster} disabled={!kanRette} onChange={(e) => setAftale({ moenster: e.target.value as AftaleT["moenster"] })}>{MOENSTRE.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select></label>
+          <label className="bred">Medie<select value={a.print ? "print" : "online"} disabled={!kanRette || (a.print && !ny && orig.ind.length > 0)}
+            onChange={(e) => setAftale({ print: e.target.value === "print" })}>
+            <option value="print">Print (evt. med online og SoMe)</option><option value="online">Kun online og SoMe</option></select>
+            {a.print && !ny && orig.ind.length > 0 && <span className="small muted">Har uger i avisen, så den kan ikke laves om til kun online</span>}</label>
+          {a.print && <label className="bred">Hvilke uger<select value={a.moenster} disabled={!kanRette} onChange={(e) => setAftale({ moenster: e.target.value as AftaleT["moenster"] })}>{MOENSTRE.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select></label>}
           <label className="bred inline"><input type="checkbox" checked={a.egenannonce} disabled={!kanRette} onChange={(e) => setAftale(e.target.checked ? { egenannonce: true } : { egenannonce: false, redaktionelt: false })} /> Egenannonce (faktureres ikke)</label>
           {a.egenannonce && <label className="bred inline indrykket"><input type="checkbox" checked={a.redaktionelt} disabled={!kanRette} onChange={(e) => setAftale({ redaktionelt: e.target.checked })} /> Regnes som redaktionelt (fx kolofonen)</label>}
           <label className="bred">Note<textarea rows={2} value={a.note} disabled={!kanRette} onChange={(e) => setAftale({ note: e.target.value })} /></label>
         </section>
 
         <div>
-          <section className="panel form-gitter">
+          {a.print && <section className="panel form-gitter">
             <h2>Annoncen</h2>
             <label className="bred">Størrelse<span className="row"><input type="number" min={1} max={pub.spalter} value={a.spalter} disabled={!kanRette} aria-label="Spalter" style={{ width: "5rem" }} onChange={(e) => setAftale({ spalter: Number(e.target.value) })} /> sp. ×
               <input type="number" min={1} step="0.5" value={a.hoejde_mm} disabled={!kanRette} aria-label="Højde i mm" style={{ width: "7rem" }} onChange={(e) => setAftale({ hoejde_mm: Number(e.target.value) })} /> mm</span></label>
@@ -490,7 +495,7 @@ export default function Aftale() {
             {seSalg && (
               <p className="bred muted small">{forslagFejl ?? (forslag ? <>Pris pr. uge: <strong>{kr(Number(forslag.netto))} kr.</strong> ({Number(forslag.andel_af_side).toLocaleString("da-DK")} % af en side{Number(forslag.samlet_rabat) > 0 ? `, rabat ${Number(forslag.samlet_rabat).toLocaleString("da-DK")} %` : ""}){o.pakkepris !== null && " – men pakkeprisen gælder"}{a.egenannonce && " – men egne annoncer faktureres ikke og tæller 0 kr."}</> : "")}</p>
             )}
-          </section>
+          </section>}
           {seSalg && (
             <section className="panel form-gitter">
               <h2>Pakkepris</h2>
@@ -509,7 +514,10 @@ export default function Aftale() {
         </div>
       </div>
 
-      <section className="panel">
+      {ny ? <section className="panel"><h2>Online og SoMe</h2><p className="muted small">Gem aftalen først. Så kan du tilføje perioder på hjemmesiderne og Facebook.</p></section>
+        : <OnlineLinjer aftaleId={id!} fra={a.fra_dato} til={a.til_dato} kanRette={kanRette} seSalg={seSalg} egenannonce={a.egenannonce} />}
+
+      {a.print && <section className="panel">
         <div className="row wrap"><h2 style={{ margin: 0 }}>Uger</h2>
           <span className="muted small">{aktiveRaekker.length} annoncer{seSalg && !ny && priser.size > 0 && ` · i alt ${kr(sum)} kr.`}</span>
           {a.moenster !== "valgte" && kanRette && <span className="muted small">· Sæt eller fjern et flueben for at vælge uger selv</span>}
@@ -593,7 +601,7 @@ export default function Aftale() {
           </table>
         </div>
         {synligeUdgaver.length === 0 && <p className="muted">Der er ingen udgaver i perioden. Opret udgaver under Indstillinger → Publikationer og udgaver.</p>}
-      </section>
+      </section>}
 
       <GemBar antal={antal} gemmer={gemmer} besked={besked?.tekst ?? null} fejl={!!besked?.fejl}
         onGem={gem} onFortryd={() => { setA(orig.a); setO(orig.o); setInd(orig.ind); setSlet(new Set()); setBesked(null); }} />

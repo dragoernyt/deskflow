@@ -3,6 +3,7 @@ import { KUNDE_ROLLER, erIntern, useMe } from "../me";
 import { studioUrl } from "../supabase";
 import Flagboks from "./Flagboks";
 import ManglerBoks from "../arbejdstid/ManglerBoks";
+import SomeFlag from "../online/SomeFlag";
 
 export default function Dashboard() {
   const { profil, roller, loading, error, har } = useMe();
@@ -36,6 +37,7 @@ export default function Dashboard() {
             </Link>
           </div>
           <ManglerBoks />
+          {har("moderator", "administrator") && <SomeFlag link />}
           {har(...KUNDE_ROLLER) && <Flagboks />}
         </>
       )}

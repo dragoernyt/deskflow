@@ -262,7 +262,8 @@ a.btn { text-decoration: none; display: inline-block; text-align: center; }
   .kun-mobil-blok { display: block; }
   .table.kort td.kun-stor-celle { display: none; }
   .table.kort td.kort-titel .kundenavn { font-weight: 600; text-decoration: none; color: var(--ink); }
-  .undermenu { margin-top: 0; }
+  .undermenu { margin-top: 0; gap: 0.9rem; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .undermenu a { flex: 0 0 auto; }
   .kundehoved h1 { flex-basis: 100%; }
 }
 input[type=checkbox], input[type=radio], input[type=range] { padding: 0; }
@@ -617,3 +618,12 @@ html[data-tema="lys"] .sideoversigt { --sa-fast: #d50f0f; --sa-hoejre: #7a3fd1; 
 .tidsperiode { display: inline-flex; align-items: center; gap: 0.35rem; }
 .tidsperiode input[type=time] { width: 7.4rem; }
 .tidsdag-fod { margin-top: 0.3rem; min-height: 1em; }
+
+/* ── Online og SoMe ── */
+.ny-onlinelinje { border: 1px dashed var(--line); border-radius: 8px; padding: 0.7rem 0.8rem; margin: 0.6rem 0; }
+.onlinelinjer .prisfelt { min-width: 15rem; } .onlinelinjer .prisfelt select { margin-bottom: 0.25rem; }
+.onlinelinjer td input[type=date] { width: 9.5rem; }
+tr.aflyst td { opacity: 0.55; }
+.raekke-roed td { background: var(--soft-error) !important; } .raekke-gul td { background: var(--soft-warn) !important; }
+.gul { color: var(--warn); }
+.someflag ul { margin: 0; } .someflag li { padding: 0.25rem 0; }
