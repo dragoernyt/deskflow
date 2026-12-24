@@ -7,6 +7,7 @@ import GemBar from "../GemBar";
 import UgeMaerke from "../UgeMaerke";
 import Fordeling from "../Fordeling";
 import { NoteDialog, hentNoter, type Note } from "./Noter";
+import { sideFor, sideListe, tilladteSider } from "./typer";
 import {
   FAKTURAPLANER, MOENSTRE, STATUSSER, TYPER, annoncenr, isoUge, kr, passerMoenster,
   type Aftale as AftaleT, type Indrykning, type Oekonomi, type Placering, type Pris, type UdgaveMini,
@@ -21,7 +22,7 @@ type Beregning = { netto: number; brutto: number; samlet_rabat: number; andel_af
 const idag = () => new Date().toISOString().slice(0, 10);
 const lig = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const AFTALE_FELTER = ["kunde_id", "titel", "type", "status", "egenannonce", "redaktionelt", "fra_dato", "til_dato", "moenster", "spalter", "hoejde_mm", "placering_id", "side_id", "note"] as const;
-const IND_FELTER = ["tillaeg_id", "afvigende", "spalter", "hoejde_mm", "placering_id", "side_id", "aflyst", "note"] as const;
+const IND_FELTER = ["tillaeg_id", "afvigende", "spalter", "hoejde_mm", "placering_id", "side_id", "sidenummer", "aflyst", "note"] as const;
 
 export default function Aftale() {
   const { id } = useParams();
@@ -31,7 +32,7 @@ export default function Aftale() {
   const { har, profil } = useMe();
   const seSalg = har(...SALG_ROLLER);
 
-  const [pub, setPub] = useState<{ id: string; spalter: number; sidehoejde_mm: number } | null>(null);
+  const [pub, setPub] = useState<{ id: string; spalter: number; sidehoejde_mm: number; standard_antal_sider: number } | null>(null);
   const [placeringer, setPlaceringer] = useState<Placering[]>([]);
   const [udgaver, setUdgaver] = useState<UdgaveMini[]>([]);
   const [kunde, setKunde] = useState<KundeMini | null>(null);
@@ -58,12 +59,12 @@ export default function Aftale() {
   const [ikkeFundet, setIkkeFundet] = useState(false);
 
   const hent = useCallback(async () => {
-    const { data: pubs } = await supabase.from("publikationer").select("id, spalter, sidehoejde_mm, har_print, kode").order("navn");
-    const p = ((pubs ?? []) as { id: string; spalter: number; sidehoejde_mm: number; har_print: boolean }[]).find((x) => x.har_print);
+    const { data: pubs } = await supabase.from("publikationer").select("id, spalter, sidehoejde_mm, standard_antal_sider, har_print, kode").order("navn");
+    const p = ((pubs ?? []) as { id: string; spalter: number; sidehoejde_mm: number; standard_antal_sider: number; har_print: boolean }[]).find((x) => x.har_print);
     if (!p) return;
     setPub(p);
     const [pl, ud] = await Promise.all([
-      supabase.from("placeringer").select("id, navn, type, foelger_id, raekkefoelge, aktiv").eq("publikation_id", p.id).order("raekkefoelge"),
+      supabase.from("placeringer").select("id, navn, type, foelger_id, raekkefoelge, aktiv, position_type, position").eq("publikation_id", p.id).order("raekkefoelge"),
       supabase.from("udgaver").select("id, udgivelsesdato, aflyst, note, antal_sider, tillaeg(id, navn, aflyst)").eq("publikation_id", p.id).order("udgivelsesdato"),
     ]);
     const pls = (pl.data ?? []) as Placering[];
@@ -91,7 +92,7 @@ export default function Aftale() {
       const uger: Indrykning[] = alle.filter((u) => !u.aflyst && u.udgivelsesdato >= start.fra_dato && u.udgivelsesdato <= slut
         && passerMoenster(start.moenster, start.fra_dato, u.udgivelsesdato)).map((u) => ({
           id: "ny-" + crypto.randomUUID(), udgave_id: u.id, tillaeg_id: null, loebenummer: null, afvigende: false,
-          spalter: start.spalter, hoejde_mm: start.hoejde_mm, placering_id: start.placering_id, side_id: start.side_id, aflyst: false, note: "", ny: true }));
+          spalter: start.spalter, hoejde_mm: start.hoejde_mm, placering_id: start.placering_id, side_id: start.side_id, sidenummer: null, aflyst: false, note: "", ny: true }));
       setOrig({ a: start, o: { pakkepris: null, fakturaplan: null }, ind: [] });
       setA(start); setO({ pakkepris: null, fakturaplan: null }); setInd(uger); setSlet(new Set()); setPriser(new Map());
       return;
@@ -240,7 +241,7 @@ export default function Aftale() {
   }
   function nyRaekke(udgaveId: string, af: AftaleT, tillaegId: string | null = null): Indrykning {
     return { id: "ny-" + crypto.randomUUID(), udgave_id: udgaveId, tillaeg_id: tillaegId, loebenummer: null, afvigende: false,
-      spalter: af.spalter, hoejde_mm: af.hoejde_mm, placering_id: af.placering_id, side_id: af.side_id, aflyst: false, note: "", ny: true };
+      spalter: af.spalter, hoejde_mm: af.hoejde_mm, placering_id: af.placering_id, side_id: af.side_id, sidenummer: null, aflyst: false, note: "", ny: true };
   }
   function skiftUge(u: UdgaveMini, til: boolean) {
     setBesked(null);
@@ -288,8 +289,8 @@ export default function Aftale() {
     for (const x of fejl ? [] : rettedeInd) {
       const v = visRaekke(x);
       const r = await supabase.from("indrykninger").update(seSalg
-        ? { tillaeg_id: x.tillaeg_id, afvigende: x.afvigende, spalter: v.spalter, hoejde_mm: v.hoejde_mm, placering_id: v.placering_id, side_id: x.side_id, aflyst: x.aflyst, note: x.note }
-        : { side_id: x.side_id, note: x.note }).eq("id", x.id);
+        ? { tillaeg_id: x.tillaeg_id, afvigende: x.afvigende, spalter: v.spalter, hoejde_mm: v.hoejde_mm, placering_id: v.placering_id, side_id: x.side_id, sidenummer: x.sidenummer, aflyst: x.aflyst, note: x.note }
+        : { side_id: x.side_id, sidenummer: x.sidenummer, note: x.note }).eq("id", x.id);
       if (r.error) { fejl = r.error.message; break; }
     }
     if (!fejl && nyeInd.length) {
@@ -298,7 +299,7 @@ export default function Aftale() {
       for (const x of sorteret) {
         const v = visRaekke(x);
         const r = await supabase.from("indrykninger").insert({ aftale_id: aid, udgave_id: x.udgave_id, tillaeg_id: x.tillaeg_id, afvigende: x.afvigende,
-          spalter: v.spalter, hoejde_mm: v.hoejde_mm, placering_id: v.placering_id, side_id: x.side_id, aflyst: x.aflyst, note: x.note });
+          spalter: v.spalter, hoejde_mm: v.hoejde_mm, placering_id: v.placering_id, side_id: x.side_id, sidenummer: x.sidenummer, aflyst: x.aflyst, note: x.note });
         if (r.error) { fejl = r.error.message; break; }
       }
     }
@@ -317,6 +318,7 @@ export default function Aftale() {
   }
 
   const prisklasser = placeringer.filter((p) => p.type === "prisklasse" && p.aktiv);
+  const friSide = har("administrator", "redaktor", "layouter");
   const sidevalg = placeringer.filter((p) => p.aktiv && (p.type === "sidenavn" || ["Forside", "Side 2", "Side 3", "Bagside"].includes(p.navn)));
   const aktiveRaekker = ind.filter((x) => !slet.has(x.id) && !x.aflyst);
   const sum = [...priser.values()].reduce((s, p) => s + (p.netto ?? 0), 0);
@@ -456,9 +458,26 @@ export default function Aftale() {
                         <td data-label="Købt"><select value={v.placering_id} disabled={!kanRette} aria-label="Købt placering i ugen" onChange={(e) => goerAfvigende(x!, { placering_id: e.target.value })}>
                           {prisklasser.map((p) => <option key={p.id} value={p.id}>{p.navn}</option>)}</select>
                           {x!.afvigende && kanRette && <button className="btn-link small" onClick={() => retRaekke(x!.id, { afvigende: false, spalter: a.spalter, hoejde_mm: a.hoejde_mm, placering_id: a.placering_id })}>Som aftalen</button>}</td>
-                        <td data-label="Side"><select value={x!.side_id ?? ""} aria-label="Side i ugen" onChange={(e) => retRaekke(x!.id, { side_id: e.target.value || null })}>
-                          <option value="">Hvor der er plads</option>{sidevalg.map((p) => <option key={p.id} value={p.id}>{p.navn}</option>)}</select>
-                          {x!.side_id && x!.side_id !== v.placering_id && plNavn.get(x!.side_id) !== plNavn.get(v.placering_id) && <div className="small muted">Pris som {plNavn.get(v.placering_id)}</div>}</td>
+                        <td data-label="Side">{(() => {
+                          const antal = u.antal_sider ?? pub!.standard_antal_sider;
+                          const liste = sideListe(placeringer, antal);
+                          const koebt = placeringer.find((p) => p.id === v.placering_id);
+                          const tilladt = new Set(friSide ? liste.map((l) => l.nr) : tilladteSider(koebt, antal));
+                          const ønsket = x!.side_id ? placeringer.find((p) => p.id === x!.side_id) : undefined;
+                          const auto = ønsket ? sideFor(ønsket, antal) : null;
+                          const forsvundet = x!.sidenummer !== null && x!.sidenummer > antal;
+                          return <>
+                            <select value={x!.sidenummer ?? ""} aria-label="Side i avisen" onChange={(e) => retRaekke(x!.id, { sidenummer: e.target.value ? Number(e.target.value) : null })}>
+                              <option value="">{auto ? `Som aftalen (${liste[auto - 1]?.tekst ?? "side " + auto})` : ønsket ? `Som aftalen (${ønsket.navn})` : "Hvor der er plads"}</option>
+                              {forsvundet && <option value={x!.sidenummer!}>Side {x!.sidenummer} (findes ikke)</option>}
+                              {liste.filter((l) => tilladt.has(l.nr) || l.nr === x!.sidenummer).map((l) => <option key={l.nr} value={l.nr}>{l.tekst}</option>)}
+                            </select>
+                            {forsvundet && <div className="small error">Avisen har kun {antal} sider</div>}
+                            {(() => { const n = x!.sidenummer ?? auto; const pn = n ? liste[n - 1]?.tekst.split(" · ")[1] : undefined;
+                              return n && koebt && pn !== koebt.navn && sideFor(koebt, antal) !== n && koebt.navn !== "Fri placering" && !(koebt.navn === "Højreside" && n % 2 === 1)
+                                ? <div className="small muted">Pris som {koebt.navn}</div> : null; })()}
+                          </>;
+                        })()}</td>
                         {seSalg && <td data-label="Pris" className="nowrap">{aendret ? <span className="muted small">gem for pris</span> : a.egenannonce ? <span className="muted small">{a.redaktionelt ? "Redaktionelt" : "Egen"}</span> : pris ? (pris.netto === null ? <span className="error small">{pris.pris_info.includes("ingen pris") ? "Ingen pris" : "Fejl"}</span> : `${kr(Number(pris.netto))} kr.`) : "–"}</td>}
                         <td className="c" data-label="Aflyst"><input type="checkbox" checked={x!.aflyst} disabled={!kanRette} aria-label="Aflyst" onChange={(e) => retRaekke(x!.id, { aflyst: e.target.checked })} /></td>
                         <td data-label="Note"><input value={x!.note} aria-label="Note til ugen" onChange={(e) => retRaekke(x!.id, { note: e.target.value })} />

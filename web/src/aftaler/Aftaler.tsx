@@ -5,7 +5,7 @@ import { SALG_ROLLER, useMe } from "../me";
 import { useVisning } from "../visning";
 import Datatabel, { type Kolonne } from "../Datatabel";
 import UgeMaerke, { isoUge, langDato } from "../UgeMaerke";
-import { MOENSTRE, STATUS_TEKST, TYPE_TEKST, annoncenr, kr } from "./typer";
+import { MOENSTRE, STATUS_TEKST, TYPE_TEKST, annoncenr, kr, sideFor, sideListe, type Placering } from "./typer";
 import { NoteDialog, NoteIkoner, hentNoter, type Note } from "./Noter";
 
 type Visning = "uge" | "aar" | "liste";
@@ -15,7 +15,7 @@ type AftaleInfo = { id: string; ordrenummer: number; titel: string; type: string
 type Annonce = {
   id: string; loebenummer: number; spalter: number; hoejde_mm: number; afvigende: boolean; aflyst: boolean; note: string;
   placering_id: string; side_id: string | null; tillaeg_id: string | null;
-  udgaver: { id: string; udgivelsesdato: string }; aftaler: AftaleInfo;
+  sidenummer: number | null; udgaver: { id: string; udgivelsesdato: string; antal_sider: number | null }; aftaler: AftaleInfo;
 };
 type AftaleRaekke = {
   id: string; ordrenummer: number; titel: string; type: string; status: string; fra_dato: string; til_dato: string | null; egenannonce: boolean; redaktionelt: boolean;
@@ -42,16 +42,21 @@ export default function Aftaler() {
   const [saelgere, setSaelgere] = useState(new Map<string, string>());
   const [navne, setNavne] = useState(new Map<string, string>());
   const [noter, setNoter] = useState(new Map<string, Note[]>());
+  const [plFuld, setPlFuld] = useState<Placering[]>([]);
+  const [stdSider, setStdSider] = useState(12);
   const [dialog, setDialog] = useState<{ aftaleId: string; titel: string; type: "flag" | "note" } | null>(null);
 
   useEffect(() => {
     Promise.all([
-      supabase.from("placeringer").select("id, navn"),
+      supabase.from("placeringer").select("id, navn, type, foelger_id, raekkefoelge, aktiv, position_type, position"),
+      supabase.from("publikationer").select("standard_antal_sider").eq("har_print", true).limit(1),
       supabase.from("tillaeg").select("id, navn"),
       supabase.rpc("saelgere"),
       supabase.from("profiler").select("id, fulde_navn, initialer"),
-    ]).then(([p, t, s, n]) => {
+    ]).then(([p, sd, t, s, n]) => {
       setPlaceringer(new Map(((p.data ?? []) as { id: string; navn: string }[]).map((x) => [x.id, x.navn])));
+      setPlFuld((p.data ?? []) as Placering[]);
+      setStdSider(((sd.data ?? []) as { standard_antal_sider: number }[])[0]?.standard_antal_sider ?? 12);
       setTillaeg(new Map(((t.data ?? []) as { id: string; navn: string }[]).map((x) => [x.id, x.navn])));
       setSaelgere(new Map(((s.data ?? []) as { id: string; initialer: string; fulde_navn: string }[]).map((x) => [x.id, x.initialer || x.fulde_navn])));
       setNavne(new Map(((n.data ?? []) as { id: string; fulde_navn: string; initialer: string }[]).map((x) => [x.id, x.fulde_navn || x.initialer])));
@@ -94,7 +99,7 @@ export default function Aftaler() {
         </div>
       </div>
 
-      {visning === "uge" && <UgeVisning {...{ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, opdaterNoter, navigate }} />}
+      {visning === "uge" && <UgeVisning {...{ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, opdaterNoter, navigate, plFuld, stdSider }} />}
       {visning === "aar" && <AarVisning {...{ placeringer, matcher, opdaterNoter, navigate }} />}
       {visning === "liste" && <ListeVisning {...{ status: filtre.status, placeringer, saelgere, matcher, ikoner, opdaterNoter, navigate }} />}
 
@@ -117,8 +122,8 @@ type Faelles = {
 // ─────────────────────────────────────────────────────────────
 // Uge: næste uges annoncer. Skifter onsdag (udgivelsesdagen).
 // ─────────────────────────────────────────────────────────────
-function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, opdaterNoter, navigate }: Faelles & {
-  seSalg: boolean; tillaeg: Map<string, string>; saelgere: Map<string, string>;
+function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, opdaterNoter, navigate, plFuld, stdSider }: Faelles & {
+  seSalg: boolean; tillaeg: Map<string, string>; saelgere: Map<string, string>; plFuld: Placering[]; stdSider: number;
   ikoner: (a: { id: string; ordrenummer: number; kunder: KundeInfo | null }) => ReactNode;
 }) {
   const [start, setStart] = useState<string | null>(null);
@@ -140,7 +145,7 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
     (async () => {
       const [a, u, p] = await Promise.all([
         supabase.from("indrykninger")
-          .select("id, loebenummer, spalter, hoejde_mm, afvigende, aflyst, note, placering_id, side_id, tillaeg_id, udgaver!inner(id, udgivelsesdato), aftaler!inner(id, ordrenummer, titel, type, status, egenannonce, redaktionelt, kunde_id, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)))")
+          .select("id, loebenummer, spalter, hoejde_mm, afvigende, aflyst, note, placering_id, side_id, sidenummer, tillaeg_id, udgaver!inner(id, udgivelsesdato, antal_sider), aftaler!inner(id, ordrenummer, titel, type, status, egenannonce, redaktionelt, kunde_id, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)))")
           .gte("udgaver.udgivelsesdato", start).lte("udgaver.udgivelsesdato", slut).neq("aftaler.status", "aflyst"),
         supabase.from("udgaver").select("id, udgivelsesdato, aflyst").gte("udgivelsesdato", start).lte("udgivelsesdato", slut).order("udgivelsesdato"),
         seSalg ? supabase.rpc("priser_i_periode", { p_fra: start, p_til: slut }) : Promise.resolve({ data: [] }),
@@ -161,6 +166,12 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
   const scm = (l: Annonce[]) => (l.reduce((s, x) => s + x.spalter * x.hoejde_mm, 0) / 10).toLocaleString("da-DK", { maximumFractionDigits: 1 });
   const redaktionelle = aktive.filter((x) => x.aftaler.redaktionelt);
   const sum = aktive.reduce((s, x) => s + (priser.get(x.id) ?? 0), 0);
+  // Sidenummer: ugens eget, ellers aftalens navngivne side regnet ud for avisens antal sider
+  const sideNr = (x: Annonce) => {
+    if (x.sidenummer) return x.sidenummer;
+    const pl = x.side_id ? plFuld.find((p) => p.id === x.side_id) : undefined;
+    return pl ? sideFor(pl, x.udgaver.antal_sider ?? stdSider) : null;
+  };
   const udgNr = (uid: string) => {
     const aktiveUdg = udgaver.filter((u) => !u.aflyst);
     const i = aktiveUdg.findIndex((u) => u.id === uid);
@@ -178,7 +189,9 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
     { id: "stoerrelse", navn: "Størrelse", standard: true, sort: (x) => x.spalter * x.hoejde_mm,
       vis: (x) => <span className="nowrap">{sp(x.spalter, x.hoejde_mm)}{x.afvigende && <span className="maerke gul">Afv.</span>}</span> },
     { id: "koebt", navn: "Købt", standard: true, sort: (x) => placeringer.get(x.placering_id), vis: (x) => placeringer.get(x.placering_id) },
-    { id: "side", navn: "Side", standard: true, sort: (x) => (x.side_id ? placeringer.get(x.side_id) : ""), vis: (x) => (x.side_id ? placeringer.get(x.side_id) : <span className="muted">Hvor der er plads</span>) },
+    { id: "side", navn: "Side", standard: true, sort: (x) => sideNr(x) ?? 999, vis: (x) => { const n = sideNr(x); const antal = x.udgaver.antal_sider ?? stdSider;
+        return n ? <span className={n > antal ? "error" : ""}>{n > antal ? `Side ${n} (findes ikke)` : sideListe(plFuld, antal)[n - 1]?.tekst}</span>
+          : x.side_id ? placeringer.get(x.side_id) : <span className="muted">Hvor der er plads</span>; } },
     { id: "tillaeg", navn: "Tillæg", sort: (x) => (x.tillaeg_id ? tillaeg.get(x.tillaeg_id) : ""), vis: (x) => (x.tillaeg_id ? tillaeg.get(x.tillaeg_id) : "") },
     { id: "status", navn: "Aftalestatus", sort: (x) => x.aftaler.status, vis: (x) => STATUS_TEKST[x.aftaler.status] },
     { id: "type", navn: "Type", sort: (x) => x.aftaler.type, vis: (x) => TYPE_TEKST[x.aftaler.type] },
@@ -228,7 +241,7 @@ function AarVisning({ placeringer, matcher, opdaterNoter, navigate }: Faelles) {
   useEffect(() => {
     setIndlaeser(true);
     supabase.from("indrykninger")
-      .select("id, loebenummer, spalter, hoejde_mm, afvigende, aflyst, note, placering_id, side_id, tillaeg_id, udgaver!inner(id, udgivelsesdato), aftaler!inner(id, ordrenummer, titel, type, status, egenannonce, redaktionelt, kunde_id, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)))")
+      .select("id, loebenummer, spalter, hoejde_mm, afvigende, aflyst, note, placering_id, side_id, sidenummer, tillaeg_id, udgaver!inner(id, udgivelsesdato, antal_sider), aftaler!inner(id, ordrenummer, titel, type, status, egenannonce, redaktionelt, kunde_id, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)))")
       .gte("udgaver.udgivelsesdato", `${aar}-01-01`).lte("udgaver.udgivelsesdato", `${aar}-12-31`).neq("aftaler.status", "aflyst")
       .then(async ({ data }) => {
         const l = ((data ?? []) as unknown as Annonce[]).map((x) => ({ ...x, hoejde_mm: Number(x.hoejde_mm) }));

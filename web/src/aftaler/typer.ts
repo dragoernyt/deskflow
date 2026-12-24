@@ -9,9 +9,38 @@ export type Oekonomi = { pakkepris: number | null; fakturaplan: "samlet_start" |
 export type Indrykning = {
   id: string; aftale_id?: string; udgave_id: string; tillaeg_id: string | null; loebenummer: number | null;
   afvigende: boolean; spalter: number; hoejde_mm: number; placering_id: string; side_id: string | null;
-  aflyst: boolean; note: string; ny?: boolean;
+  sidenummer: number | null; aflyst: boolean; note: string; ny?: boolean;
 };
-export type Placering = { id: string; navn: string; type: "prisklasse" | "sidenavn"; foelger_id: string | null; raekkefoelge: number; aktiv: boolean };
+export type Placering = { id: string; navn: string; type: "prisklasse" | "sidenavn"; foelger_id: string | null; raekkefoelge: number; aktiv: boolean;
+  position_type: "fast" | "fra_bagside" | "midt" | "ingen"; position: number };
+
+/** Sidenummer for en placering i en avis med et bestemt antal sider (samme regel som i databasen) */
+export function sideFor(p: Pick<Placering, "position_type" | "position">, antal: number): number | null {
+  if (p.position_type === "fast") return p.position;
+  if (p.position_type === "fra_bagside") return antal + 1 - p.position;
+  if (p.position_type === "midt") return Math.floor(antal / 2) + p.position;
+  return null;
+}
+
+/** Alle sider i en avis med navn, fx "Side 10 · Kommunesiden" */
+export function sideListe(placeringer: Placering[], antal: number) {
+  const navne = new Map<number, string>();
+  for (const p of placeringer.filter((x) => x.aktiv)) {
+    const n = sideFor(p, antal);
+    if (n && n >= 1 && n <= antal && p.navn !== `Side ${n}` && !navne.has(n)) navne.set(n, p.navn);
+  }
+  return Array.from({ length: antal }, (_, i) => ({ nr: i + 1, tekst: `Side ${i + 1}${navne.has(i + 1) ? ` · ${navne.get(i + 1)}` : ""}` }));
+}
+
+/** De sider, en sælger må vælge ud fra den købte placering. Fri placering: alle. Højreside: ulige fra side 3. Fast side: kun den. */
+export function tilladteSider(koebt: Placering | undefined, antal: number): number[] {
+  const alle = Array.from({ length: antal }, (_, i) => i + 1);
+  if (!koebt) return alle;
+  const fast = sideFor(koebt, antal);
+  if (fast) return [fast];
+  if (koebt.navn === "Højreside") return alle.filter((n) => n % 2 === 1 && n >= 3);
+  return alle;
+}
 export type UdgaveMini = { id: string; udgivelsesdato: string; aflyst: boolean; note: string; antal_sider: number | null; tillaeg: { id: string; navn: string; aflyst: boolean }[] };
 export type Pris = { indrykning_id: string; brutto: number | null; samlet_rabat: number | null; netto: number | null; pris_info: string };
 
