@@ -4,12 +4,15 @@ import { displayName, useAuth } from "./auth";
 import { useMe } from "./me";
 import { deskflowEnv, supabase } from "./supabase";
 import OpdateringsBjaelke from "./OpdateringsBjaelke";
+import { useTema } from "./tema";
 
 export default function Layout() {
   const { session } = useAuth();
   const { profil, har } = useMe();
   const [aaben, setAaben] = useState(false);
   const { pathname } = useLocation();
+  const tema = useTema();
+  const skiftTema = () => tema.saet(tema.aktivt === "lys" ? "moerk" : "lys");
   const navn = profil?.fulde_navn || (session ? displayName(session) : "");
 
   // Luk mobilmenuen, når man har valgt en side
@@ -30,6 +33,9 @@ export default function Layout() {
         {deskflowEnv !== "prod" && <span className="env-badge">{deskflowEnv.toUpperCase()}</span>}
         <nav className="nav kun-stor">{links}</nav>
         <div className="spacer" />
+        <button className="tema-knap" onClick={skiftTema} aria-label={tema.aktivt === "lys" ? "Skift til mørkt" : "Skift til lyst"} data-tip={tema.aktivt === "lys" ? "Skift til mørkt" : "Skift til lyst"}>
+          {tema.aktivt === "lys" ? "☾" : "☀"}
+        </button>
         <NavLink to="/profil" className="user kun-stor">{navn}</NavLink>
         <button className="btn-link kun-stor" onClick={() => supabase.auth.signOut()}>Log ud</button>
         <button className="menu-knap kun-mobil" aria-expanded={aaben} aria-label="Menu" onClick={() => setAaben(!aaben)}>

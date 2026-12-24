@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "../supabase";
 import { SALG_ROLLER, useMe } from "../me";
+import Sideoversigt from "../sider/Sideoversigt";
 import { useVisning } from "../visning";
 import Datatabel, { type Kolonne } from "../Datatabel";
 import UgeMaerke, { isoUge, langDato } from "../UgeMaerke";
@@ -135,11 +136,13 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
 }) {
   const [start, setStart] = useState<string | null>(null);
   const [annoncer, setAnnoncer] = useState<Annonce[]>([]);
-  const [udgaver, setUdgaver] = useState<{ id: string; udgivelsesdato: string; aflyst: boolean; deadline: string | null }[]>([]);
+  const [udgaver, setUdgaver] = useState<{ id: string; udgivelsesdato: string; aflyst: boolean; deadline: string | null; antal_sider: number | null }[]>([]);
+  const [genindlaes, setGenindlaes] = useState(0);
   const [mail, setMail] = useState<Annonce[] | null>(null);
   const { har } = useMe();
   const kanRette = har("administrator", "saelger", "redaktor", "layouter");
   const [priser, setPriser] = useState(new Map<string, number | null>());
+  const [visSider, setVisSider] = useVisning("aftaler.uge.sider", false);
   const [indlaeser, setIndlaeser] = useState(true);
 
   // Link fra fx en aftale: /backbone/aftaler?uge=2027-01-20 åbner den uge
@@ -165,7 +168,7 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
         supabase.from("indrykninger")
           .select("id, loebenummer, spalter, hoejde_mm, afvigende, aflyst, note, placering_id, side_id, sidenummer, status, annoncetype, tillaeg_id, udgaver!inner(id, udgivelsesdato, antal_sider, deadline), aftaler!inner(id, ordrenummer, titel, type, status, egenannonce, redaktionelt, kunde_id, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)))")
           .gte("udgaver.udgivelsesdato", start).lte("udgaver.udgivelsesdato", slut).neq("aftaler.status", "aflyst"),
-        supabase.from("udgaver").select("id, udgivelsesdato, aflyst, deadline").gte("udgivelsesdato", start).lte("udgivelsesdato", slut).order("udgivelsesdato"),
+        supabase.from("udgaver").select("id, udgivelsesdato, aflyst, deadline, antal_sider").gte("udgivelsesdato", start).lte("udgivelsesdato", slut).order("udgivelsesdato"),
         seSalg ? supabase.rpc("priser_i_periode", { p_fra: start, p_til: slut }) : Promise.resolve({ data: [] }),
       ]);
       const l = ((a.data ?? []) as unknown as Annonce[]).map((x) => ({ ...x, hoejde_mm: Number(x.hoejde_mm) }));
@@ -175,7 +178,7 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
       await opdaterNoter([...new Set(l.map((x) => x.aftaler.id))]);
       setIndlaeser(false);
     })();
-  }, [start, seSalg, opdaterNoter]);
+  }, [start, seSalg, opdaterNoter, genindlaes]);
 
   if (!start) return <p className="muted">Indlæser …</p>;
   const vist = annoncer.filter((x) => matcher(x.aftaler.kunder, x.aftaler.ordrenummer, x.aftaler.titel));
@@ -256,13 +259,20 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
         {udgaver.filter((u) => !u.aflyst && u.deadline).map((u) => <span key={u.id} className={`deadline-maerke ${new Date(u.deadline!).getTime() < Date.now() ? "overskredet" : ""}`}>Deadline {deadlineTekst(u.deadline!)}</span>)}
         <button className="btn-link" onClick={() => setStart(plusDage(start, 7))} aria-label="Næste uge">›</button>
         <div className="spacer" />
+        <div className="chips" role="radiogroup" aria-label="Vis som" style={{ margin: 0 }}>
+          <button role="radio" aria-checked={!visSider} className={"chip" + (!visSider ? " valgt" : "")} onClick={() => setVisSider(false)}>Tabel</button>
+          <button role="radio" aria-checked={visSider} className={"chip" + (visSider ? " valgt" : "")} onClick={() => setVisSider(true)}>Sider</button>
+        </div>
         <button className="btn-link small" onClick={() => supabase.from("udgaver").select("udgivelsesdato").gt("udgivelsesdato", idag()).eq("aflyst", false).order("udgivelsesdato").limit(1)
           .then(({ data }) => setStart(mandag(((data ?? []) as { udgivelsesdato: string }[])[0]?.udgivelsesdato ?? idag())))}>Næste udgave</button>
       </div>
       {!indlaeser && <p className="muted small">{betalte.length} {betalte.length === 1 ? "annonce" : "annoncer"} · {scm(betalte)} spalte-cm annoncer{redaktionelle.length > 0 && ` · ${scm(redaktionelle)} spalte-cm redaktionelt`}{seSalg && aktive.length > 0 && ` · i alt ${kr(sum)} kr.`}
         {flagAntal.roed > 0 && <span className="flagtal roed"> · {flagAntal.roed} mangler materiale efter deadline</span>}
         {flagAntal.gul > 0 && <span className="flagtal gul"> · {flagAntal.gul} med under 24 timer til deadline</span>}</p>}
-      {indlaeser ? <p className="muted">Indlæser …</p> : (
+      {visSider ? (
+        <Sideoversigt udgaver={udgaver.filter((u) => !u.aflyst).map((u) => ({ id: u.id, udgivelsesdato: u.udgivelsesdato, antal_sider: u.antal_sider }))}
+          placeringer={plFuld} onAendret={() => setGenindlaes((n) => n + 1)} />
+      ) : indlaeser ? <p className="muted">Indlæser …</p> : (
         <Datatabel id="aftaler.uge" kolonner={kolonner} rows={vist} noegle={(x) => x.id}
           standardSort={{ id: "kunde", ned: false }} onKlik={(x) => navigate(`/backbone/aftaler/${x.aftaler.id}`)}
           raekkeKlasse={(x) => (x.aflyst ? "inaktiv" : x.afvigende ? "afviger" : "")}

@@ -8,6 +8,9 @@ import "@fontsource/inter/latin-500.css";
 import "@fontsource/inter/latin-600.css";
 import "@fontsource/inter/latin-700.css";
 import "./styles.css";
+import { anvendTema } from "./tema";
+
+anvendTema();
 
 // "Data router" er nødvendig, for at siden kan advare om ugemte ændringer, når man klikker væk.
 const router = createBrowserRouter([{ path: "*", element: <AuthProvider><App /></AuthProvider> }]);

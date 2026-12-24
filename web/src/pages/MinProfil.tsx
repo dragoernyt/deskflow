@@ -3,6 +3,7 @@ import { ROLLENAVNE, useMe } from "../me";
 import { supabase } from "../supabase";
 import GemBar from "../GemBar";
 import Ferie from "./Ferie";
+import { useTema, type TemaValg } from "../tema";
 
 
 export default function MinProfil() {
@@ -19,6 +20,7 @@ export default function MinProfil() {
     setOrig(v); setForm(v);
   }, [profil]);
 
+  const tema = useTema();
   if (!profil) return <p className="muted">Indlæser …</p>;
   const antal = (Object.keys(form) as (keyof typeof form)[]).filter((k) => form[k] !== orig[k]).length;
 
@@ -43,6 +45,15 @@ export default function MinProfil() {
           <textarea rows={5} value={form.signatur} onChange={(e) => { setBesked(null); setForm({ ...form, signatur: e.target.value }); }}
             placeholder={"Med venlig hilsen\nNavn\nDragør Nyt · tlf. …"} />
         </label>
+      </div>
+      <div className="panel">
+        <h2>Udseende</h2>
+        <div className="chips" role="radiogroup" aria-label="Udseende">
+          {([["auto", "Følg computeren"], ["lys", "Lyst"], ["moerk", "Mørkt"]] as [TemaValg, string][]).map(([v, t]) => (
+            <button key={v} type="button" role="radio" aria-checked={tema.valg === v} className={"chip" + (tema.valg === v ? " valgt" : "")} onClick={() => tema.saet(v)}>{t}</button>
+          ))}
+        </div>
+        <p className="muted small">Valget huskes på denne computer eller telefon.</p>
       </div>
       <Ferie />
       <GemBar antal={antal} gemmer={gemmer} besked={besked?.tekst ?? null} fejl={!!besked?.fejl}
