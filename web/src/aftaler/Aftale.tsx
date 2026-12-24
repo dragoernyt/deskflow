@@ -8,7 +8,8 @@ import UgeMaerke, { langDato } from "../UgeMaerke";
 import Fordeling from "../Fordeling";
 import { NoteDialog, hentNoter, type Note } from "./Noter";
 import MailVindue from "./MailVindue";
-import { ANNONCETYPER, STATUSSER as ANNONCESTATUSSER, materialeFlag, type Annoncetype, type Status } from "./status";
+import { materialeFlag } from "./status";
+import StatusIkoner from "./StatusIkoner";
 import { sideFor, sideListe, tilladteSider } from "./typer";
 import {
   FAKTURAPLANER, MOENSTRE, STATUSSER, TYPER, annoncenr, isoUge, kr, passerMoenster, typeFraPeriode,
@@ -560,11 +561,9 @@ export default function Aftale() {
                           </>;
                         })()}</td>
                         <td data-label="Status"><span className="status-celle">
-                          {(() => { const f = materialeFlag(x!, u.deadline, a.egenannonce); return f ? <span className={`materialeflag ${f}`} title={f === "roed" ? "Deadline er overskredet" : "Under 24 timer til deadline"} /> : null; })()}
-                          <select className="lille-valg" value={x!.annoncetype} aria-label="Annoncetype" onChange={(e) => retRaekke(x!.id, { annoncetype: e.target.value as Annoncetype })}>
-                            {ANNONCETYPER.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select>
-                          <select className={`lille-valg status-valg s-${x!.status}`} value={x!.status} aria-label="Status" onChange={(e) => retRaekke(x!.id, { status: e.target.value as Status })}>
-                            {ANNONCESTATUSSER.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select>
+                          <StatusIkoner type={x!.annoncetype} status={x!.status} medTekst
+                            onType={(t, st) => retRaekke(x!.id, st ? { annoncetype: t, status: st } : { annoncetype: t })} onStatus={(st) => retRaekke(x!.id, { status: st })} />
+                          {(() => { const f = materialeFlag(x!, u.deadline, a.egenannonce); return f ? <span className={`materialeflag ${f}`} data-tip={f === "roed" ? "Deadline er overskredet" : "Under 24 timer til deadline"} /> : null; })()}
                         </span></td>
                         {seSalg && <td data-label="Pris" className="nowrap">{aendret ? <span className="muted small">gem for pris</span> : a.egenannonce ? <span className="muted small">{a.redaktionelt ? "Redaktionelt" : "Egen"}</span> : pris ? (pris.netto === null ? <span className="error small">{pris.pris_info.includes("ingen pris") ? "Ingen pris" : "Fejl"}</span> : `${kr(Number(pris.netto))} kr.`) : "–"}</td>}
                         <td className="c" data-label="Aflyst"><input type="checkbox" checked={x!.aflyst} disabled={!kanRette} aria-label="Aflyst" onChange={(e) => retRaekke(x!.id, { aflyst: e.target.checked })} /></td>

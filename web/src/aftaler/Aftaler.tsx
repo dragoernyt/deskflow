@@ -8,7 +8,8 @@ import UgeMaerke, { isoUge, langDato } from "../UgeMaerke";
 import { MOENSTRE, STATUS_TEKST, TYPE_TEKST, annoncenr, kr, sideFor, sideListe, type Placering } from "./typer";
 import { NoteDialog, NoteIkoner, hentNoter, type Note } from "./Noter";
 import MailVindue from "./MailVindue";
-import { ANNONCETYPER, STATUSSER, deadlineTekst, materialeFlag, type Annoncetype, type Status } from "./status";
+import { STATUSSER, deadlineTekst, materialeFlag, type Annoncetype, type Status } from "./status";
+import StatusIkoner from "./StatusIkoner";
 
 type Visning = "uge" | "aar" | "liste";
 type Kontakt = { navn: string; telefon: string; email: string; hovedkontakt: boolean };
@@ -222,16 +223,13 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
     { id: "ugenote", navn: "Ugens note", sort: (x) => x.note, vis: (x) => <span className="small">{x.note}</span> },
     ...(seSalg ? [{ id: "pris", navn: "Pris", standard: true, sort: (x: Annonce) => priser.get(x.id) ?? null,
       vis: (x: Annonce) => <span className="nowrap">{x.aftaler.egenannonce ? <span className="maerke">{x.aftaler.redaktionelt ? "Redaktionelt" : "Egen"}</span> : priser.get(x.id) == null ? "–" : `${kr(priser.get(x.id)!)} kr.`}</span> }] : []),
-    { id: "annoncetype", navn: "Annoncetype", standard: true, sort: (x) => x.annoncetype,
-      vis: (x) => <select className="lille-valg" value={x.annoncetype} disabled={!kanRette} aria-label="Annoncetype" onClick={(e) => e.stopPropagation()}
-        onChange={(e) => retAnnonce(x, { annoncetype: e.target.value as Annoncetype })}>{ANNONCETYPER.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select> },
     { id: "annoncestatus", navn: "Status", standard: true, sort: (x) => STATUSSER.findIndex((t) => t.v === x.status),
       vis: (x) => {
         const f = materialeFlag(x, x.udgaver.deadline, x.aftaler.egenannonce);
         return <span className="status-celle" onClick={(e) => e.stopPropagation()}>
-          {f && <span className={`materialeflag ${f}`} title={f === "roed" ? "Deadline er overskredet" : "Under 24 timer til deadline"} aria-label={f === "roed" ? "Rødt flag" : "Gult flag"} />}
-          <select className={`lille-valg status-valg s-${x.status}`} value={x.status} disabled={!kanRette} aria-label="Status"
-            onChange={(e) => retAnnonce(x, { status: e.target.value as Status })}>{STATUSSER.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select>
+          <StatusIkoner type={x.annoncetype} status={x.status} laast={!kanRette} medTekst
+            onType={(t, st) => retAnnonce(x, st ? { annoncetype: t, status: st } : { annoncetype: t })} onStatus={(st) => retAnnonce(x, { status: st })} />
+          {f && <span className={`materialeflag ${f}`} data-tip={f === "roed" ? "Deadline er overskredet" : "Under 24 timer til deadline"} aria-label={f === "roed" ? "Rødt flag" : "Gult flag"} />}
           {f && <button className="btn-link small rykkerknap" onClick={() => setMail(betalteFor(x))}>Send rykker</button>}
         </span>;
       } },

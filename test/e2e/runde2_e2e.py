@@ -50,7 +50,7 @@ with sync_playwright() as p:
     tjek(pg.locator("tbody tr").count() == 2, "Kun mine kunder: Thomas' 2 annoncer")
     pg.uncheck("text=Kun mine kunder"); pg.wait_for_timeout(300)
     # Hover på ugeoval giver datoen
-    pg.hover(".uge-titel .uge"); tjek(pg.locator(".uge-titel .uge").get_attribute("title") not in (None, ""), "Ugeovalen har dato ved hover")
+    pg.hover(".uge-titel .uge"); tjek(pg.locator(".uge-titel .uge").get_attribute("data-dato") not in (None, "") and pg.locator(".uge-titel .uge").get_attribute("title") is None, "Ugeovalen har dato ved hover (kun én hjælpetekst)")
 
     # ── Kolonner og sortering huskes
     pg.click("text=Kolonner ▾"); pg.wait_for_timeout(200)

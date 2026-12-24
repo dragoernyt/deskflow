@@ -18,6 +18,10 @@ for i, u in enumerate(UDG):
     sql(f"insert into indrykninger (aftale_id, udgave_id, loebenummer, spalter, hoejde_mm, placering_id) values ('{A}', '{u}', {i+1}, 2, 100, '{FRI}')")
 ORDRE = sql(f"select ordrenummer from aftaler where id='{A}'")
 def status1(): return sql(f"select status from indrykninger where aftale_id='{A}' and loebenummer=1")
+def r_ikoner(side): return side.locator("tbody tr", has_text="Bageriet").first.locator(".sikon").count()
+def vaelg(side, omraade, navn):
+    omraade.locator("button[aria-label^='Status:']").first.click(); side.wait_for_timeout(250)
+    side.locator(".statusmenu button", has_text=navn).click(); side.wait_for_timeout(900)
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
@@ -26,15 +30,21 @@ with sync_playwright() as p:
     # ── Uge-visningen som annonceoversigt
     pg.goto(f"{U}/backbone/aftaler"); pg.wait_for_timeout(1500)
     pg.click("button[role=tab]:has-text('Uge')"); pg.wait_for_timeout(1500)
-    tjek("Status" in pg.text_content("thead") and "Annoncetype" in pg.text_content("thead") and "Aftalestatus" not in pg.text_content("thead") and pg.text_content("thead").count("Type") == 0, "Uge har kolonnerne Annoncetype og Status (og ikke de skjulte)")
+    tjek("Status" in pg.text_content("thead") and "Aftalestatus" not in pg.text_content("thead") and r_ikoner(pg) == 2, "Uge har kolonnen Status med to ikoner")
     r = pg.locator("tbody tr", has_text="Bageriet").first
-    tjek(r.locator("select[aria-label=Status]").input_value() == "mangler_materiale", "Ny annonce: Mangler materiale")
+    tjek(r.locator("button[aria-label^='Status:']").get_attribute("aria-label").startswith("Status: Mangler materiale"), "Ny annonce: Mangler materiale")
+    tjek(r.locator("button[aria-label^='Status:']").get_attribute("data-tip") == "Mangler materiale", "Hover viser statusnavnet")
+    tjek(r.locator(".sikon-tekst").inner_text() == "Mangler", "Kort tekst ved ikonet")
     tjek(r.locator(".materialeflag.gul").count() == 1, "Gult flag 12 timer før deadline")
     tjek(pg.locator(".deadline-maerke").count() >= 1 and "Deadline" in pg.locator(".deadline-maerke").first.inner_text(), "Deadline vises i ugebjælken")
     pg.screenshot(path="/tmp/shots/t5-uge.png")
-    r.locator("select[aria-label=Status]").select_option("materiale_modtaget"); pg.wait_for_timeout(800)
+    r.locator("button[aria-label^='Status:']").click(); pg.wait_for_timeout(250)
+    tjek(pg.locator(".statusmenu button").count() == 6 and pg.locator(".statusmenu button.valgt").inner_text().endswith("Mangler materiale"), "Menuen viser de seks statusser, den nuværende fremhævet")
+    pg.mouse.click(640, 800); pg.wait_for_timeout(250)
+    tjek(pg.locator(".statusmenu").count() == 0 and status1() == "mangler_materiale", "Tryk ved siden af lukker uden ændring")
+    vaelg(pg, r, "Materiale modtaget")
     tjek(status1() == "materiale_modtaget" and r.locator(".materialeflag").count() == 0, "Status gemt med det samme, flaget forsvinder")
-    r.locator("select[aria-label=Status]").select_option("mangler_materiale"); pg.wait_for_timeout(800)
+    vaelg(pg, r, "Mangler materiale")
 
     # ── Rykker
     r.locator("button:has-text('Send rykker')").click(); pg.wait_for_timeout(1200)
@@ -102,7 +112,7 @@ with sync_playwright() as p:
     tjek(sql(f"select count(*) from kunde_journal where kunde_id='{K2}' and tekst like '✉ Ordrebekræftelse sendt%'") == "1", "Ordrebekræftelsen står i journalen")
 
     # ── Status i aftalens ugetabel gemmes med Gem
-    pg.locator("table.uger select[aria-label=Status]").nth(1).select_option("korrektur_sendt")
+    vaelg(pg, pg.locator("table.uger tbody tr").filter(has=pg.locator("button[aria-label^='Status:']")).nth(1), "Korrektur sendt")
     pg.click("button:has-text('Gem')"); pg.wait_for_timeout(1800)
     tjek(sql(f"select status from indrykninger where aftale_id='{A}' and loebenummer=2") == "korrektur_sendt", "Status rettet på aftalen")
 
@@ -129,11 +139,21 @@ with sync_playwright() as p:
     # ── Layouter retter status
     lp = ctx(b, LISE, "lise@dragoernyt.dk").new_page()
     lp.goto(f"{U}/backbone/aftaler"); lp.wait_for_timeout(1500); lp.click("button[role=tab]:has-text('Uge')"); lp.wait_for_timeout(1500)
-    lp.locator("tbody tr", has_text="Bageriet").first.locator("select[aria-label=Status]").select_option("egen_korrektur"); lp.wait_for_timeout(800)
+    vaelg(lp, lp.locator("tbody tr", has_text="Bageriet").first, "Egen korrektur")
     tjek(status1() == "egen_korrektur", "Layouteren kan rette status")
+    lp.locator("tbody tr", has_text="Bageriet").first.locator("button[aria-label^='Annoncetype:']").click(); lp.wait_for_timeout(900)
+    tjek(sql(f"select annoncetype || ' ' || status from indrykninger where aftale_id='{A}' and loebenummer=1") == "gentager kunde_godkendt", "Gentager giver automatisk Kunde godkendt")
+    tjek(lp.locator("tbody tr", has_text="Bageriet").first.locator(".materialeflag").count() == 0, "Gentagende annonce har intet flag")
 
     # ── Mobil
     m = ctx(b, THOMAS, "thomas@dragoernyt.dk", 393, 852, True).new_page()
+    m.goto(U + "/backbone/aftaler"); m.wait_for_timeout(1500); m.click("button[role=tab]:has-text('Uge')"); m.wait_for_timeout(1200)
+    m.locator("button[aria-label^='Status:']").first.tap(); m.wait_for_timeout(300)
+    tjek(m.locator(".statusmenu button").count() == 6 and "Kunde godkendt" in m.locator(".statusmenu").inner_text(), "Mobil: tryk åbner menuen med navne")
+    menu = m.locator(".statusmenu").bounding_box()
+    tjek(menu["x"] >= 0 and menu["x"] + menu["width"] <= 393, "Mobil: menuen er inden for skærmen")
+    m.screenshot(path="/tmp/shots/t5-mobil-menu.png")
+    m.mouse.click(200, 840); m.wait_for_timeout(200)
     for sti, navn in [("/backbone/aftaler", "uge"), ("/", "forside"), ("/profil", "profil")]:
         m.goto(U + sti); m.wait_for_timeout(1500)
         if navn == "uge": m.click("button[role=tab]:has-text('Uge')"); m.wait_for_timeout(1200)

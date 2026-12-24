@@ -338,7 +338,7 @@ button.btn-lille { background: none; cursor: pointer; font: inherit; font-size: 
   font-weight: 700; font-size: 0.82rem; cursor: help; white-space: nowrap; outline: none; }
 .uge.lille { min-width: 1.6rem; height: 1.2rem; font-size: 0.72rem; padding: 0 0.35rem; }
 .uge:hover::after, .uge:focus::after { content: attr(data-dato); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
-  background: var(--ink); color: #fff; font-weight: 500; font-size: 0.78rem; padding: 0.3rem 0.55rem; border-radius: 6px; white-space: nowrap; z-index: 30; pointer-events: none; }
+  background: #0e0e10; color: #f2f2f3; border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.4); font-weight: 500; font-size: 0.78rem; padding: 0.3rem 0.55rem; border-radius: 6px; white-space: nowrap; z-index: 40; pointer-events: none; }
 
 /* ── Tabel med kolonnevalg ── */
 .tabel-vaerktoej { margin-bottom: 0.4rem; flex-wrap: wrap; }
@@ -484,3 +484,34 @@ a.btn { text-decoration: none; display: inline-block; text-align: center; }
 .ny-ferie { margin: 0.6rem 0; padding: 0.8rem; border: 1px dashed var(--line); border-radius: var(--radius-felt); }
 details.panel summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
 code { background: var(--card-soft); padding: 0.05rem 0.35rem; border-radius: 5px; font-size: 0.85em; }
+
+/* ── Status som ikoner ── */
+[data-tip] { position: relative; }
+@media (hover: hover) {
+  [data-tip]:hover::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
+    background: #0e0e10; color: #f2f2f3; border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.4);
+    font-weight: 500; font-size: 0.76rem; padding: 0.28rem 0.5rem; border-radius: 6px; white-space: nowrap; z-index: 45; pointer-events: none; }
+}
+.statusikoner { position: relative; display: inline-flex; align-items: center; gap: 0.3rem; }
+.sikon { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; font-size: 0.85rem; line-height: 1;
+  border: 1px solid var(--line); background: var(--card-soft); color: var(--ink); cursor: pointer; padding: 0; font-family: inherit; }
+.sikon:disabled { cursor: default; opacity: 0.7; }
+.sikon.lille { width: 1.4rem; height: 1.4rem; font-size: 0.75rem; cursor: inherit; }
+.sikon.type-skal_laves { color: #f2f2f3; }
+.sikon.type-gentager { color: #9a9a9e; }
+.sikon-tekst { font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+.s-tekst-mangler_materiale { color: #ff8a80; } .s-tekst-kunde_rykket { color: #ffc069; } .s-tekst-materiale_modtaget { color: #8ab4ff; }
+.s-tekst-egen_korrektur { color: #c9a7ff; } .s-tekst-korrektur_sendt { color: #6fe0d2; } .s-tekst-kunde_godkendt { color: #7ddc9b; }
+.statusmenu { position: fixed; z-index: 60; display: flex; flex-direction: column; min-width: 13rem;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 0.3rem; }
+.statusmenu-valg { display: flex; align-items: center; gap: 0.55rem; width: 100%; text-align: left; background: none; border: 0; color: var(--ink);
+  font: inherit; font-size: 0.88rem; padding: 0.45rem 0.5rem; border-radius: 7px; cursor: pointer; }
+.statusmenu-valg:hover, .statusmenu-valg:focus-visible { background: var(--hover); }
+.statusmenu-valg.valgt { background: var(--soft-accent); font-weight: 600; }
+@media (max-width: 599px) { .sikon { width: 2.1rem; height: 2.1rem; font-size: 1rem; } .statusmenu-valg { padding: 0.65rem 0.6rem; font-size: 1rem; } }
+.sikon.s-mangler_materiale { color: #ff8a80; border-color: rgba(226, 87, 76, 0.6); background: rgba(226, 87, 76, 0.15); }
+.sikon.s-kunde_rykket { color: #ffc069; border-color: rgba(240, 170, 60, 0.6); background: rgba(240, 170, 60, 0.15); }
+.sikon.s-materiale_modtaget { color: #8ab4ff; border-color: rgba(100, 150, 255, 0.55); background: rgba(100, 150, 255, 0.15); }
+.sikon.s-egen_korrektur { color: #c9a7ff; border-color: rgba(170, 120, 255, 0.55); background: rgba(170, 120, 255, 0.15); }
+.sikon.s-korrektur_sendt { color: #6fe0d2; border-color: rgba(60, 200, 185, 0.55); background: rgba(60, 200, 185, 0.15); }
+.sikon.s-kunde_godkendt { color: #7ddc9b; border-color: rgba(62, 165, 101, 0.6); background: rgba(62, 165, 101, 0.17); }

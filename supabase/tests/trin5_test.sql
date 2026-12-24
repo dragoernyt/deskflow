@@ -80,7 +80,7 @@ do $$ begin
   assert (select count(*) from public.sendte_mails where kunde_id = pg_temp.ki('Flag Kunde ApS')) = 1, 'mail logget';
   assert (select count(*) from public.kunde_journal where kunde_id = pg_temp.ki('Flag Kunde ApS') and tekst like '✉ Rykker sendt til maria@example.dk%') = 1, 'journal';
   assert (select string_agg(i.status, ',' order by u.udgivelsesdato) from public.indrykninger i join public.udgaver u on u.id = i.udgave_id
-          join public.aftaler a on a.id = i.aftale_id where a.titel = 'Flagtest') = 'kunde_rykket,kunde_rykket', 'status kunde rykket';
+          join public.aftaler a on a.id = i.aftale_id where a.titel = 'Flagtest') = 'kunde_godkendt,kunde_rykket', 'gentager forbliver godkendt, den anden bliver rykket';
   assert (select count(*) from public.mailskabeloner) = 4, 'fire mailtekster';
   begin update public.mailskabeloner set emne = 'x' where noegle = 'rykker_venlig';
     assert (select emne from public.mailskabeloner where noegle = 'rykker_venlig') <> 'x', 'sælger retter mailtekst'; end;
@@ -124,3 +124,11 @@ do $$ begin
           where a.titel = 'Flagtest' and u.udgivelsesdato = current_date + 999) = 1, 'kampagne forlænget med ny udgave';
 end $$;
 select 'RETTELSER 24/12 BESTÅET' as resultat;
+
+-- Gentager giver Kunde godkendt
+update public.indrykninger set annoncetype = 'skal_laves', status = 'mangler_materiale' where aftale_id = (select id from public.aftaler where titel = 'Flagtest');
+update public.indrykninger set annoncetype = 'gentager' where aftale_id = (select id from public.aftaler where titel = 'Flagtest');
+do $$ begin
+  assert (select bool_and(status = 'kunde_godkendt') from public.indrykninger where aftale_id = (select id from public.aftaler where titel = 'Flagtest')), 'gentager = kunde godkendt';
+end $$;
+select 'GENTAGER-TEST BESTÅET' as resultat;

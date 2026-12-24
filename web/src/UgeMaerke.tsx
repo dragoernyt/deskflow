@@ -12,7 +12,7 @@ export default function UgeMaerke({ dato, nr, lille }: { dato: string; nr?: stri
   const tekst = nr ?? String(isoUge(dato));
   const fuld = langDato(dato);
   return (
-    <span className={`uge ${lille ? "lille" : ""}`} tabIndex={0} title={fuld} data-dato={fuld} aria-label={`Uge ${tekst}, ${fuld}`}
+    <span className={`uge ${lille ? "lille" : ""}`} tabIndex={0} data-dato={fuld} aria-label={`Uge ${tekst}, ${fuld}`}
       onClick={(e) => e.stopPropagation()}>{tekst}</span>
   );
 }
