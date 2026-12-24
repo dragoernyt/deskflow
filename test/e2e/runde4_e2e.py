@@ -53,6 +53,20 @@ with sync_playwright() as p:
     mp.get_by_label("Købt placering (pris)").select_option(label="Fri placering"); mp.wait_for_timeout(300)
     tjek(not mp.get_by_label("Hvor den skal stå").is_disabled(), "Tilbage til fri placering: siden kan vælges igen")
 
+    # ── Fra og Til med uge og dato
+    fra_uge = mp.locator("select[aria-label='Fra: uge']"); til_uge = mp.locator("select[aria-label='Til: uge']")
+    fra_box = fra_uge.bounding_box(); til_box = til_uge.bounding_box()
+    tjek(til_box["y"] > fra_box["y"] + fra_box["height"], "Til står i rækken under Fra")
+    tjek(fra_uge.locator("option:checked").inner_text().startswith(f"Uge {int(sql(f'select extract(week from date {chr(39)}{FOERSTE}{chr(39)})'))} "), "Fra-ugen svarer til datoen")
+    tjek(til_uge.locator("option:checked").inner_text() == "Løbende", "Til tom = Løbende")
+    til_uge.select_option(index=5); mp.wait_for_timeout(300)
+    valgt = til_uge.input_value()
+    tjek(mp.locator("input[aria-label='Til: dato']").input_value() == valgt and valgt > FOERSTE, f"Valgt uge sætter datoen ({valgt})")
+    mp.locator("input[aria-label='Fra: dato']").fill(sql(f"select udgivelsesdato from udgaver where id='{UDG[1]}'")); mp.wait_for_timeout(300)
+    tjek(fra_uge.input_value() == sql(f"select udgivelsesdato from udgaver where id='{UDG[1]}'"), "Valgt dato retter ugen")
+    mp.screenshot(path="/tmp/shots/d1-datoer.png")
+    mp.click("text=Fortryd"); mp.wait_for_timeout(500)
+
     # ── Redaktør/administrator: alle sider, prisen følger det købte
     pg = ctx(b, THOMAS, "thomas@dragoernyt.dk").new_page(); pg.on("dialog", lambda d: d.dismiss())
     pg.goto(f"{U}/backbone/aftaler/{A}"); pg.wait_for_timeout(1800)

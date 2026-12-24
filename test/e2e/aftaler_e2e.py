@@ -56,7 +56,7 @@ with sync_playwright() as p:
     kid3 = sql("select id from kunder where kundenummer=10003")
     pg.goto(f"{U}/backbone/aftaler/ny?kunde={kid3}"); pg.wait_for_timeout(1500)
     pg.locator("label:has-text('Type') select").select_option(label="Kampagne")
-    pg.locator("label:has-text('Til (tom = løbende)') input").fill("2027-01-20"); pg.wait_for_timeout(300)
+    pg.locator("input[aria-label='Til: dato']").fill("2027-01-20"); pg.wait_for_timeout(300)
     tjek(pg.locator("table.uger tbody tr.ny").count() == 3, "Kampagne 6/1–20/1: 3 uger")
     pg.check("text=Aftalen har en samlet pakkepris"); pg.fill("input[aria-label='Pakkepris']", "3000")
     pg.click("text=Gem ændringer"); pg.wait_for_timeout(2500)

@@ -394,3 +394,7 @@ tr:hover .noteikon.tom, .noteikon.tom:focus { opacity: 0.6; }
 .opret-boks { border: 1px dashed var(--line); border-radius: 8px; padding: 0.8rem; margin-top: 0.4rem; }
 .chip.valgt { border-color: var(--accent); color: var(--accent); }
 .betalingsvalg select { max-width: 22rem; }
+.datorække .row { gap: 0.5rem; flex-wrap: nowrap; margin-top: 0.2rem; margin-bottom: 0.6rem; }
+.datorække .uge-valg { flex: 0 0 auto; width: 11.5rem; }
+.datorække input[type=date] { flex: 1; min-width: 0; }
+@media (max-width: 599px) { .datorække .uge-valg { width: 9.5rem; } }

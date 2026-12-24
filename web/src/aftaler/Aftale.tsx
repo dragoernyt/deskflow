@@ -398,8 +398,28 @@ export default function Aftale() {
           <label className="bred">Titel<input value={a.titel} placeholder="fx Årsaftale 2027 eller Julekampagne" disabled={!kanRette} onChange={(e) => setAftale({ titel: e.target.value })} /></label>
           <label>Type<select value={a.type} disabled={!kanRette} onChange={(e) => setAftale({ type: e.target.value as AftaleT["type"] })}>{TYPER.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select></label>
           <label>Status<select value={a.status} disabled={!kanRette} onChange={(e) => setAftale({ status: e.target.value as AftaleT["status"] })}>{STATUSSER.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select></label>
-          <label>Fra<input type="date" value={a.fra_dato} disabled={!kanRette} onChange={(e) => e.target.value && setAftale({ fra_dato: e.target.value })} /></label>
-          <label>Til (tom = løbende)<input type="date" value={a.til_dato ?? ""} disabled={!kanRette} onChange={(e) => setAftale({ til_dato: e.target.value || null })} /></label>
+          {(() => {
+            // Uger med en avis: fra 8 uger tilbage og frem (plus aftalens egne datoer)
+            const graense = new Date(Date.now() - 56 * 864e5).toISOString().slice(0, 10);
+            const valg = udgaver.filter((u) => u.udgivelsesdato >= graense || u.udgivelsesdato === a.fra_dato || u.udgivelsesdato === a.til_dato);
+            const flere = new Set(valg.filter((u, i) => valg.findIndex((v) => isoUge(v.udgivelsesdato) === isoUge(u.udgivelsesdato) && v.udgivelsesdato.slice(0, 4) === u.udgivelsesdato.slice(0, 4)) !== i).map((u) => isoUge(u.udgivelsesdato)));
+            const tekst = (u: UdgaveMini) => `Uge ${isoUge(u.udgivelsesdato)}${flere.has(isoUge(u.udgivelsesdato)) ? ` (${datoKort(u.udgivelsesdato)})` : ""} · ${u.udgivelsesdato.slice(0, 4)}${u.aflyst ? " – aflyst" : ""}`;
+            const ugeFelt = (vaerdi: string | null, tom: string, onVaelg: (d: string | null) => void, navn: string) => (
+              <select className="uge-valg" value={vaerdi && valg.some((u) => u.udgivelsesdato === vaerdi) ? vaerdi : ""} disabled={!kanRette} aria-label={`${navn}: uge`}
+                onChange={(e) => onVaelg(e.target.value || null)}>
+                <option value="">{vaerdi && !valg.some((u) => u.udgivelsesdato === vaerdi) ? `Uge ${isoUge(vaerdi)}` : tom}</option>
+                {valg.map((u) => <option key={u.id} value={u.udgivelsesdato}>{tekst(u)}</option>)}
+              </select>
+            );
+            return <>
+              <div className="bred datorække"><span className="feltnavn">Fra</span>
+                <div className="row">{ugeFelt(a.fra_dato, "Vælg uge", (d) => d && setAftale({ fra_dato: d }), "Fra")}
+                  <input type="date" value={a.fra_dato} disabled={!kanRette} aria-label="Fra: dato" onChange={(e) => e.target.value && setAftale({ fra_dato: e.target.value })} /></div></div>
+              <div className="bred datorække"><span className="feltnavn">Til <span className="muted">(tom = løbende)</span></span>
+                <div className="row">{ugeFelt(a.til_dato, "Løbende", (d) => setAftale({ til_dato: d }), "Til")}
+                  <input type="date" value={a.til_dato ?? ""} disabled={!kanRette} aria-label="Til: dato" onChange={(e) => setAftale({ til_dato: e.target.value || null })} /></div></div>
+            </>;
+          })()}
           <label className="bred">Hvilke uger<select value={a.moenster} disabled={!kanRette} onChange={(e) => setAftale({ moenster: e.target.value as AftaleT["moenster"] })}>{MOENSTRE.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select></label>
           <label className="bred inline"><input type="checkbox" checked={a.egenannonce} disabled={!kanRette} onChange={(e) => setAftale(e.target.checked ? { egenannonce: true } : { egenannonce: false, redaktionelt: false })} /> Egenannonce (faktureres ikke)</label>
           {a.egenannonce && <label className="bred inline indrykket"><input type="checkbox" checked={a.redaktionelt} disabled={!kanRette} onChange={(e) => setAftale({ redaktionelt: e.target.checked })} /> Regnes som redaktionelt (fx kolofonen)</label>}
