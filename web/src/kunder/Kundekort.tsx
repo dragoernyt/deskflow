@@ -5,7 +5,7 @@ import { SALG_ROLLER, useMe } from "../me";
 import { tidspunkt } from "../format";
 import GemBar from "../GemBar";
 import UgeMaerke from "../UgeMaerke";
-import Fordeling from "../Fordeling";
+import { DelSkyder, hentDeling, delingTilLinjer, type Deling } from "../Fordeling";
 import {
   KATEGORIER, KUNDE_FELTER, MEDIER, SALGSSTATUS, SALGSSTATUS_TEKST, gaeldendeRabat, tomKontakt, tomKunde, trinProcent,
   type Betaler, type Journal, type Kontakt, type Kunde, type Rabat, type Saelger, type Trin, type Valg,
@@ -32,6 +32,7 @@ type Tilstand = {
   salgsstatus: string;
   rabatter: Rabat[];
   betaler: Betaler | null;
+  deling: Deling | null;
 };
 
 const lig = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -91,7 +92,7 @@ export default function Kundekort() {
     if (ny) {
       const start: Tilstand = {
         kunde: { ...tomKunde(), status: somEmne ? "emne" : "aaben", saelger_id: erSaelger ? profil?.id ?? null : null },
-        kontakter: [], brancher: [], anledninger: [], salgsstatus: somEmne ? "emne" : "", rabatter: [], betaler: null,
+        kontakter: [], brancher: [], anledninger: [], salgsstatus: somEmne ? "emne" : "", rabatter: [], betaler: null, deling: null,
       };
       setOrig(start); setT(start); setSlet(new Set()); setJournal([]);
       return;
@@ -120,6 +121,7 @@ export default function Kundekort() {
       salgsstatus: (sa.data as { salgsstatus: string } | null)?.salgsstatus ?? "",
       rabatter: ((r.data ?? []) as Rabat[]).map((x) => ({ ...x, procent: x.procent === null ? null : Number(x.procent) })),
       betaler,
+      deling: seSalg ? await hentDeling({ kunde_id: kunde.id }, kunde.id) : null,
     };
     setOrig(tilstand); setT(tilstand); setSlet(new Set());
     setJournal((j.data ?? []) as Journal[]);
@@ -164,7 +166,7 @@ export default function Kundekort() {
     const salg = t.salgsstatus !== orig.salgsstatus;
     const orr = new Map(orig.rabatter.map((r) => [r.id, r]));
     const rabatter = t.rabatter.filter((r) => r.ny || slet.has(r.id) || !lig(r, orr.get(r.id))).length;
-    const betaler = !lig(t.betaler, orig.betaler);
+    const betaler = !lig(t.betaler, orig.betaler) || !lig(t.deling, orig.deling);
     const antal = (kunde ? 1 : 0) + kontakter + (lister ? 1 : 0) + (salg ? 1 : 0) + rabatter + (betaler ? 1 : 0);
     return { antal, kunde, kontakter, lister, salg, rabatter, betaler };
   }, [t, orig, slet, ny, manueltNr]);
@@ -212,6 +214,7 @@ export default function Kundekort() {
     if (t.kontakter.some((c) => !slet.has(c.id) && !c.navn.trim())) { setBesked({ tekst: "Alle kontaktpersoner skal have et navn.", fejl: true }); return; }
     if (t.rabatter.some((r) => !slet.has(r.id) && !r.trin_id && r.procent === null)) { setBesked({ tekst: "Vælg et trin for rabataftalen.", fejl: true }); return; }
     if (t.betaler && !t.betaler.navn.trim()) { setBesked({ tekst: "Den anden betaler skal have et navn.", fejl: true }); return; }
+    if (t.deling && !t.deling.anden) { setBesked({ tekst: "Vælg den kunde, regningen skal deles med.", fejl: true }); return; }
     if (ny && manueltNr && !/^\d{1,9}$/.test(manueltNr)) { setBesked({ tekst: "Kundenummeret må kun bestå af tal.", fejl: true }); return; }
     if (ny && dubletter.length && !window.confirm(
       `Der findes måske allerede en kunde:\n\n${dubletter.map((d) => `${d.kundenummer} ${d.navn} (${d.grund})`).join("\n")}\n\nVil du oprette kunden alligevel?`)) return;
@@ -233,6 +236,11 @@ export default function Kundekort() {
       }
     }
 
+    // 1b. Fjern en gammel deling, før kunden får en anden betaler
+    const delingAendret = !lig(t.deling, orig.deling);
+    if (!fejl && !ny && seSalg && delingAendret && orig.deling) {
+      const { error } = await supabase.rpc("gem_fordeling", { p_kunde_id: kundeId, p_aftale_id: null, p_linjer: [] }); tjek(error);
+    }
     // 2. Kunden
     const kundeData: Record<string, unknown> = Object.fromEntries(KUNDE_FELTER.map((f) => [f, k[f]]));
     kundeData.navn = k.navn.trim();
@@ -247,6 +255,10 @@ export default function Kundekort() {
       }
     }
 
+    // 2b. Ny deling, når kunden er gemt
+    if (!fejl && kundeId && seSalg && delingAendret && t.deling?.anden) {
+      const { error } = await supabase.rpc("gem_fordeling", { p_kunde_id: kundeId, p_aftale_id: null, p_linjer: delingTilLinjer(t.deling, kundeId) }); tjek(error);
+    }
     if (!fejl && kundeId) {
       // 3. Kontaktpersoner: slet, så dem uden hovedkontakt, så resten (så der aldrig er to hovedkontakter samtidig)
       const ok = new Map(orig.kontakter.map((c) => [c.id, c]));
@@ -587,12 +599,21 @@ export default function Kundekort() {
       {felt("EAN", tekst("ean", "text", { inputMode: "numeric" }))}
       {felt("e-conomic kundenr.", <input value={k.economic_kundenummer ?? ""} inputMode="numeric"
         onChange={(e) => setK({ economic_kundenummer: e.target.value ? Number(e.target.value.replace(/\D/g, "")) : null })} />)}
-      <div className="bred">
-        <label className="inline"><input type="checkbox" checked={!!t.betaler} onChange={(e) => {
-          setBesked(null);
-          setT({ ...t, betaler: e.target.checked ? (orig.betaler ?? { id: "", navn: "", adresse: "", postnr: "", by: "", faktura_email: "", cvr: "", ean: "", economic_kundenummer: null, ny: true }) : null });
-        }} /> En anden betaler fakturaen</label>
-      </div>
+      <fieldset className="bred betalingsvalg" aria-label="Hvem betaler">
+        <legend>Hvem betaler</legend>
+        <label className="inline"><input type="radio" name="betaler" checked={!t.betaler && !t.deling}
+          onChange={() => { setBesked(null); setT({ ...t, betaler: null, deling: null }); }} /> {k.navn || "Kunden"} selv</label>
+        <label className="inline"><input type="radio" name="betaler" checked={!!t.betaler}
+          onChange={() => { setBesked(null); setT({ ...t, deling: null, betaler: orig.betaler ?? { id: "", navn: "", adresse: "", postnr: "", by: "", faktura_email: "", cvr: "", ean: "", economic_kundenummer: null, ny: true } }); }} /> En anden betaler</label>
+        {seSalg && k.status !== "emne" && <label className="inline"><input type="radio" name="betaler" checked={!!t.deling}
+          onChange={() => { setBesked(null); setT({ ...t, betaler: null, deling: orig.deling ?? { anden: null, egen: 50 } }); }} /> Del regningen mellem to kunder</label>}
+      </fieldset>
+      {t.deling && (
+        <div className="bred indrykket">
+          <DelSkyder ejer={{ id: k.id, navn: k.navn || "Kunden", kundenummer: k.kundenummer }} vaerdi={t.deling} onChange={(d) => { setBesked(null); setT({ ...t, deling: d }); }} />
+          <p className="muted small">Hver af de to kunder får sin egen faktura med sin andel. Rabatten er {k.navn || "kunden"}s.</p>
+        </div>
+      )}
       {t.betaler && (
         <div className="bred form-gitter indrykket">
           {(["navn", "adresse", "postnr", "by", "faktura_email", "cvr", "ean"] as const).map((f) => (
@@ -608,7 +629,6 @@ export default function Kundekort() {
   const fakturering = (
     <>
       {faktureringFelter}
-      {seSalg && !ny && k.status !== "emne" && <Fordeling kundeId={k.id} ejer={{ id: k.id, navn: orig.kunde.navn, kundenummer: orig.kunde.kundenummer }} />}
     </>
   );
 
