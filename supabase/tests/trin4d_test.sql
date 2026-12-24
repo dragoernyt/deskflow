@@ -40,4 +40,18 @@ do $$ begin
   assert (select count(*) from public.aftale_noter where overskrift like 'Side 11 findes ikke%' and not loest) = 1, 'nyt flag efter ændret standard';
 end $$;
 update public.publikationer set standard_antal_sider = 12 where kode = 'dragoer-nyt';
+-- Købt som bagside → står automatisk på bagsiden
+select pg_temp.som('00000000-0000-0000-0000-00000000000b');
+update public.aftaler set side_id = null, placering_id = (select id from public.placeringer where navn='Bagside') where titel = 'Årsaftale';
+do $$ begin
+  assert (select p.navn from public.aftaler a join public.placeringer p on p.id = a.side_id where a.titel = 'Årsaftale') = 'Bagside', 'aftale følger købt bagside';
+end $$;
+insert into public.indrykninger (aftale_id, udgave_id, placering_id, spalter, hoejde_mm)
+select a.id, (select id from public.udgaver where udgivelsesdato > current_date + 200 order by udgivelsesdato limit 1), (select id from public.placeringer where navn='Forside'), 2, 50
+from public.aftaler a where a.titel = 'Årsaftale';
+reset role;
+do $$ begin
+  assert (select p.navn from public.indrykninger i join public.placeringer p on p.id = i.side_id
+          join public.aftaler a on a.id = i.aftale_id where a.titel = 'Årsaftale' and i.hoejde_mm = 50) = 'Forside', 'indrykning følger købt forside';
+end $$;
 select 'SIDENUMMER-TESTS BESTÅET' as resultat;

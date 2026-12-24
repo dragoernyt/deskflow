@@ -19,6 +19,7 @@ def aftale(kundenr, titel, koebt, side):
 A = aftale(10002, "Højreside", pl("Højreside"), None)
 B = aftale(10001, "Kommune", pl("Fri placering"), pl("Kommunesiden"))
 C = aftale(10003, "Forside", pl("Forside"), pl("Forside"))
+D = aftale(900001, "Bagside uden side", pl("Bagside"), None)
 def side_valg(pg, nr=0): return pg.locator("select[aria-label='Side i avisen']").nth(nr)
 def tekster(sel): return [o.strip() for o in sel.locator("option").all_inner_texts()]
 
@@ -37,6 +38,20 @@ with sync_playwright() as p:
     mp.goto(f"{U}/backbone/aftaler/{B}"); mp.wait_for_timeout(1800)
     t = tekster(side_valg(mp))
     tjek(t[0] == "Som aftalen (Side 10 · Kommunesiden)" and len(t) == 13, f"Fri placering: alle 12 sider, standard Kommunesiden ({t[0]})")
+
+    # ── Købt som bagside uden ønsket side → står automatisk på bagsiden
+    mp.goto(f"{U}/backbone/aftaler/{D}"); mp.wait_for_timeout(1800)
+    t = tekster(side_valg(mp))
+    tjek(t[0] == "Som aftalen (Side 12 · Bagside)" and t[1:] == ["Side 12 · Bagside"], f"Købt bagside: står på bagsiden ({t})")
+    hv = mp.get_by_label("Hvor den skal stå")
+    tjek(hv.is_disabled() and hv.locator("option:checked").inner_text() == "Bagside", "Hvor den skal stå = Bagside, låst")
+    # Skift købt placering på aftalen → siden følger med
+    mp.goto(f"{U}/backbone/aftaler/{B}"); mp.wait_for_timeout(1800)
+    mp.get_by_label("Købt placering (pris)").select_option(label="Bagside"); mp.wait_for_timeout(300)
+    tjek(mp.get_by_label("Hvor den skal stå").locator("option:checked").inner_text() == "Bagside", "Skift til købt bagside: siden følger med")
+    tjek(tekster(side_valg(mp))[0] == "Som aftalen (Side 12 · Bagside)", "Ugerne følger med til bagsiden")
+    mp.get_by_label("Købt placering (pris)").select_option(label="Fri placering"); mp.wait_for_timeout(300)
+    tjek(not mp.get_by_label("Hvor den skal stå").is_disabled(), "Tilbage til fri placering: siden kan vælges igen")
 
     # ── Redaktør/administrator: alle sider, prisen følger det købte
     pg = ctx(b, THOMAS, "thomas@dragoernyt.dk").new_page(); pg.on("dialog", lambda d: d.dismiss())

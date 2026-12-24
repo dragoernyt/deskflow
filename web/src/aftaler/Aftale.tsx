@@ -220,6 +220,16 @@ export default function Aftale() {
   function setAftale(ae: Partial<AftaleT>) {
     setBesked(null);
     const n = { ...a!, ...ae };
+    // Købt som en bestemt side (forside, side 2/3, bagside, navngiven side): den står altid dér
+    if ("placering_id" in ae) {
+      const koebt = placeringer.find((p) => p.id === n.placering_id);
+      if (koebt && koebt.position_type !== "ingen") n.side_id = koebt.id;
+      else if (a!.side_id === a!.placering_id) n.side_id = null;
+    }
+    // Uger, der fulgte aftalens side, følger med
+    if (n.side_id !== a!.side_id && !("moenster" in ae)) {
+      setInd((l) => l.map((x) => (!x.afvigende && x.side_id === a!.side_id && !x.sidenummer ? { ...x, side_id: n.side_id } : x)));
+    }
     setA(n);
     if (("moenster" in ae || "fra_dato" in ae || "til_dato" in ae) && n.moenster !== "valgte") {
       const slut = n.til_dato ?? udgaver[udgaver.length - 1]?.udgivelsesdato ?? n.fra_dato;
@@ -403,8 +413,17 @@ export default function Aftale() {
               <input type="number" min={1} step="0.5" value={a.hoejde_mm} disabled={!kanRette} aria-label="Højde i mm" style={{ width: "7rem" }} onChange={(e) => setAftale({ hoejde_mm: Number(e.target.value) })} /> mm</span></label>
             <label className="bred">Købt placering (pris)<select value={a.placering_id} disabled={!kanRette} onChange={(e) => setAftale({ placering_id: e.target.value })}>
               {prisklasser.map((p) => <option key={p.id} value={p.id}>{p.navn}</option>)}</select></label>
-            <label className="bred">Hvor den skal stå<select value={a.side_id ?? ""} disabled={!kanRette} onChange={(e) => setAftale({ side_id: e.target.value || null })}>
-              <option value="">Hvor der er plads</option>{sidevalg.map((p) => <option key={p.id} value={p.id}>{p.navn}</option>)}</select></label>
+            {(() => {
+              const koebt = placeringer.find((p) => p.id === a.placering_id);
+              const fast = !!koebt && koebt.position_type !== "ingen";
+              // Sælger: højreside kan kun ønske højresider; fri placering kan ønske alle
+              const valg = fast ? sidevalg.filter((p) => p.id === koebt!.id)
+                : friSide || koebt?.navn !== "Højreside" ? sidevalg
+                : sidevalg.filter((p) => { const n = sideFor(p, pub.standard_antal_sider); return n !== null && n % 2 === 1 && n >= 3; });
+              return <label className="bred">Hvor den skal stå<select value={fast ? koebt!.id : a.side_id ?? ""} disabled={!kanRette || fast} onChange={(e) => setAftale({ side_id: e.target.value || null })}>
+                {!fast && <option value="">Hvor der er plads</option>}{valg.map((p) => <option key={p.id} value={p.id}>{p.navn}</option>)}</select>
+                {fast && <span className="small muted">Følger den købte placering</span>}</label>;
+            })()}
             {seSalg && (
               <p className="bred muted small">{forslagFejl ?? (forslag ? <>Pris pr. uge: <strong>{kr(Number(forslag.netto))} kr.</strong> ({Number(forslag.andel_af_side).toLocaleString("da-DK")} % af en side{Number(forslag.samlet_rabat) > 0 ? `, rabat ${Number(forslag.samlet_rabat).toLocaleString("da-DK")} %` : ""}){o.pakkepris !== null && " – men pakkeprisen gælder"}{a.egenannonce && " – men egne annoncer faktureres ikke og tæller 0 kr."}</> : "")}</p>
             )}
@@ -463,7 +482,7 @@ export default function Aftale() {
                           const liste = sideListe(placeringer, antal);
                           const koebt = placeringer.find((p) => p.id === v.placering_id);
                           const tilladt = new Set(friSide ? liste.map((l) => l.nr) : tilladteSider(koebt, antal));
-                          const ønsket = x!.side_id ? placeringer.find((p) => p.id === x!.side_id) : undefined;
+                          const ønsket = x!.side_id ? placeringer.find((p) => p.id === x!.side_id) : koebt && koebt.position_type !== "ingen" ? koebt : undefined;
                           const auto = ønsket ? sideFor(ønsket, antal) : null;
                           const forsvundet = x!.sidenummer !== null && x!.sidenummer > antal;
                           return <>
