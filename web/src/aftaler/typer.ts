@@ -3,7 +3,7 @@ export type Aftale = {
   id: string; ordrenummer: number | null; kunde_id: string; publikation_id: string; titel: string;
   type: "loebende" | "kampagne" | "engang"; status: "tilbud" | "accepteret" | "aktiv" | "afsluttet" | "aflyst";
   egenannonce: boolean; redaktionelt: boolean; fra_dato: string; til_dato: string | null;
-  moenster: "hver" | "lige" | "ulige" | "hver2" | "hver3" | "hver4" | "valgte";
+  moenster: "hver" | "lige" | "ulige" | "hver2" | "hver3" | "hver4" | "foerste_md" | "sidste_md" | "foerste_sidste_md" | "valgte";
   spalter: number; hoejde_mm: number; placering_id: string; side_id: string | null; note: string;
 };
 export type Oekonomi = { pakkepris: number | null; fakturaplan: "samlet_start" | "delt" | "maanedlig" | "efter_tryk" | null };
@@ -55,6 +55,8 @@ export const STATUSSER = [
 export const MOENSTRE = [
   { v: "hver", t: "Hver uge" }, { v: "lige", t: "Lige uger" }, { v: "ulige", t: "Ulige uger" },
   { v: "hver2", t: "Hver 2. uge" }, { v: "hver3", t: "Hver 3. uge" }, { v: "hver4", t: "Hver 4. uge" },
+  { v: "foerste_md", t: "Første uge i måneden" }, { v: "sidste_md", t: "Sidste uge i måneden" },
+  { v: "foerste_sidste_md", t: "Første og sidste uge i måneden" },
   { v: "valgte", t: "Valgte uger" },
 ] as const;
 export const FAKTURAPLANER = [
@@ -82,9 +84,22 @@ export function passerMoenster(m: Aftale["moenster"], fra: string, dato: string)
     case "hver2": return uger % 2 === 0;
     case "hver3": return uger % 3 === 0;
     case "hver4": return uger % 4 === 0;
+    case "foerste_md": return foersteIMd(dato);
+    case "sidste_md": return sidsteIMd(dato);
+    case "foerste_sidste_md": return foersteIMd(dato) || sidsteIMd(dato);
     default: return false;
   }
 }
 
 export const kr = (n: number | null | undefined) => n === null || n === undefined ? "–" : n.toLocaleString("da-DK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const annoncenr = (ordre: number | null, loeb: number | null) => (ordre && loeb ? `${ordre}-${String(loeb).padStart(2, "0")}` : "ny");
+
+const foersteIMd = (dato: string) => Number(dato.slice(8, 10)) <= 7;
+const sidsteIMd = (dato: string) => { const d = new Date(dato + "T12:00:00Z"); const e = new Date(d.getTime() + 7 * 864e5); return e.getUTCMonth() !== d.getUTCMonth(); };
+
+/** Typen følger perioden (som i databasen): ingen slut = løbende, samme uge = engangsannonce, ellers kampagne */
+export function typeFraPeriode(fra: string, til: string | null): Aftale["type"] {
+  if (!til) return "loebende";
+  const m = (x: string) => { const d = new Date(x + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
+  return m(fra) === m(til) ? "engang" : "kampagne";
+}

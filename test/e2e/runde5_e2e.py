@@ -92,6 +92,7 @@ with sync_playwright() as p:
     dlg = pg.locator(".mailvindue")
     t = dlg.locator("textarea").input_value()
     tjek(f"Ordre {ORDRE}" in t and "kr." in t and t.startswith("Hej Maria"), "Ordrebekræftelse med uger og priser")
+    tjek("· Hver uge fra uge 1 (" in t and "– løbende: 2 × 100 mm" in t and "pr. annonce" in t and "· Uge 2" not in t, "Løbende aftale står som én linje")
     dlg.locator("text=Uden pris").click(); pg.wait_for_timeout(300)
     tjek("kr." not in dlg.locator("textarea").input_value(), "Uden pris fjerner priserne")
     tjek(dlg.locator("text=Tone").count() == 0, "Ordrebekræftelse har kun én tone")
@@ -104,6 +105,20 @@ with sync_playwright() as p:
     pg.locator("table.uger select[aria-label=Status]").nth(1).select_option("korrektur_sendt")
     pg.click("button:has-text('Gem')"); pg.wait_for_timeout(1800)
     tjek(sql(f"select status from indrykninger where aftale_id='{A}' and loebenummer=2") == "korrektur_sendt", "Status rettet på aftalen")
+
+    # ── Nye mønstre og Gem-bjælken over tabellen
+    pg.goto(f"{U}/backbone/aftaler/ny?kunde={K2}"); pg.wait_for_timeout(1800)
+    pg.locator("select[aria-label='Til: uge']").select_option("")
+    pg.locator("label:has-text('Hvilke uger') select").select_option(label="Første uge i måneden"); pg.wait_for_timeout(400)
+    datoer = sql("select count(*) from udgaver u join publikationer p on p.id=u.publikation_id where p.kode='dragoer-nyt' and not u.aflyst and extract(day from u.udgivelsesdato) <= 7 and u.udgivelsesdato >= (select min(udgivelsesdato) from udgaver where udgivelsesdato > current_date)")
+    tjek(str(pg.locator("table.uger tbody tr.ny").count()) == datoer, f"Første uge i måneden ({datoer} uger)")
+    pg.locator("label:has-text('Hvilke uger') select").select_option(label="Første og sidste uge i måneden"); pg.wait_for_timeout(400)
+    tjek(pg.locator("table.uger tbody tr.ny").count() > int(datoer), "Første og sidste uge giver flere uger")
+    pg.mouse.wheel(0, 2500); pg.wait_for_timeout(400)
+    gb = pg.locator(".gembar").bounding_box()
+    tjek(pg.evaluate(f"document.elementFromPoint({gb['x'] + gb['width'] - 40}, {gb['y'] + gb['height'] / 2}).closest('.gembar') !== null"), "Gem-bjælken ligger øverst, ikke under tabellens overskrift")
+    pg.screenshot(path="/tmp/shots/t5-gembar.png")
+    pg.click("text=Fortryd"); pg.wait_for_timeout(300)
 
     # ── Mailtekster
     pg.goto(f"{U}/indstillinger/mailtekster"); pg.wait_for_timeout(1200)

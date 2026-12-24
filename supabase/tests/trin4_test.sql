@@ -54,10 +54,10 @@ reset role;
 -- Løbende aftale får uger, når der oprettes udgaver for et nyt år
 update public.aftaler set moenster = 'lige' where titel = 'Årsaftale';
 select set_config('request.jwt.claim.sub', '', false);
-select public.opret_udgaver((select id from public.publikationer where kode = 'dragoer-nyt'), 2028);
+select public.opret_udgaver((select id from public.publikationer where kode = 'dragoer-nyt'), 2029);
 do $$ begin
-  assert (select count(*) from public.indrykninger i join public.udgaver u on u.id = i.udgave_id where u.udgivelsesdato >= '2028-01-01') = 26,
-    'lige uger i 2028: ' || (select count(*) from public.indrykninger i join public.udgaver u on u.id = i.udgave_id where u.udgivelsesdato >= '2028-01-01');
+  assert (select count(*) from public.indrykninger i join public.udgaver u on u.id = i.udgave_id where u.udgivelsesdato >= '2029-01-01') = 26,
+    'lige uger i 2029: ' || (select count(*) from public.indrykninger i join public.udgaver u on u.id = i.udgave_id where u.udgivelsesdato >= '2029-01-01');
   assert (select bool_and(extract(week from u.udgivelsesdato)::int % 2 = 0) from public.indrykninger i join public.udgaver u on u.id = i.udgave_id where u.udgivelsesdato >= '2028-01-01'), 'kun lige uger';
 end $$;
 -- Udgave med annoncer kan ikke slettes

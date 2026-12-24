@@ -4,14 +4,14 @@ import { supabase } from "../supabase";
 import { SALG_ROLLER, useMe } from "../me";
 import { datoKort } from "../format";
 import GemBar from "../GemBar";
-import UgeMaerke from "../UgeMaerke";
+import UgeMaerke, { langDato } from "../UgeMaerke";
 import Fordeling from "../Fordeling";
 import { NoteDialog, hentNoter, type Note } from "./Noter";
 import MailVindue from "./MailVindue";
 import { ANNONCETYPER, STATUSSER as ANNONCESTATUSSER, materialeFlag, type Annoncetype, type Status } from "./status";
 import { sideFor, sideListe, tilladteSider } from "./typer";
 import {
-  FAKTURAPLANER, MOENSTRE, STATUSSER, TYPER, annoncenr, isoUge, kr, passerMoenster,
+  FAKTURAPLANER, MOENSTRE, STATUSSER, TYPER, annoncenr, isoUge, kr, passerMoenster, typeFraPeriode,
   type Aftale as AftaleT, type Indrykning, type Oekonomi, type Placering, type Pris, type UdgaveMini,
 } from "./typer";
 
@@ -25,6 +25,8 @@ const idag = () => new Date().toISOString().slice(0, 10);
 const lig = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const AFTALE_FELTER = ["kunde_id", "titel", "type", "status", "egenannonce", "redaktionelt", "fra_dato", "til_dato", "moenster", "spalter", "hoejde_mm", "placering_id", "side_id", "note"] as const;
 const IND_FELTER = ["tillaeg_id", "afvigende", "spalter", "hoejde_mm", "placering_id", "side_id", "sidenummer", "status", "annoncetype", "aflyst", "note"] as const;
+
+let sikretUdgaver = false;
 
 export default function Aftale() {
   const { id } = useParams();
@@ -67,6 +69,8 @@ export default function Aftale() {
     const p = ((pubs ?? []) as { id: string; spalter: number; sidehoejde_mm: number; standard_antal_sider: number; har_print: boolean }[]).find((x) => x.har_print);
     if (!p) return;
     setPub(p);
+    // Udgaverne skal findes 2 år frem, så der kan bookes langt ud i fremtiden
+    if (!sikretUdgaver) { sikretUdgaver = true; await supabase.rpc("sikr_udgaver"); }
     const [pl, ud] = await Promise.all([
       supabase.from("placeringer").select("id, navn, type, foelger_id, raekkefoelge, aktiv, position_type, position").eq("publikation_id", p.id).order("raekkefoelge"),
       supabase.from("udgaver").select("id, udgivelsesdato, aflyst, note, antal_sider, deadline, tillaeg(id, navn, aflyst)").eq("publikation_id", p.id).order("udgivelsesdato"),
@@ -85,8 +89,8 @@ export default function Aftale() {
       setKunde(k);
       const naeste = ((ud.data ?? []) as UdgaveMini[]).find((u) => u.udgivelsesdato >= idag() && !u.aflyst);
       const start: AftaleT = {
-        id: "", ordrenummer: null, kunde_id: k?.id ?? "", publikation_id: p.id, titel: "", type: "loebende",
-        status: "aktiv", egenannonce: false, redaktionelt: false, fra_dato: naeste?.udgivelsesdato ?? idag(), til_dato: null, moenster: "hver",
+        id: "", ordrenummer: null, kunde_id: k?.id ?? "", publikation_id: p.id, titel: "", type: "engang",
+        status: "aktiv", egenannonce: false, redaktionelt: false, fra_dato: naeste?.udgivelsesdato ?? idag(), til_dato: naeste?.udgivelsesdato ?? idag(), moenster: "hver",
         spalter: 2, hoejde_mm: 100, placering_id: pls.find((x) => x.navn === "Fri placering")?.id ?? pls[0]?.id ?? "",
         side_id: k?.fast_side_id ?? null, note: "",
       };
@@ -224,6 +228,10 @@ export default function Aftale() {
   function setAftale(ae: Partial<AftaleT>) {
     setBesked(null);
     const n = { ...a!, ...ae };
+    // Én uge: flytter man fra-datoen, følger til-datoen med
+    if ("fra_dato" in ae && !("til_dato" in ae) && a!.til_dato === a!.fra_dato) n.til_dato = n.fra_dato;
+    if (n.til_dato && n.til_dato < n.fra_dato) n.til_dato = n.fra_dato;
+    n.type = typeFraPeriode(n.fra_dato, n.til_dato);
     // Købt som en bestemt side (forside, side 2/3, bagside, navngiven side): den står altid dér
     if ("placering_id" in ae) {
       const koebt = placeringer.find((p) => p.id === n.placering_id);
@@ -364,11 +372,24 @@ export default function Aftale() {
           .map((x) => ({ x, u: udgaveMap.get(x.udgave_id)! })).filter((r) => r.u).sort((p, q) => p.u.udgivelsesdato.localeCompare(q.u.udgivelsesdato));
         const total = linjer.reduce((s2, r) => s2 + Number(priser.get(r.x.id)?.netto ?? 0), 0);
         const pl = (id: string) => placeringer.find((p) => p.id === id)?.navn ?? "";
+        const ugeTekst = (d: string) => `uge ${isoUge(d)} (${langDato(d)})`;
+        const linjeTekst = (x: Indrykning) => { const v = visRaekke(x); return `${v.spalter} × ${String(v.hoejde_mm).replace(".", ",")} mm, ${pl(v.placering_id).toLowerCase()}`; };
+        const prisTekst = (x: Indrykning, efter = "") => { const pr = priser.get(x.id)?.netto; return !udenPris && o.pakkepris === null && pr != null ? ` – ${kr(Number(pr))} kr.${efter}` : ""; };
+        const normale = linjer.filter((r) => !r.x.afvigende);
+        const afvigende = linjer.filter((r) => r.x.afvigende);
+        const aflyste = ind.filter((x) => !x.ny && !slet.has(x.id) && x.aflyst && !x.tillaeg_id).map((x) => udgaveMap.get(x.udgave_id)).filter(Boolean) as UdgaveMini[];
+        // Løbende aftaler og kampagner med mønster skrives som én linje; valgte uger og engangsannoncer pr. uge
+        const samlet = a.moenster !== "valgte" && normale.length > 1;
+        const moensterTekst = MOENSTRE.find((m) => m.v === a.moenster)?.t ?? "";
         const aftaleTekst = [
           `Ordre ${orig.a.ordrenummer}${a.titel ? ` · ${a.titel}` : ""}`,
-          ...linjer.map(({ x, u }) => { const v = visRaekke(x); const pr = priser.get(x.id)?.netto;
-            return `· Uge ${isoUge(u.udgivelsesdato)} (${datoKort(u.udgivelsesdato)}): ${v.spalter} × ${String(v.hoejde_mm).replace(".", ",")} mm, ${pl(v.placering_id)}${!udenPris && o.pakkepris === null && pr != null ? ` – ${kr(Number(pr))} kr.` : ""}`; }),
-          ...(udenPris ? [] : o.pakkepris !== null ? [``, `Samlet pris: ${kr(o.pakkepris)} kr. ekskl. moms`] : linjer.length ? [``, `I alt: ${kr(total)} kr. ekskl. moms`] : []),
+          ...(samlet
+            ? [`· ${moensterTekst} fra ${ugeTekst(normale[0].u.udgivelsesdato)} ${a.til_dato ? `til ${ugeTekst(normale[normale.length - 1].u.udgivelsesdato)}` : "– løbende"}: ${linjeTekst(normale[0].x)}${prisTekst(normale[0].x, " pr. annonce")}`]
+            : normale.map(({ x, u }) => `· ${ugeTekst(u.udgivelsesdato).replace(/^u/, "U")}: ${linjeTekst(x)}${prisTekst(x)}`)),
+          ...(afvigende.length ? [``, `Uger med en anden størrelse eller placering:`, ...afvigende.map(({ x, u }) => `· ${ugeTekst(u.udgivelsesdato).replace(/^u/, "U")}: ${linjeTekst(x)}${prisTekst(x)}`)] : []),
+          ...(aflyste.length ? [``, `Ingen annonce i: ${aflyste.map((u) => `uge ${isoUge(u.udgivelsesdato)}`).join(", ")}`] : []),
+          ...(udenPris ? [] : o.pakkepris !== null ? [``, `Samlet pris: ${kr(o.pakkepris)} kr. ekskl. moms`]
+            : a.til_dato && linjer.length > 1 ? [``, `I alt: ${kr(total)} kr. ekskl. moms`] : []),
         ].join("\n");
         return <MailVindue type="ordrebekraeftelse" kundeId={kunde.id} kundeNavn={kunde.navn} kundeEmail={boks?.email ?? ""} aftaleId={id!}
           felter={{ ordrenummer: String(orig.a.ordrenummer ?? ""), aftale: aftaleTekst }} onLuk={() => setOrdreMail(false)}
@@ -416,7 +437,8 @@ export default function Aftale() {
         <section className="panel form-gitter">
           <h2>Aftalen</h2>
           <label className="bred">Titel<input value={a.titel} placeholder="fx Årsaftale 2027 eller Julekampagne" disabled={!kanRette} onChange={(e) => setAftale({ titel: e.target.value })} /></label>
-          <label>Type<select value={a.type} disabled={!kanRette} onChange={(e) => setAftale({ type: e.target.value as AftaleT["type"] })}>{TYPER.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select></label>
+          <div><span className="feltnavn">Type</span><div className="type-felt"><span className="maerke type-maerke">{TYPER.find((t) => t.v === a.type)?.t}</span>
+            <span className="muted small">Følger perioden</span></div></div>
           <label>Status<select value={a.status} disabled={!kanRette} onChange={(e) => setAftale({ status: e.target.value as AftaleT["status"] })}>{STATUSSER.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select></label>
           {(() => {
             // Uger med en avis: fra 8 uger tilbage og frem (plus aftalens egne datoer)

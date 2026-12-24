@@ -91,7 +91,7 @@ label.inline { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9re
 .table tr.afviger td { background: var(--soft-warn); }
 .table td input:not([type=checkbox]) { padding: 0.3rem 0.4rem; }
 
-.gembar { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: flex-end; gap: 1rem;
+.gembar { position: sticky; bottom: 0; z-index: 30; display: flex; align-items: center; justify-content: flex-end; gap: 1rem;
   margin-top: 1.5rem; padding: 0.8rem 1rem; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
 .gembar.aktiv { border-color: var(--accent); box-shadow: 0 -4px 16px rgba(0,0,0,0.06); }
 .gembar span { margin-right: auto; font-size: 0.9rem; }

@@ -96,3 +96,31 @@ do $$ begin
 end $$;
 reset role;
 select 'STATUS-, FLAG- OG MAIL-TESTS BESTÅET' as resultat;
+
+-- Rettelser 24/12: type, mønstre og udgaver frem i tiden
+do $$ begin
+  assert (select count(*) from public.udgaver u join public.publikationer p on p.id = u.publikation_id
+          where p.kode = 'dragoer-nyt' and extract(year from u.udgivelsesdato) = extract(year from current_date + interval '2 years')) >= 52, 'udgaver 2 år frem';
+  assert public.passer_moenster('foerste_md', '2027-01-06', '2027-02-03') and not public.passer_moenster('foerste_md', '2027-01-06', '2027-02-10'), 'første i måneden';
+  assert public.passer_moenster('sidste_md', '2027-01-06', '2027-01-27') and not public.passer_moenster('sidste_md', '2027-01-06', '2027-01-20'), 'sidste i måneden';
+  assert public.passer_moenster('foerste_sidste_md', '2027-01-06', '2027-01-06') and public.passer_moenster('foerste_sidste_md', '2027-01-06', '2027-01-27')
+         and not public.passer_moenster('foerste_sidste_md', '2027-01-06', '2027-01-13'), 'første og sidste';
+  assert (select type from public.aftaler where titel = 'Flagtest') = 'kampagne' or (select til_dato from public.aftaler where titel = 'Flagtest') is null, 'type sat';
+end $$;
+select pg_temp.som('00000000-0000-0000-0000-00000000000b');
+update public.aftaler set til_dato = fra_dato where titel = 'Flagtest';
+do $$ begin assert (select type from public.aftaler where titel = 'Flagtest') = 'engang', 'samme uge = engang'; end $$;
+update public.aftaler set til_dato = fra_dato + 30 where titel = 'Flagtest';
+do $$ begin assert (select type from public.aftaler where titel = 'Flagtest') = 'kampagne', 'flere uger = kampagne'; end $$;
+update public.aftaler set til_dato = null, type = 'engang' where titel = 'Flagtest';
+do $$ begin assert (select type from public.aftaler where titel = 'Flagtest') = 'loebende', 'ingen slut = løbende, også hvis man prøver andet'; end $$;
+do $$ begin assert public.sikr_udgaver() = 0, 'sikr_udgaver gør intet anden gang'; end $$;
+reset role;
+-- Ny udgave forlænger en kampagne, hvis perioden dækker den
+update public.aftaler set til_dato = current_date + 1000, status = 'aktiv' where titel = 'Flagtest';
+insert into public.udgaver (publikation_id, udgivelsesdato) select id, current_date + 999 from public.publikationer where kode = 'dragoer-nyt';
+do $$ begin
+  assert (select count(*) from public.indrykninger i join public.udgaver u on u.id = i.udgave_id join public.aftaler a on a.id = i.aftale_id
+          where a.titel = 'Flagtest' and u.udgivelsesdato = current_date + 999) = 1, 'kampagne forlænget med ny udgave';
+end $$;
+select 'RETTELSER 24/12 BESTÅET' as resultat;

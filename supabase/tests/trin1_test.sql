@@ -32,7 +32,7 @@ reset role;
 
 -- Udgaver og deadline
 do $$ declare d timestamptz; n int; begin
-  select count(*) into n from public.udgaver; assert n = 52, 'udgaver 2027: ' || n;
+  select count(*) into n from public.udgaver where extract(year from udgivelsesdato) = 2027; assert n = 52, 'udgaver 2027: ' || n;
   select public.deadline(u) into d from public.udgaver u where udgivelsesdato = '2027-01-06';
   assert d = '2026-12-31 12:00:00+01', 'deadline onsdag 6/1 = torsdag 31/12 kl 12, fik ' || d;
   select public.deadline(u) into d from public.udgaver u where udgivelsesdato = '2027-06-02';
@@ -44,7 +44,7 @@ end $$;
 select pg_temp.som('00000000-0000-0000-0000-00000000000b');
 do $$ begin
   assert (select count(*) from public.publikationer) = 2, 'sælger ser publikationer';
-  assert (select count(*) from public.udgaver) = 52, 'sælger ser udgaver';
+  assert (select count(*) from public.udgaver where extract(year from udgivelsesdato) = 2027) = 52, 'sælger ser udgaver';
   assert (select count(*) from public.profiler) = 4, 'sælger ser navne';
   assert (select count(*) from public.bruger_roller) = 1, 'sælger ser kun egne roller';
   assert (select count(*) from public.aktivitetslog) = 0, 'sælger ser ikke log';
