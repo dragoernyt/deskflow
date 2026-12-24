@@ -75,3 +75,5 @@ export const ROLLENAVNE: Record<Rolle, string> = {
 /** Samme regler som i databasen */
 export const KUNDE_ROLLER: Rolle[] = ["administrator", "saelger", "redaktor", "layouter"];
 export const SALG_ROLLER: Rolle[] = ["administrator", "saelger", "redaktor"];
+/** Ser Avisen (sideplanen): alle, der ser aftaler, og journalister */
+export const AVIS_ROLLER: Rolle[] = ["administrator", "saelger", "redaktor", "layouter", "journalist"];

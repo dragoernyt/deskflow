@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../supabase";
-import { useMe } from "../me";
+import { SALG_ROLLER, useMe } from "../me";
 import { annoncenr, sideFor, sideListe, tilladteSider, type Placering } from "../aftaler/typer";
 
 type Pub = { id: string; navn: string; spalter: number; sidehoejde_mm: number; standard_antal_sider: number };
@@ -11,7 +11,20 @@ type Udgave = { id: string; udgivelsesdato: string; antal_sider: number | null }
 export type SideAnnonce = {
   id: string; loebenummer: number | null; spalter: number; hoejde_mm: number; placering_id: string; side_id: string | null; sidenummer: number | null;
   aftaler: { id: string; ordrenummer: number | null; titel: string; status: string; redaktionelt: boolean; fyld: boolean; kunder: { navn: string } | null };
+  saelger_navn?: string | null;
 };
+export type SideplanRaekke = { id: string; udgave_id: string; loebenummer: number | null; spalter: number; hoejde_mm: number | string; placering_id: string; side_id: string | null; sidenummer: number | null;
+  aftale_id: string; ordrenummer: number | null; titel: string; aftalestatus: string; redaktionelt: boolean; fyld: boolean; kunde_navn: string | null; saelger_navn: string | null };
+export const fraSideplan = (r: SideplanRaekke): SideAnnonce & { udgave_id: string } => ({
+  id: r.id, udgave_id: r.udgave_id, loebenummer: r.loebenummer, spalter: r.spalter, hoejde_mm: Number(r.hoejde_mm), placering_id: r.placering_id, side_id: r.side_id, sidenummer: r.sidenummer,
+  aftaler: { id: r.aftale_id, ordrenummer: r.ordrenummer, titel: r.titel, status: r.aftalestatus, redaktionelt: r.redaktionelt, fyld: r.fyld, kunder: r.kunde_navn ? { navn: r.kunde_navn } : null },
+  saelger_navn: r.saelger_navn });
+/** Siden, annoncen står på: ugens eget sidenummer, ellers den navngivne/købte side */
+export function sideNrFor(a: SideAnnonce, placeringer: Placering[], antal: number) {
+  if (a.sidenummer) return a.sidenummer;
+  const pl = a.side_id ? placeringer.find((p) => p.id === a.side_id) : undefined;
+  return pl ? sideFor(pl, antal) : null;
+}
 type Blok = SideAnnonce & { x: number; y: number; luft: number };
 
 export const LUFT = 2;             // mm luft over hver annonce
@@ -87,7 +100,7 @@ const scm = (mm: number) => (mm / 10).toLocaleString("da-DK", { maximumFractionD
 export default function Sideoversigt({ udgaver, placeringer, onAendret }: { udgaver: Udgave[]; placeringer: Placering[]; onAendret?: () => void }) {
   const { har } = useMe();
   const navigate = useNavigate();
-  const friSide = har("administrator", "redaktor", "layouter");
+  const seSalg = har(...SALG_ROLLER);
   const kanFlytte = har("administrator", "saelger", "redaktor", "layouter");
   const [pub, setPub] = useState<Pub | null>(null);
   const [udgId, setUdgId] = useState(udgaver[0]?.id ?? "");
@@ -104,10 +117,11 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret }: { udga
   }, []);
   const hent = useCallback(async () => {
     if (!udgId) { setAnnoncer([]); return; }
-    const { data } = await supabase.from("indrykninger")
-      .select("id, loebenummer, spalter, hoejde_mm, placering_id, side_id, sidenummer, aftaler!inner(id, ordrenummer, titel, status, redaktionelt, fyld, kunder(navn))")
-      .eq("udgave_id", udgId).eq("aflyst", false).is("tillaeg_id", null).neq("aftaler.status", "aflyst");
-    setAnnoncer(((data ?? []) as unknown as SideAnnonce[]).map((a) => ({ ...a, hoejde_mm: Number(a.hoejde_mm) })));
+    const dato = udgaver.find((u) => u.id === udgId)?.udgivelsesdato;
+    if (!dato) return;
+    const { data } = await supabase.rpc("sideplan", { p_fra: dato, p_til: dato });
+    setAnnoncer(((data ?? []) as SideplanRaekke[]).filter((r) => r.udgave_id === udgId).map(fraSideplan));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [udgId]);
   useEffect(() => { hent(); }, [hent]);
   useEffect(() => {
@@ -122,12 +136,20 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret }: { udga
   const navne = useMemo(() => sideListe(placeringer, antal), [placeringer, antal]);
 
   // Siden, annoncen står på: ugens eget sidenummer, ellers den navngivne/købte side
-  const sideNr = useCallback((a: SideAnnonce) => {
-    if (a.sidenummer) return a.sidenummer;
-    const pl = a.side_id ? placeringer.find((p) => p.id === a.side_id) : undefined;
-    return pl ? sideFor(pl, antal) : null;
-  }, [placeringer, antal]);
-  const rolleSider = useCallback((a: SideAnnonce) => new Set(friSide ? navne.map((n) => n.nr) : tilladteSider(placeringer.find((p) => p.id === a.placering_id), antal)), [friSide, navne, placeringer, antal]);
+  const sideNr = useCallback((a: SideAnnonce) => sideNrFor(a, placeringer, antal), [placeringer, antal]);
+  // Bookingen: købt som fast side (forside, side 2, side 3, bagside, navngiven side) eller som højreside
+  const koebt = (a: SideAnnonce) => placeringer.find((p) => p.id === a.placering_id);
+  const binding = (a: SideAnnonce): "fast" | "hoejre" | null => {
+    const k = koebt(a); if (!k || erFyld(a)) return null;
+    if (k.position_type !== "ingen") return "fast";
+    return k.navn === "Højreside" ? "hoejre" : null;
+  };
+  const bookingOk = (a: SideAnnonce, til: number | null) => {
+    const b = binding(a); if (!b) return true;
+    if (til === null) return b === "hoejre";
+    return tilladteSider(koebt(a), antal).includes(til);
+  };
+  const [advarsel, setAdvarsel] = useState<SideAnnonce | null>(null);
 
   const paaSide = new Map<number, SideAnnonce[]>();
   const kurv: SideAnnonce[] = [];
@@ -138,7 +160,7 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret }: { udga
   // Avisens regler: side 1 i moduler, side 2 i hullet over kolofonen (højst 130 mm og 4 annoncer)
   const tilladt = (a: SideAnnonce) => {
     const ok = new Set<number>();
-    for (const n of rolleSider(a)) {
+    for (const n of navne.map((x) => x.nr)) {
       if (n === 1 && !passerModul1(a)) continue;
       if (n === 2 && !erKolofon(a)) {
         const andre = (paaSide.get(2) ?? []).filter((x) => x.id !== a.id && !erKolofon(x) && !erFyld(x));
@@ -181,7 +203,9 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret }: { udga
   async function flyt(id: string, til: number | null) {
     const a = annoncer.find((x) => x.id === id);
     setValgt(null); setTraek(null); setOver(null);
-    if (!a || (til !== null && !tilladt(a).has(til))) return;
+    if (!a || erFyld(a) || (til !== null && !tilladt(a).has(til))) return;
+    if (sideNr(a) === til && a.sidenummer === til) return;
+    if (!bookingOk(a, til)) { setAdvarsel(a); return; }
     const foer = annoncer;
     setAnnoncer((l) => l.map((x) => (x.id === id ? { ...x, sidenummer: til } : x)));
     const { error } = await supabase.from("indrykninger").update({ sidenummer: til }).eq("id", id);
@@ -195,8 +219,8 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret }: { udga
     <div className="sideannonce fyld" style={stil} data-tip={`Fyld side 2 · ${a.spalter} × ${a.hoejde_mm.toLocaleString("da-DK")} mm`}><span className="sideannonce-navn">Fyld side 2</span></div>
   ) : (
     <button type="button" draggable={kanFlytte}
-      className={`sideannonce ${a.aftaler.redaktionelt ? "redaktionel" : ""} ${a.aftaler.status === "tilbud" ? "tilbud" : ""} ${valgt === a.id ? "valgt" : ""}`}
-      style={stil} data-tip={`${a.aftaler.kunder?.navn ?? a.aftaler.titel} · ${a.spalter} × ${a.hoejde_mm.toLocaleString("da-DK")} mm`}
+      className={`sideannonce ${binding(a) === "fast" ? "fast-side" : binding(a) === "hoejre" ? "hoejre-side" : ""} ${a.aftaler.redaktionelt ? "redaktionel" : ""} ${a.aftaler.status === "tilbud" ? "tilbud" : ""} ${valgt === a.id ? "valgt" : ""}`}
+      style={stil} data-tip={`${a.aftaler.kunder?.navn ?? a.aftaler.titel} · ${a.spalter} × ${a.hoejde_mm.toLocaleString("da-DK")} mm${binding(a) ? ` · købt som ${koebt(a)?.navn}` : ""}`}
       aria-label={`Annonce ${a.aftaler.kunder?.navn ?? a.aftaler.titel}`}
       onDragStart={(e) => { e.dataTransfer.setData("text/plain", a.id); e.dataTransfer.effectAllowed = "move"; setTraek(a.id); }}
       onDragEnd={() => { setTraek(null); setOver(null); }}
@@ -226,7 +250,7 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret }: { udga
           </select>
         )}
         <span className="muted small">{antal} sider · annoncer fylder {pct(annonceAndel)} af avisen · annoncer {scm(total.ann)} · redaktionelt {scm(total.red)} · luft {scm(total.luft)} spalte-cm</span>
-        <span className="sideforklaring small"><i className="fa-annonce" /> Annonce <i className="fa-redaktionel" /> Redaktionelt <i className="fa-luft" /> Luft (2 mm) <i className="fa-ledig" /> Ledig plads</span>
+        <span className="sideforklaring small"><i className="fa-annonce" /> Annonce <i className="fa-redaktionel" /> Redaktionelt <i className="fa-luft" /> Luft (2 mm) <i className="fa-fast" /> Fast side <i className="fa-hoejre" /> Højreside <i className="fa-ledig" /> Ledig plads</span>
       </div>
       {annonceAndel > 50 && <div className="advarsel" role="alert">Annoncerne fylder {pct(annonceAndel)} af avisen. Det er over 50 %.</div>}
       {fyldte > 0 && <div className="fejl-boks" role="alert">{fyldte === 1 ? "Én side" : `${fyldte} sider`} har mere end 100 % optaget.</div>}
@@ -277,6 +301,27 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret }: { udga
           </div>
         ))}
       </div>
+      {advarsel && (
+        <div className="dialog-baggrund" onClick={() => setAdvarsel(null)}>
+          <div className="dialog" role="alertdialog" aria-modal="true" aria-label="Annoncen har en fast placering" onClick={(e) => e.stopPropagation()}>
+            <h2>Annoncen er købt som {koebt(advarsel)?.navn}</h2>
+            <p><b>{advarsel.aftaler.kunder?.navn ?? advarsel.aftaler.titel}</b> ({annoncenr(advarsel.aftaler.ordrenummer, advarsel.loebenummer)}) er booket til {binding(advarsel) === "hoejre" ? "en højreside" : koebt(advarsel)?.navn.toLowerCase()}.
+              Ønsker du at flytte annoncen, skal bookingen ændres.</p>
+            {seSalg ? (
+              <div className="row">
+                <div className="spacer" />
+                <button className="btn-link" onClick={() => setAdvarsel(null)}>Annullér</button>
+                <button className="btn btn-inline" onClick={() => navigate(`/backbone/aftaler/${advarsel.aftaler.id}`)}>Åbn aftalen og ret bookingen</button>
+              </div>
+            ) : (
+              <>
+                <p className="muted">Kontakt sælgeren{advarsel.saelger_navn ? ` (${advarsel.saelger_navn})` : ""}, hvis annoncen skal flyttes.</p>
+                <div className="row"><div className="spacer" /><button className="btn btn-inline" onClick={() => setAdvarsel(null)}>OK</button></div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { displayName, useAuth } from "./auth";
-import { useMe } from "./me";
+import { AVIS_ROLLER, useMe } from "./me";
 import { deskflowEnv, supabase } from "./supabase";
 import OpdateringsBjaelke from "./OpdateringsBjaelke";
 import { useTema } from "./tema";
@@ -18,11 +18,13 @@ export default function Layout() {
   // Luk mobilmenuen, når man har valgt en side
   useEffect(() => setAaben(false), [pathname]);
 
-  const links = har("administrator") && (
+  const links = (har("administrator") || har(...AVIS_ROLLER)) && (
     <>
+      {har(...AVIS_ROLLER) && <NavLink to="/avisen">Avisen</NavLink>}
+      {har("administrator") && <>
       <NavLink to="/administration">Administration</NavLink>
       <NavLink to="/indstillinger">Indstillinger</NavLink>
-      <NavLink to="/aktivitet">Aktivitet</NavLink>
+      <NavLink to="/aktivitet">Aktivitet</NavLink></>}
     </>
   );
 

@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth";
-import { MeProvider, useMe, type Rolle } from "./me";
+import { AVIS_ROLLER, MeProvider, useMe, type Rolle } from "./me";
+import Avisen from "./sider/Avisen";
 import { configOk } from "./supabase";
 import Layout from "./Layout";
 import Login from "./pages/Login";
@@ -46,6 +47,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
           <Route path="backbone/*" element={<Backbone />} />
+          <Route path="avisen" element={<Kraever roller={AVIS_ROLLER}><Avisen /></Kraever>} />
           <Route path="profil" element={<MinProfil />} />
           <Route path="administration" element={<Kraever roller={["administrator"]}><Administration /></Kraever>} />
           <Route path="indstillinger" element={<Kraever roller={["administrator"]}><IndstillingerMenu /></Kraever>} />

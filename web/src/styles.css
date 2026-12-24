@@ -583,3 +583,22 @@ html[data-tema="lys"] .sideoversigt { --sa-annonce: #4a7be6; --sa-red: #3aa985; 
 .sideannonce.fyld { cursor: default; background-color: var(--sa-annonce); background-image: repeating-linear-gradient(-45deg, transparent 0 4px, rgba(255, 255, 255, 0.25) 4px 6px); }
 .sideboks.forkert { border-color: var(--warn); box-shadow: 0 0 0 2px var(--warn); }
 .sideboks-fejl { color: var(--warn); line-height: 1.25; margin-top: 0.15rem; }
+.sideannonce.fast-side { border: 2px solid var(--sa-fast); }
+.sideannonce.hoejre-side { border: 2px solid var(--sa-hoejre); }
+.fa-fast { border: 2px solid var(--sa-fast) !important; background: transparent; } .fa-hoejre { border: 2px solid var(--sa-hoejre) !important; background: transparent; }
+.sideoversigt { --sa-fast: #ff3b30; --sa-hoejre: #c58bff; }
+html[data-tema="lys"] .sideoversigt { --sa-fast: #d50f0f; --sa-hoejre: #7a3fd1; }
+
+/* ── Avisen: kommende aviser ── */
+.avisliste { display: flex; gap: 0.6rem; overflow-x: auto; padding: 0.2rem 0.1rem 0.8rem; margin-bottom: 0.6rem; scroll-snap-type: x proximity; }
+.aviskort { flex: 0 0 auto; scroll-snap-align: start; display: flex; flex-direction: column; gap: 0.4rem; align-items: flex-start; min-width: 8.5rem;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.55rem 0.65rem; cursor: pointer; font: inherit; color: var(--ink); text-align: left; }
+.aviskort:hover { border-color: var(--muted); }
+.aviskort.valgt { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.aviskort-top { display: flex; align-items: center; gap: 0.4rem; }
+.aviskort .gul { color: var(--warn); }
+.minisider { display: flex; gap: 2px; align-items: flex-end; }
+.miniside { position: relative; width: 7px; height: 22px; background: var(--card-soft); border: 1px solid var(--line); border-radius: 1px; overflow: hidden; }
+.miniside > span { position: absolute; left: 0; right: 0; bottom: 0; background: #3f6fd8; }
+.miniside.overfyldt { border-color: var(--error); } .miniside.overfyldt > span { background: var(--error); }
+.avis-titel { margin: 0.2rem 0 0.2rem; font-size: 1.05rem; }

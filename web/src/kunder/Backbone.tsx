@@ -1,5 +1,6 @@
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
-import { KUNDE_ROLLER, SALG_ROLLER, useMe } from "../me";
+import { AVIS_ROLLER, KUNDE_ROLLER, SALG_ROLLER, useMe } from "../me";
+import Avisen from "../sider/Avisen";
 import Kundeliste from "./Kundeliste";
 import Kundekort from "./Kundekort";
 import Salg from "./Salg";
@@ -12,6 +13,7 @@ export default function Backbone() {
   if (loading) return <p className="muted">Indlæser …</p>;
   const kunder = har(...KUNDE_ROLLER);
   const salg = har(...SALG_ROLLER);
+  const avis = har(...AVIS_ROLLER);
 
   return (
     <>
@@ -20,9 +22,11 @@ export default function Backbone() {
         {kunder && <NavLink to="/backbone/kunder">Kunder</NavLink>}
         {kunder && <NavLink to="/backbone/aftaler">Aftaler</NavLink>}
         {salg && <NavLink to="/backbone/salg">Salg</NavLink>}
+        {avis && <NavLink to="/backbone/avisen">Avisen</NavLink>}
       </nav>
       <Routes>
-        <Route index element={kunder ? <Navigate to="kunder" replace /> : <KommerSnart />} />
+        <Route index element={kunder ? <Navigate to="kunder" replace /> : avis ? <Navigate to="avisen" replace /> : <KommerSnart />} />
+        {avis && <Route path="avisen" element={<Avisen />} />}
         {kunder && <Route path="kunder" element={<Kundeliste />} />}
         {kunder && <Route path="kunder/:id" element={<Kundekort />} />}
         {salg && <Route path="salg" element={<Salg />} />}
