@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "../supabase";
 import { SALG_ROLLER, useMe } from "../me";
 import { useVisning } from "../visning";
@@ -38,7 +38,10 @@ export default function Aftaler() {
   const { profil, har } = useMe();
   const seSalg = har(...SALG_ROLLER);
   const navigate = useNavigate();
-  const [visning, setVisning] = useVisning<Visning>("aftaler.visning", "uge");
+  const [visningGemt, setVisning] = useVisning<Visning>("aftaler.visning", "uge");
+  const [sp0] = useSearchParams();
+  const visning: Visning = sp0.get("uge") ? "uge" : visningGemt;
+  useEffect(() => { if (sp0.get("uge") && visningGemt !== "uge") setVisning("uge"); }, [sp0, visningGemt, setVisning]);
   const [filtre, setFiltre] = useVisning("aftaler.filtre", { mine: false, status: "igang" });
   const [soeg, setSoeg] = useState("");
   const [placeringer, setPlaceringer] = useState(new Map<string, string>());
@@ -139,8 +142,16 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
   const [priser, setPriser] = useState(new Map<string, number | null>());
   const [indlaeser, setIndlaeser] = useState(true);
 
+  // Link fra fx en aftale: /backbone/aftaler?uge=2027-01-20 åbner den uge
+  const [ugeSp, setUgeSp] = useSearchParams();
+  const ugeParam = ugeSp.get("uge");
+  useEffect(() => {
+    if (ugeParam && /^\d{4}-\d{2}-\d{2}$/.test(ugeParam)) { setStart(mandag(ugeParam)); ugeSp.delete("uge"); setUgeSp(ugeSp, { replace: true }); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ugeParam]);
   // Standard: ugen for den første udgave efter i dag (på en onsdag er det altså næste uge)
   useEffect(() => {
+    if (ugeParam) return;
     supabase.from("udgaver").select("udgivelsesdato").gt("udgivelsesdato", idag()).eq("aflyst", false).order("udgivelsesdato").limit(1)
       .then(({ data }) => setStart(mandag(((data ?? []) as { udgivelsesdato: string }[])[0]?.udgivelsesdato ?? idag())));
   }, []);

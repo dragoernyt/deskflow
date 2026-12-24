@@ -819,7 +819,7 @@ function NaesteAnnoncer({ kundeId }: { kundeId: string }) {
         <ul className="enkel naeste-annoncer">
           {rows.map((x) => (
             <li key={x.id}>
-              <UgeMaerke dato={x.udgaver.udgivelsesdato} />
+              <Link to={`/backbone/aftaler?uge=${x.udgaver.udgivelsesdato}`} className="ugelink"><UgeMaerke dato={x.udgaver.udgivelsesdato} /></Link>
               <span>{x.spalter} × {Number(x.hoejde_mm).toLocaleString("da-DK")} mm</span>
               <span className="muted">{x.side_id ? pl.get(x.side_id) : pl.get(x.placering_id)}</span>
               <Link to={`/backbone/aftaler/${x.aftaler.id}`} className="small">{x.aftaler.ordrenummer}-{String(x.loebenummer).padStart(2, "0")}{x.aftaler.titel && ` · ${x.aftaler.titel}`}</Link>

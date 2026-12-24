@@ -28,7 +28,7 @@ export default function Flagboks() {
           {vist.map((f) => (
             <li key={f.indrykning_id}>
               <span className={`materialeflag ${f.niveau}`} aria-label={f.niveau === "roed" ? "Rødt flag" : "Gult flag"} />
-              <UgeMaerke dato={f.udgivelsesdato} />
+              <Link to={`/backbone/aftaler?uge=${f.udgivelsesdato}`} className="ugelink"><UgeMaerke dato={f.udgivelsesdato} /></Link>
               <Link to={`/backbone/aftaler/${f.aftale_id}`}><strong>{f.kunde_navn}</strong></Link>
               <span className="muted small">{annoncenr(f.ordrenummer, f.loebenummer)} · {STATUS_NAVN[f.status]}</span>
               <span className={`small ${f.niveau === "roed" ? "error" : ""}`}>{f.niveau === "roed" ? "Deadline overskredet" : `Deadline ${deadlineTekst(f.deadline)}`}</span>

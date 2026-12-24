@@ -132,3 +132,14 @@ do $$ begin
   assert (select bool_and(status = 'kunde_godkendt') from public.indrykninger where aftale_id = (select id from public.aftaler where titel = 'Flagtest')), 'gentager = kunde godkendt';
 end $$;
 select 'GENTAGER-TEST BESTÅET' as resultat;
+
+-- Gentager låst til godkendt, og færdigt materiale
+update public.indrykninger set status = 'materiale_modtaget' where aftale_id = (select id from public.aftaler where titel = 'Flagtest');
+do $$ begin
+  assert (select bool_and(annoncetype = 'skal_laves') from public.indrykninger where aftale_id = (select id from public.aftaler where titel = 'Flagtest')), 'gentager væk fra godkendt = skal laves';
+end $$;
+update public.indrykninger set annoncetype = 'faerdigt_materiale', status = 'mangler_materiale' where aftale_id = (select id from public.aftaler where titel = 'Flagtest');
+do $$ begin
+  assert (select bool_and(annoncetype = 'faerdigt_materiale' and status = 'mangler_materiale') from public.indrykninger where aftale_id = (select id from public.aftaler where titel = 'Flagtest')), 'færdigt materiale';
+end $$;
+select 'FÆRDIGT MATERIALE-TEST BESTÅET' as resultat;

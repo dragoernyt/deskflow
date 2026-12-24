@@ -1,5 +1,5 @@
 export type Status = "mangler_materiale" | "kunde_rykket" | "materiale_modtaget" | "egen_korrektur" | "korrektur_sendt" | "kunde_godkendt";
-export type Annoncetype = "skal_laves" | "gentager";
+export type Annoncetype = "skal_laves" | "gentager" | "faerdigt_materiale";
 
 export const STATUSSER: { v: Status; t: string }[] = [
   { v: "mangler_materiale", t: "Mangler materiale" },
@@ -13,11 +13,12 @@ export const STATUS_NAVN = Object.fromEntries(STATUSSER.map((s) => [s.v, s.t])) 
 export const ANNONCETYPER: { v: Annoncetype; t: string }[] = [
   { v: "skal_laves", t: "Skal laves" },
   { v: "gentager", t: "Gentager" },
+  { v: "faerdigt_materiale", t: "Færdigt materiale" },
 ];
 
 /** Flag for en annonce: gul 24 timer før deadline, rød ved deadline (kun annoncer, der skal laves og mangler materiale) */
 export function materialeFlag(x: { annoncetype: Annoncetype; status: Status; aflyst?: boolean }, deadline: string | null, egen = false): "gul" | "roed" | null {
-  if (!deadline || egen || x.aflyst || x.annoncetype !== "skal_laves") return null;
+  if (!deadline || egen || x.aflyst || x.annoncetype === "gentager") return null;
   if (x.status !== "mangler_materiale" && x.status !== "kunde_rykket") return null;
   const d = new Date(deadline).getTime(), nu = Date.now();
   if (nu >= d) return "roed";

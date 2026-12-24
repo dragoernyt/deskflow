@@ -111,6 +111,13 @@ with sync_playwright() as p:
     dlg.locator("button:has-text('Ja, den er sendt')").click(); pg.wait_for_timeout(1200)
     tjek(sql(f"select count(*) from kunde_journal where kunde_id='{K2}' and tekst like '✉ Ordrebekræftelse sendt%'") == "1", "Ordrebekræftelsen står i journalen")
 
+    # ── Link fra aftalens uge til Uge-visningen
+    uge3 = sql(f"select u.udgivelsesdato from indrykninger i join udgaver u on u.id=i.udgave_id where i.aftale_id='{A}' and i.loebenummer=3")
+    pg.locator(f"a.ugelink[href='/backbone/aftaler?uge={uge3}']").click(); pg.wait_for_timeout(1800)
+    tjek(pg.locator(".uge-titel .uge").inner_text().strip() == sql(f"select extract(week from date '{uge3}')::int") and "uge=" not in pg.url, "Uge-linket åbner Uge-visningen i den rigtige uge")
+    tjek(pg.locator("tbody tr", has_text="Bageriet").count() == 1, "Annoncerne i ugen vises")
+    pg.goto(f"{U}/backbone/aftaler/{A}"); pg.wait_for_timeout(1800)
+
     # ── Status i aftalens ugetabel gemmes med Gem
     vaelg(pg, pg.locator("table.uger tbody tr").filter(has=pg.locator("button[aria-label^='Status:']")).nth(1), "Korrektur sendt")
     pg.click("button:has-text('Gem')"); pg.wait_for_timeout(1800)
@@ -141,9 +148,17 @@ with sync_playwright() as p:
     lp.goto(f"{U}/backbone/aftaler"); lp.wait_for_timeout(1500); lp.click("button[role=tab]:has-text('Uge')"); lp.wait_for_timeout(1500)
     vaelg(lp, lp.locator("tbody tr", has_text="Bageriet").first, "Egen korrektur")
     tjek(status1() == "egen_korrektur", "Layouteren kan rette status")
-    lp.locator("tbody tr", has_text="Bageriet").first.locator("button[aria-label^='Annoncetype:']").click(); lp.wait_for_timeout(900)
+    lp.locator("tbody tr", has_text="Bageriet").first.locator("button[aria-label^='Annoncetype:']").click(); lp.wait_for_timeout(250)
+    tjek(lp.locator(".statusmenu button").count() == 3 and "Færdigt materiale" in lp.locator(".statusmenu").inner_text(), "Typemenu med tre typer")
+    lp.locator(".statusmenu button", has_text="Gentager").click(); lp.wait_for_timeout(900)
     tjek(sql(f"select annoncetype || ' ' || status from indrykninger where aftale_id='{A}' and loebenummer=1") == "gentager kunde_godkendt", "Gentager giver automatisk Kunde godkendt")
     tjek(lp.locator("tbody tr", has_text="Bageriet").first.locator(".materialeflag").count() == 0, "Gentagende annonce har intet flag")
+    vaelg(lp, lp.locator("tbody tr", has_text="Bageriet").first, "Mangler materiale")
+    tjek(sql(f"select annoncetype || ' ' || status from indrykninger where aftale_id='{A}' and loebenummer=1") == "skal_laves mangler_materiale", "Gentager væk fra godkendt bliver Skal laves")
+    lp.locator("tbody tr", has_text="Bageriet").first.locator("button[aria-label^='Annoncetype:']").click(); lp.wait_for_timeout(250)
+    lp.locator(".statusmenu button", has_text="Færdigt materiale").click(); lp.wait_for_timeout(900)
+    tjek(sql(f"select annoncetype from indrykninger where aftale_id='{A}' and loebenummer=1") == "faerdigt_materiale", "Færdigt materiale gemt")
+    tjek(lp.locator("tbody tr", has_text="Bageriet").first.locator(".materialeflag.gul").count() == 1, "Færdigt materiale har stadig flag, når materialet mangler")
 
     # ── Mobil
     m = ctx(b, THOMAS, "thomas@dragoernyt.dk", 393, 852, True).new_page()

@@ -530,7 +530,7 @@ export default function Aftale() {
                   <tr key={u.id} className={!med ? (x ? "slettes" : "ikke-med") : aendret ? (x!.ny ? "ny" : "aendret") : x!.aflyst ? "inaktiv" : x!.afvigende ? "afviger" : ""}>
                     <td className="c" data-label="Med"><input type="checkbox" checked={med} disabled={!kanRette || (u.aflyst && !x)} aria-label={`Med i uge ${ugeNr(u)}`} onChange={(e) => skiftUge(u, e.target.checked)} /></td>
                     <td className="kort-titel nowrap">{x ? annoncenr(orig.a.ordrenummer, x.loebenummer) : ""}{x?.afvigende && <span className="maerke gul">Afvigende</span>}</td>
-                    <td data-label="Uge" className="nowrap"><UgeMaerke dato={u.udgivelsesdato} nr={ugeNr(u)} /> <span className="muted small">{datoKort(u.udgivelsesdato)}{u.aflyst ? " · aflyst udgave" : ""}{fortid ? " · udkommet" : ""}</span></td>
+                    <td data-label="Uge" className="nowrap"><Link className="ugelink" to={`/backbone/aftaler?uge=${u.udgivelsesdato}`} data-tip="Se alle annoncer i ugen"><UgeMaerke dato={u.udgivelsesdato} nr={ugeNr(u)} /> <span className="muted small">{datoKort(u.udgivelsesdato)}</span></Link><span className="muted small">{u.aflyst ? " · aflyst udgave" : ""}{fortid ? " · udkommet" : ""}</span></td>
                     {med && v ? (
                       <>
                         <td data-label="Størrelse" className="nowrap">

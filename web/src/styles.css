@@ -515,3 +515,5 @@ code { background: var(--card-soft); padding: 0.05rem 0.35rem; border-radius: 5p
 .sikon.s-egen_korrektur { color: #c9a7ff; border-color: rgba(170, 120, 255, 0.55); background: rgba(170, 120, 255, 0.15); }
 .sikon.s-korrektur_sendt { color: #6fe0d2; border-color: rgba(60, 200, 185, 0.55); background: rgba(60, 200, 185, 0.15); }
 .sikon.s-kunde_godkendt { color: #7ddc9b; border-color: rgba(62, 165, 101, 0.6); background: rgba(62, 165, 101, 0.17); }
+.sikon.type-faerdigt_materiale { color: #8ab4ff; }
+.ugelink { text-decoration: none; color: inherit; display: inline-flex; align-items: center; gap: 0.35rem; } .ugelink:hover .muted { color: var(--ink); text-decoration: underline; }
