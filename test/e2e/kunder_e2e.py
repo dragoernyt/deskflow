@@ -141,7 +141,7 @@ with sync_playwright() as p:
     lp.select_option("select[aria-label='Status']", "alle"); lp.wait_for_timeout(200)
     tjek(lp.locator("tbody tr").count() == 6, "Layouter ser alle 6 kunder")
     tjek(lp.locator(".undermenu a", has_text="Salg").count() == 0, "Layouter har ingen Salg-side")
-    tjek("Salgsstatus" not in lp.inner_text("thead"), "Layouter ser ikke salgskolonne")
+    tjek("Salgsstatus" not in lp.text_content("thead"), "Layouter ser ikke salgskolonne")
     lp.locator("tbody tr", has_text="Dragør Blomster ApS").first.click(); lp.wait_for_timeout(1200)
     tjek(lp.locator("button[role=tab]:has-text('Salg')").count() == 0 and "Rabat " not in lp.inner_text(".kundehoved"), "Layouter ser ikke salg og rabat")
     tjek("julekampagne" not in lp.content() and "Logo ligger hos grafiker" in lp.content(), "Layouter ser kun almindelige noter")

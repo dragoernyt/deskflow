@@ -37,7 +37,7 @@ with sync_playwright() as p:
     tjek(pg.locator("button[role=tab][aria-selected=true]").inner_text() == "Uge", "Aftaler åbner på Uge")
     tjek(pg.locator(".uge-titel .uge").inner_text().strip() == str(UGE1), f"Ugebjælken viser næste udgaves uge ({UGE1})")
     tjek(pg.locator("tbody tr").count() == 3, "Næste uge: 3 annoncer (alle sælgeres)")
-    tjek("Højreside" not in pg.inner_text("thead") and "Størrelse" in pg.inner_text("thead") and "Side" in pg.inner_text("thead"), "Størrelse og side er med som standard")
+    tjek("Højreside" not in pg.text_content("thead") and "Størrelse" in pg.text_content("thead") and "Side" in pg.text_content("thead"), "Størrelse og side er med som standard")
     tjek("kr." in pg.inner_text("tbody"), "Pris vises for salg")
     pg.screenshot(path="/tmp/shots/r1-uge.png")
     pg.click("button[aria-label='Næste uge']"); pg.wait_for_timeout(1000)
@@ -62,8 +62,8 @@ with sync_playwright() as p:
     foerste_ned = pg.locator("tbody tr").first.inner_text()
     tjek("Store Magleby" in foerste_op and "Bageriet" in foerste_ned, "Sortering på kunde ned og op")
     pg.reload(); pg.wait_for_timeout(1800)
-    tjek("Telefon" in pg.inner_text("thead"), "Valgt kolonne er husket efter genindlæsning")
-    tjek("Bageriet" in pg.locator("tbody tr").first.inner_text() and "▲" in pg.inner_text("thead"), "Sortering er husket")
+    tjek("Telefon" in pg.text_content("thead"), "Valgt kolonne er husket efter genindlæsning")
+    tjek("Bageriet" in pg.locator("tbody tr").first.inner_text() and "▲" in pg.text_content("thead"), "Sortering er husket")
     tjek("aftaler.uge" in sql(f"select visninger::text from profiler where id='{THOMAS}'"), "Visningen er gemt på brugeren")
 
     # ── Flag og note fra listen
@@ -103,7 +103,7 @@ with sync_playwright() as p:
     pg.goto(f"{U}/backbone/aftaler"); pg.wait_for_timeout(1500)
     tjek(pg.locator("button[role=tab][aria-selected=true]").inner_text() == "År", "Valgt visning huskes (År)")
     pg.click("button[role=tab]:has-text('Liste')"); pg.wait_for_timeout(1500)
-    tjek(pg.locator("tbody tr").count() == 3 and "Størrelse" in pg.inner_text("thead"), "Listen viser aftalerne med størrelse")
+    tjek(pg.locator("tbody tr").count() == 3 and "Størrelse" in pg.text_content("thead"), "Listen viser aftalerne med størrelse")
     tjek(pg.locator("tbody .uge").count() >= 3, "Listen bruger ugeovaler")
     pg.screenshot(path="/tmp/shots/r5-liste.png")
 
@@ -153,15 +153,15 @@ with sync_playwright() as p:
     pg.click("text=Nulstil filtre"); pg.wait_for_timeout(300)
     tjek(pg.locator("tbody tr").count() == 4, "Nulstil filtre")
     pg.click("text=Kolonner ▾"); pg.check(".kolonnevalg-boks label:has-text('CVR') input"); pg.wait_for_timeout(300)
-    tjek("CVR" in pg.inner_text("thead"), "Ekstra kolonne CVR")
+    tjek("CVR" in pg.text_content("thead"), "Ekstra kolonne CVR")
     pg.click(".kolonnevalg-boks >> text=Tilbage til standard"); pg.wait_for_timeout(300)
-    tjek("CVR" not in pg.inner_text("thead"), "Tilbage til standard")
+    tjek("CVR" not in pg.text_content("thead"), "Tilbage til standard")
     pg.screenshot(path="/tmp/shots/r8-kunder.png")
 
     # ── Layouter: ingen priser
     lp = ctx(b, LISE, "lise@dragoernyt.dk").new_page()
     lp.goto(f"{U}/backbone/aftaler"); lp.wait_for_timeout(1800)
-    tjek(lp.locator("tbody tr").count() == 3 and "Pris" not in lp.inner_text("thead") and "kr." not in lp.inner_text("main"), "Layouter ser ugen uden priser")
+    tjek(lp.locator("tbody tr").count() == 3 and "Pris" not in lp.text_content("thead") and "kr." not in lp.inner_text("main"), "Layouter ser ugen uden priser")
 
     # ── Mobil
     m = ctx(b, THOMAS, "thomas@dragoernyt.dk", 393, 852, True).new_page()
