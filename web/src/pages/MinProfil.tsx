@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ROLLENAVNE, useMe } from "../me";
 import { supabase } from "../supabase";
 import GemBar from "../GemBar";
+import Ferie from "./Ferie";
 
 
 export default function MinProfil() {
@@ -43,6 +44,7 @@ export default function MinProfil() {
             placeholder={"Med venlig hilsen\nNavn\nDragør Nyt · tlf. …"} />
         </label>
       </div>
+      <Ferie />
       <GemBar antal={antal} gemmer={gemmer} besked={besked?.tekst ?? null} fejl={!!besked?.fejl}
         onGem={gem} onFortryd={() => { setForm(orig); setBesked(null); }} />
     </>

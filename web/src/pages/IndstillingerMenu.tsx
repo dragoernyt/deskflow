@@ -6,6 +6,7 @@ const PUNKTER = [
   { til: "/indstillinger/sider", navn: "Sider", tekst: "Sidenavne som Kommunesiden og Kirkesiden, og hvor i avisen de ligger" },
   { til: "/indstillinger/rabatter", navn: "Rabatter", tekst: "Rabataftaler, kvantumrabat og hvordan rabatter kombineres" },
   { til: "/indstillinger/lister", navn: "Valglister", tekst: "Brancher, anledninger og hvordan kunden kom til os" },
+  { til: "/indstillinger/mailtekster", navn: "Mailtekster", tekst: "Rykkere i tre toner og ordrebekræftelse" },
 ];
 
 export default function IndstillingerMenu() {

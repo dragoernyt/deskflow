@@ -452,3 +452,35 @@ h2 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.07em; colo
 .prik { background: var(--accent); }
 ::selection { background: rgba(207, 58, 58, 0.45); }
 .undermenu-titel { color: #fff !important; }
+
+/* ── Trin 5: status, flag og mail ── */
+.lille-valg { padding: 0.18rem 0.4rem; font-size: 0.8rem; border-radius: 7px; max-width: 11rem; }
+.status-celle { display: inline-flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.status-valg { font-weight: 600; border-width: 1px; }
+.s-mangler_materiale { color: #ff8a80; border-color: rgba(226, 87, 76, 0.55); background: rgba(226, 87, 76, 0.12); }
+.s-kunde_rykket { color: #ffc069; border-color: rgba(240, 170, 60, 0.55); background: rgba(240, 170, 60, 0.12); }
+.s-materiale_modtaget { color: #8ab4ff; border-color: rgba(100, 150, 255, 0.5); background: rgba(100, 150, 255, 0.12); }
+.s-egen_korrektur { color: #c9a7ff; border-color: rgba(170, 120, 255, 0.5); background: rgba(170, 120, 255, 0.12); }
+.s-korrektur_sendt { color: #6fe0d2; border-color: rgba(60, 200, 185, 0.5); background: rgba(60, 200, 185, 0.12); }
+.s-kunde_godkendt { color: #7ddc9b; border-color: rgba(62, 165, 101, 0.55); background: rgba(62, 165, 101, 0.14); }
+.status-valg option { color: var(--ink); background: var(--card-soft); }
+.materialeflag { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; flex: none; }
+.materialeflag.gul { background: var(--warn); box-shadow: 0 0 0 3px rgba(240, 170, 60, 0.25); }
+.materialeflag.roed { background: var(--error); box-shadow: 0 0 0 3px rgba(226, 87, 76, 0.3); }
+.rykkerknap { white-space: nowrap; }
+.deadline-maerke { font-size: 0.78rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0.1rem 0.6rem; }
+.deadline-maerke.overskredet { color: var(--error); border-color: var(--soft-error-line); }
+.flagtal.roed { color: var(--error); } .flagtal.gul { color: var(--warn); }
+.mailvindue { max-width: 680px; }
+.mailvindue label.blok { display: block; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-top: 0.7rem; }
+.mailvindue label.blok input, .mailvindue label.blok textarea { display: block; width: 100%; margin-top: 0.2rem; color: var(--ink); font-weight: 400; font-family: inherit; }
+.mailvindue .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.mailvindue .chip input { margin: 0; }
+a.btn.deaktiveret { opacity: 0.45; pointer-events: none; }
+a.btn { text-decoration: none; display: inline-block; text-align: center; }
+.flagboks li { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+.flagboks li:last-child { border-bottom: 0; }
+.ferieliste li { gap: 0.6rem; align-items: center; flex-wrap: wrap; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+.ny-ferie { margin: 0.6rem 0; padding: 0.8rem; border: 1px dashed var(--line); border-radius: var(--radius-felt); }
+details.panel summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
+code { background: var(--card-soft); padding: 0.05rem 0.35rem; border-radius: 5px; font-size: 0.85em; }

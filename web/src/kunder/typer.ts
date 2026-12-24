@@ -14,6 +14,7 @@ export type Kunde = {
   medie: "dragoer-nyt" | "amager-nyt" | "begge";
   kilde_id: string | null;
   saelger_id: string | null;
+  ansvarlig_id: string | null;
   status: "emne" | "aaben" | "lukket";
   materialenoter: string;
   kommentar: string;
@@ -33,7 +34,7 @@ export type Kunde = {
 export type Kontakt = {
   id: string; kunde_id?: string; navn: string; rolle: string; email: string; telefon: string;
   hovedkontakt: boolean; faar_rykkere: boolean; godkender_korrektur: boolean; faar_fakturaer: boolean;
-  foretrukken_kontakt: "mail" | "telefon" | null; note: string; ny?: boolean;
+  foretrukken_kontakt: "mail" | "telefon" | null; tone: "venlig" | "neutral" | "formel"; note: string; ny?: boolean;
 };
 
 export type Betaler = {
@@ -101,7 +102,7 @@ export const tomKunde = (): Kunde => ({
   id: "", kundenummer: null, kategori: "erhverv", gammelt_kundenummer: "", navn: "",
   adresse: "", adresse2: "", postnr: "", by: "", telefon: "", mobil: "", email: "", hjemmeside: "",
   cvr: "", ean: "", pnummer: "", reklamebeskyttet: null, omraade: null, medie: "dragoer-nyt",
-  kilde_id: null, saelger_id: null, status: "aaben", materialenoter: "", kommentar: "",
+  kilde_id: null, saelger_id: null, ansvarlig_id: null, status: "aaben", materialenoter: "", kommentar: "",
   faktura_email: "", faktureringsinterval: "maaned", betalingsbetingelser: "",
   economic_kundenummer: null, economic_kundegruppe: "", anden_betaler_id: null, fast_side_id: null,
   samtykke_markedsfoering: false, samtykke_dato: null,
@@ -110,13 +111,13 @@ export const tomKunde = (): Kunde => ({
 export const tomKontakt = (): Kontakt => ({
   id: "ny-" + crypto.randomUUID(), navn: "", rolle: "", email: "", telefon: "",
   hovedkontakt: false, faar_rykkere: false, godkender_korrektur: false, faar_fakturaer: false,
-  foretrukken_kontakt: null, note: "", ny: true,
+  foretrukken_kontakt: null, tone: "neutral", note: "", ny: true,
 });
 
 /** Kolonner der gemmes på kunden (alt undtagen id og systemfelter) */
 export const KUNDE_FELTER = [
   "kategori", "gammelt_kundenummer", "navn", "adresse", "adresse2", "postnr", "by", "telefon", "mobil", "email",
-  "hjemmeside", "cvr", "ean", "pnummer", "reklamebeskyttet", "omraade", "medie", "kilde_id", "saelger_id", "status",
+  "hjemmeside", "cvr", "ean", "pnummer", "reklamebeskyttet", "omraade", "medie", "kilde_id", "saelger_id", "ansvarlig_id", "status",
   "materialenoter", "kommentar", "faktura_email", "faktureringsinterval", "betalingsbetingelser",
   "economic_kundenummer", "economic_kundegruppe", "anden_betaler_id", "fast_side_id", "samtykke_markedsfoering",
 ] as const;

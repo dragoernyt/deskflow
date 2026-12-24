@@ -7,6 +7,8 @@ import GemBar from "../GemBar";
 import UgeMaerke from "../UgeMaerke";
 import Fordeling from "../Fordeling";
 import { NoteDialog, hentNoter, type Note } from "./Noter";
+import MailVindue from "./MailVindue";
+import { ANNONCETYPER, STATUSSER as ANNONCESTATUSSER, materialeFlag, type Annoncetype, type Status } from "./status";
 import { sideFor, sideListe, tilladteSider } from "./typer";
 import {
   FAKTURAPLANER, MOENSTRE, STATUSSER, TYPER, annoncenr, isoUge, kr, passerMoenster,
@@ -22,7 +24,7 @@ type Beregning = { netto: number; brutto: number; samlet_rabat: number; andel_af
 const idag = () => new Date().toISOString().slice(0, 10);
 const lig = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const AFTALE_FELTER = ["kunde_id", "titel", "type", "status", "egenannonce", "redaktionelt", "fra_dato", "til_dato", "moenster", "spalter", "hoejde_mm", "placering_id", "side_id", "note"] as const;
-const IND_FELTER = ["tillaeg_id", "afvigende", "spalter", "hoejde_mm", "placering_id", "side_id", "sidenummer", "aflyst", "note"] as const;
+const IND_FELTER = ["tillaeg_id", "afvigende", "spalter", "hoejde_mm", "placering_id", "side_id", "sidenummer", "status", "annoncetype", "aflyst", "note"] as const;
 
 export default function Aftale() {
   const { id } = useParams();
@@ -53,6 +55,8 @@ export default function Aftale() {
   const [navne, setNavne] = useState(new Map<string, string>());
   const [noteDialog, setNoteDialog] = useState<"flag" | "note" | null>(null);
   const [boksNr, setBoksNr] = useState(0);
+  const [ordreMail, setOrdreMail] = useState(false);
+  const [udenPris, setUdenPris] = useState(false);
   const [kundeHits, setKundeHits] = useState<KundeMini[]>([]);
   const [gemmer, setGemmer] = useState(false);
   const [besked, setBesked] = useState<{ tekst: string; fejl: boolean } | null>(null);
@@ -65,7 +69,7 @@ export default function Aftale() {
     setPub(p);
     const [pl, ud] = await Promise.all([
       supabase.from("placeringer").select("id, navn, type, foelger_id, raekkefoelge, aktiv, position_type, position").eq("publikation_id", p.id).order("raekkefoelge"),
-      supabase.from("udgaver").select("id, udgivelsesdato, aflyst, note, antal_sider, tillaeg(id, navn, aflyst)").eq("publikation_id", p.id).order("udgivelsesdato"),
+      supabase.from("udgaver").select("id, udgivelsesdato, aflyst, note, antal_sider, deadline, tillaeg(id, navn, aflyst)").eq("publikation_id", p.id).order("udgivelsesdato"),
     ]);
     const pls = (pl.data ?? []) as Placering[];
     setPlaceringer(pls);
@@ -92,7 +96,7 @@ export default function Aftale() {
       const uger: Indrykning[] = alle.filter((u) => !u.aflyst && u.udgivelsesdato >= start.fra_dato && u.udgivelsesdato <= slut
         && passerMoenster(start.moenster, start.fra_dato, u.udgivelsesdato)).map((u) => ({
           id: "ny-" + crypto.randomUUID(), udgave_id: u.id, tillaeg_id: null, loebenummer: null, afvigende: false,
-          spalter: start.spalter, hoejde_mm: start.hoejde_mm, placering_id: start.placering_id, side_id: start.side_id, sidenummer: null, aflyst: false, note: "", ny: true }));
+          spalter: start.spalter, hoejde_mm: start.hoejde_mm, placering_id: start.placering_id, side_id: start.side_id,  sidenummer: null, status: "mangler_materiale", annoncetype: "skal_laves", aflyst: false, note: "", ny: true }));
       setOrig({ a: start, o: { pakkepris: null, fakturaplan: null }, ind: [] });
       setA(start); setO({ pakkepris: null, fakturaplan: null }); setInd(uger); setSlet(new Set()); setPriser(new Map());
       return;
@@ -251,7 +255,7 @@ export default function Aftale() {
   }
   function nyRaekke(udgaveId: string, af: AftaleT, tillaegId: string | null = null): Indrykning {
     return { id: "ny-" + crypto.randomUUID(), udgave_id: udgaveId, tillaeg_id: tillaegId, loebenummer: null, afvigende: false,
-      spalter: af.spalter, hoejde_mm: af.hoejde_mm, placering_id: af.placering_id, side_id: af.side_id, sidenummer: null, aflyst: false, note: "", ny: true };
+      spalter: af.spalter, hoejde_mm: af.hoejde_mm, placering_id: af.placering_id, side_id: af.side_id,  sidenummer: null, status: "mangler_materiale", annoncetype: "skal_laves", aflyst: false, note: "", ny: true };
   }
   function skiftUge(u: UdgaveMini, til: boolean) {
     setBesked(null);
@@ -299,8 +303,8 @@ export default function Aftale() {
     for (const x of fejl ? [] : rettedeInd) {
       const v = visRaekke(x);
       const r = await supabase.from("indrykninger").update(seSalg
-        ? { tillaeg_id: x.tillaeg_id, afvigende: x.afvigende, spalter: v.spalter, hoejde_mm: v.hoejde_mm, placering_id: v.placering_id, side_id: x.side_id, sidenummer: x.sidenummer, aflyst: x.aflyst, note: x.note }
-        : { side_id: x.side_id, sidenummer: x.sidenummer, note: x.note }).eq("id", x.id);
+        ? { tillaeg_id: x.tillaeg_id, afvigende: x.afvigende, spalter: v.spalter, hoejde_mm: v.hoejde_mm, placering_id: v.placering_id, side_id: x.side_id, sidenummer: x.sidenummer, status: x.status, annoncetype: x.annoncetype, aflyst: x.aflyst, note: x.note }
+        : { side_id: x.side_id, sidenummer: x.sidenummer, status: x.status, annoncetype: x.annoncetype, note: x.note }).eq("id", x.id);
       if (r.error) { fejl = r.error.message; break; }
     }
     if (!fejl && nyeInd.length) {
@@ -309,7 +313,7 @@ export default function Aftale() {
       for (const x of sorteret) {
         const v = visRaekke(x);
         const r = await supabase.from("indrykninger").insert({ aftale_id: aid, udgave_id: x.udgave_id, tillaeg_id: x.tillaeg_id, afvigende: x.afvigende,
-          spalter: v.spalter, hoejde_mm: v.hoejde_mm, placering_id: v.placering_id, side_id: x.side_id, sidenummer: x.sidenummer, aflyst: x.aflyst, note: x.note });
+          spalter: v.spalter, hoejde_mm: v.hoejde_mm, placering_id: v.placering_id, side_id: x.side_id, sidenummer: x.sidenummer, status: x.status, annoncetype: x.annoncetype, aflyst: x.aflyst, note: x.note });
         if (r.error) { fejl = r.error.message; break; }
       }
     }
@@ -349,11 +353,27 @@ export default function Aftale() {
           const aabne = noter.filter((n) => n.type === "flag" && !n.loest).length;
           const antalNoter = noter.filter((n) => n.type === "note").length;
           return <span className="row" style={{ gap: "0.4rem" }}>
+            {seSalg && !a.egenannonce && <button className="btn-link noteknap" onClick={() => setOrdreMail(true)}>✉ Send ordrebekræftelse</button>}
             <button className={`btn-link noteknap ${aabne ? "flag-aktiv" : ""}`} onClick={() => setNoteDialog("flag")}>⚑ {aabne ? `${aabne} flag` : "Flag"}</button>
             <button className="btn-link noteknap" onClick={() => setNoteDialog("note")}>✎ {antalNoter ? `${antalNoter} noter` : "Note"}</button>
           </span>;
         })()}
       </div>
+      {ordreMail && kunde && (() => {
+        const linjer = ind.filter((x) => !x.ny && !slet.has(x.id) && !x.aflyst && !x.tillaeg_id)
+          .map((x) => ({ x, u: udgaveMap.get(x.udgave_id)! })).filter((r) => r.u).sort((p, q) => p.u.udgivelsesdato.localeCompare(q.u.udgivelsesdato));
+        const total = linjer.reduce((s2, r) => s2 + Number(priser.get(r.x.id)?.netto ?? 0), 0);
+        const pl = (id: string) => placeringer.find((p) => p.id === id)?.navn ?? "";
+        const aftaleTekst = [
+          `Ordre ${orig.a.ordrenummer}${a.titel ? ` · ${a.titel}` : ""}`,
+          ...linjer.map(({ x, u }) => { const v = visRaekke(x); const pr = priser.get(x.id)?.netto;
+            return `· Uge ${isoUge(u.udgivelsesdato)} (${datoKort(u.udgivelsesdato)}): ${v.spalter} × ${String(v.hoejde_mm).replace(".", ",")} mm, ${pl(v.placering_id)}${!udenPris && o.pakkepris === null && pr != null ? ` – ${kr(Number(pr))} kr.` : ""}`; }),
+          ...(udenPris ? [] : o.pakkepris !== null ? [``, `Samlet pris: ${kr(o.pakkepris)} kr. ekskl. moms`] : linjer.length ? [``, `I alt: ${kr(total)} kr. ekskl. moms`] : []),
+        ].join("\n");
+        return <MailVindue type="ordrebekraeftelse" kundeId={kunde.id} kundeNavn={kunde.navn} kundeEmail={boks?.email ?? ""} aftaleId={id!}
+          felter={{ ordrenummer: String(orig.a.ordrenummer ?? ""), aftale: aftaleTekst }} onLuk={() => setOrdreMail(false)}
+          ekstra={<label className="inline" style={{ marginTop: "0.6rem" }}><input type="checkbox" checked={udenPris} onChange={(e) => setUdenPris(e.target.checked)} /> Uden pris</label>} />;
+      })()}
       {noteDialog && (
         <NoteDialog aftaleId={id!} titel={`Aftale ${orig.a.ordrenummer} · ${kunde?.navn ?? ""}`} noter={noter} navne={navne} startType={noteDialog}
           migId={profil?.id ?? ""} erAdmin={har("administrator")} onLuk={() => setNoteDialog(null)} onAendret={hentNoterNu} />
@@ -473,7 +493,7 @@ export default function Aftale() {
         </div>
         <div className="table-wrap scroll">
           <table className="table kort uger">
-            <thead><tr><th className="c">Med</th><th>Nr.</th><th>Uge</th><th>Størrelse</th><th>Købt</th><th>Side</th>{seSalg && <th>Pris</th>}<th className="c">Aflyst</th><th>Note</th></tr></thead>
+            <thead><tr><th className="c">Med</th><th>Nr.</th><th>Uge</th><th>Størrelse</th><th>Købt</th><th>Side</th><th>Status</th>{seSalg && <th>Pris</th>}<th className="c">Aflyst</th><th>Note</th></tr></thead>
             <tbody>
               {synligeUdgaver.map((u) => {
                 const x = bookede.get(u.id);
@@ -517,13 +537,20 @@ export default function Aftale() {
                                 ? <div className="small muted">Pris som {koebt.navn}</div> : null; })()}
                           </>;
                         })()}</td>
+                        <td data-label="Status"><span className="status-celle">
+                          {(() => { const f = materialeFlag(x!, u.deadline, a.egenannonce); return f ? <span className={`materialeflag ${f}`} title={f === "roed" ? "Deadline er overskredet" : "Under 24 timer til deadline"} /> : null; })()}
+                          <select className="lille-valg" value={x!.annoncetype} aria-label="Annoncetype" onChange={(e) => retRaekke(x!.id, { annoncetype: e.target.value as Annoncetype })}>
+                            {ANNONCETYPER.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select>
+                          <select className={`lille-valg status-valg s-${x!.status}`} value={x!.status} aria-label="Status" onChange={(e) => retRaekke(x!.id, { status: e.target.value as Status })}>
+                            {ANNONCESTATUSSER.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select>
+                        </span></td>
                         {seSalg && <td data-label="Pris" className="nowrap">{aendret ? <span className="muted small">gem for pris</span> : a.egenannonce ? <span className="muted small">{a.redaktionelt ? "Redaktionelt" : "Egen"}</span> : pris ? (pris.netto === null ? <span className="error small">{pris.pris_info.includes("ingen pris") ? "Ingen pris" : "Fejl"}</span> : `${kr(Number(pris.netto))} kr.`) : "–"}</td>}
                         <td className="c" data-label="Aflyst"><input type="checkbox" checked={x!.aflyst} disabled={!kanRette} aria-label="Aflyst" onChange={(e) => retRaekke(x!.id, { aflyst: e.target.checked })} /></td>
                         <td data-label="Note"><input value={x!.note} aria-label="Note til ugen" onChange={(e) => retRaekke(x!.id, { note: e.target.value })} />
                           {kanRette && u.tillaeg.filter((t) => !t.aflyst && !tillaeg.some((y) => y.tillaeg_id === t.id)).map((t) => (
                             <button key={t.id} className="btn-link small" onClick={() => setInd((l) => [...l, nyRaekke(u.id, a, t.id)])}>+ {t.navn}</button>))}</td>
                       </>
-                    ) : <td colSpan={seSalg ? 6 : 5} className="kort-skjul" />}
+                    ) : <td colSpan={seSalg ? 7 : 6} className="kort-skjul" />}
                   </tr>,
                   ...tillaeg.filter((t) => !slet.has(t.id) || !t.ny).map((t) => (
                     <tr key={t.id} className={`tillaeg ${slet.has(t.id) ? "slettes" : t.ny ? "ny" : ""}`}>

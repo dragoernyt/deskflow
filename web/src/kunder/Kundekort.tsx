@@ -414,6 +414,10 @@ export default function Kundekort() {
         {saelgere.map((s) => <option key={s.id} value={s.id}>{s.fulde_navn || s.initialer}</option>)}
         {k.saelger_id && !saelgere.some((s) => s.id === k.saelger_id) && <option value={k.saelger_id}>{navne.get(k.saelger_id) ?? "Tidligere sælger"}</option>}
       </select>)}
+      {felt("Ansvarlig", <select value={k.ansvarlig_id ?? ""} aria-label="Ansvarlig" onChange={(e) => setK({ ansvarlig_id: e.target.value || null })}>
+        <option value="">Sælgeren{k.saelger_id ? ` (${navne.get(k.saelger_id) ?? ""})` : ""}</option>
+        {[...navne.entries()].filter(([pid]) => pid !== k.saelger_id).map(([pid, n]) => <option key={pid} value={pid}>{n}</option>)}
+      </select>)}
       {felt("Adresse", tekst("adresse"), true)}
       {felt("Adresse 2", tekst("adresse2"), true)}
       {felt("Postnr.", tekst("postnr", "text", { inputMode: "numeric" }))}
@@ -460,6 +464,9 @@ export default function Kundekort() {
             ))}
             <select value={c.foretrukken_kontakt ?? ""} aria-label="Foretrukken kontakt" onChange={(e) => setKontakt(c.id, { foretrukken_kontakt: (e.target.value || null) as Kontakt["foretrukken_kontakt"] })}>
               <option value="">Kontakt: ingen præference</option><option value="mail">Foretrækker mail</option><option value="telefon">Foretrækker telefon</option>
+            </select>
+            <select value={c.tone} aria-label="Tone i mails" onChange={(e) => setKontakt(c.id, { tone: e.target.value as Kontakt["tone"] })}>
+              <option value="venlig">Mails: venlig tone</option><option value="neutral">Mails: neutral tone</option><option value="formel">Mails: formel tone</option>
             </select>
           </div>
           <div className="row">

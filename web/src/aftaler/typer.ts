@@ -1,3 +1,4 @@
+import type { Annoncetype, Status } from "./status";
 export type Aftale = {
   id: string; ordrenummer: number | null; kunde_id: string; publikation_id: string; titel: string;
   type: "loebende" | "kampagne" | "engang"; status: "tilbud" | "accepteret" | "aktiv" | "afsluttet" | "aflyst";
@@ -9,7 +10,7 @@ export type Oekonomi = { pakkepris: number | null; fakturaplan: "samlet_start" |
 export type Indrykning = {
   id: string; aftale_id?: string; udgave_id: string; tillaeg_id: string | null; loebenummer: number | null;
   afvigende: boolean; spalter: number; hoejde_mm: number; placering_id: string; side_id: string | null;
-  sidenummer: number | null; aflyst: boolean; note: string; ny?: boolean;
+  sidenummer: number | null; status: Status; annoncetype: Annoncetype; aflyst: boolean; note: string; ny?: boolean;
 };
 export type Placering = { id: string; navn: string; type: "prisklasse" | "sidenavn"; foelger_id: string | null; raekkefoelge: number; aktiv: boolean;
   position_type: "fast" | "fra_bagside" | "midt" | "ingen"; position: number };
@@ -41,7 +42,7 @@ export function tilladteSider(koebt: Placering | undefined, antal: number): numb
   if (koebt.navn === "Højreside") return alle.filter((n) => n % 2 === 1 && n >= 3);
   return alle;
 }
-export type UdgaveMini = { id: string; udgivelsesdato: string; aflyst: boolean; note: string; antal_sider: number | null; tillaeg: { id: string; navn: string; aflyst: boolean }[] };
+export type UdgaveMini = { id: string; udgivelsesdato: string; aflyst: boolean; note: string; antal_sider: number | null; deadline: string | null; tillaeg: { id: string; navn: string; aflyst: boolean }[] };
 export type Pris = { indrykning_id: string; brutto: number | null; samlet_rabat: number | null; netto: number | null; pris_info: string };
 
 export const TYPER = [

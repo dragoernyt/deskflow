@@ -10,6 +10,7 @@ import MinProfil from "./pages/MinProfil";
 import Administration from "./pages/Administration";
 import Indstillinger from "./pages/Indstillinger";
 import Aktivitet from "./pages/Aktivitet";
+import Mailtekster from "./pages/Mailtekster";
 import Valglister from "./pages/Valglister";
 import Rabatter from "./pages/Rabatter";
 import IndstillingerMenu from "./pages/IndstillingerMenu";
@@ -53,6 +54,7 @@ export default function App() {
           <Route path="indstillinger/sider" element={<Kraever roller={["administrator"]}><Sider /></Kraever>} />
           <Route path="indstillinger/rabatter" element={<Kraever roller={["administrator"]}><Rabatter /></Kraever>} />
           <Route path="indstillinger/lister" element={<Kraever roller={["administrator"]}><Valglister /></Kraever>} />
+          <Route path="indstillinger/mailtekster" element={<Kraever roller={["administrator"]}><Mailtekster /></Kraever>} />
           <Route path="aktivitet" element={<Kraever roller={["administrator"]}><Aktivitet /></Kraever>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
