@@ -545,12 +545,12 @@ html[data-tema="lys"] .brand::before { background: #1c1c1e; color: #fff; }
 .tema-knap:hover { color: var(--strong); border-color: var(--muted); }
 
 /* ── Sideoversigt ── */
-.sideoversigt { --sa-annonce: #3f6fd8; --sa-red: #2f9e7a; --sa-ledig: var(--card); }
+.sideoversigt { --sa-annonce: #3f6fd8; --sa-red: #2f9e7a; --sa-ledig: var(--card); --sa-luft: #e0a43a; }
 html[data-tema="lys"] .sideoversigt { --sa-annonce: #4a7be6; --sa-red: #3aa985; --sa-ledig: #ffffff; }
 .sideoversigt-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin: 0.4rem 0 0.7rem; }
 .sideforklaring { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--muted); }
 .sideforklaring i { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 3px; margin-left: 0.4rem; border: 1px solid var(--line); }
-.fa-annonce { background: var(--sa-annonce); } .fa-redaktionel { background: var(--sa-red); } .fa-ledig { background: var(--sa-ledig); }
+.fa-annonce { background: var(--sa-annonce); } .fa-luft { background: var(--sa-luft); } .fa-redaktionel { background: var(--sa-red); } .fa-ledig { background: var(--sa-ledig); }
 .advarsel, .fejl-boks { border-radius: 8px; padding: 0.55rem 0.8rem; margin: 0 0 0.6rem; font-size: 0.88rem; }
 .advarsel { background: var(--soft-warn); border: 1px solid var(--soft-warn-line); }
 .fejl-boks { background: var(--soft-error); border: 1px solid var(--soft-error-line); }
@@ -578,3 +578,8 @@ html[data-tema="lys"] .sideoversigt { --sa-annonce: #4a7be6; --sa-red: #3aa985; 
 .sideannonce-navn { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .sidekurv .sideannonce { min-width: 3rem; max-width: 100%; }
 @media (max-width: 599px) { .sideopslag-liste { grid-template-columns: 1fr; } }
+.sideblok { box-sizing: border-box; }
+.sideluft { position: absolute; top: 0; left: 0; right: 0; background: var(--sa-luft); opacity: 0.85; }
+.sideannonce.fyld { cursor: default; background-color: var(--sa-annonce); background-image: repeating-linear-gradient(-45deg, transparent 0 4px, rgba(255, 255, 255, 0.25) 4px 6px); }
+.sideboks.forkert { border-color: var(--warn); box-shadow: 0 0 0 2px var(--warn); }
+.sideboks-fejl { color: var(--warn); line-height: 1.25; margin-top: 0.15rem; }

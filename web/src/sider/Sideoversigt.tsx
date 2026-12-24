@@ -10,22 +10,75 @@ type Pub = { id: string; navn: string; spalter: number; sidehoejde_mm: number; s
 type Udgave = { id: string; udgivelsesdato: string; antal_sider: number | null };
 export type SideAnnonce = {
   id: string; loebenummer: number | null; spalter: number; hoejde_mm: number; placering_id: string; side_id: string | null; sidenummer: number | null;
-  aftaler: { id: string; ordrenummer: number | null; titel: string; status: string; redaktionelt: boolean; kunder: { navn: string } | null };
+  aftaler: { id: string; ordrenummer: number | null; titel: string; status: string; redaktionelt: boolean; fyld: boolean; kunder: { navn: string } | null };
 };
-type Placeret = SideAnnonce & { x: number; y: number };
+type Blok = SideAnnonce & { x: number; y: number; luft: number };
 
-/** Læg annoncerne på siden nedefra, række for række (de højeste nederst). */
-export function pakSide(annoncer: SideAnnonce[], spalter: number): Placeret[] {
+export const LUFT = 2;             // mm luft over hver annonce
+export const MODUL1 = 54;          // side 1: et modul er 2 spalter × 54 mm
+export const HUL2 = 130;           // side 2: hullet over kolofonen er 130 mm (inkl. luft)
+export const MAKS_I_HUL2 = 4;
+export const luftFor = (a: { hoejde_mm: number }, sidehoejde: number) => (a.hoejde_mm >= sidehoejde ? 0 : LUFT);
+export const erKolofon = (a: SideAnnonce) => a.aftaler.redaktionelt && /kolofon/i.test(a.aftaler.titel);
+export const erFyld = (a: SideAnnonce) => !!a.aftaler.fyld;
+/** Side 1: bredde 2, 4, 6 eller 8 spalter og højde 54, 110, 166 … mm (moduler à 54 mm + 2 mm luft) */
+export const passerModul1 = (a: { spalter: number; hoejde_mm: number }) =>
+  a.spalter % 2 === 0 && a.hoejde_mm >= MODUL1 && Math.abs(((a.hoejde_mm + LUFT) / (MODUL1 + LUFT)) - Math.round((a.hoejde_mm + LUFT) / (MODUL1 + LUFT))) < 1e-9;
+export const passerHul2 = (a: { hoejde_mm: number }) => a.hoejde_mm + LUFT <= HUL2;
+
+/** Rækker nedefra (de højeste først). Hver række lægges som et V: højeste ud mod kanten. */
+function vForm(annoncer: SideAnnonce[], spalter: number, sidehoejde: number, ydre: "venstre" | "hoejre", y0 = 0): Blok[] {
   const sorteret = [...annoncer].sort((a, b) => b.hoejde_mm - a.hoejde_mm || b.spalter - a.spalter);
-  const ud: Placeret[] = [];
-  let y = 0, x = 0, raekkeHoejde = 0;
+  const raekker: SideAnnonce[][] = [];
   for (const a of sorteret) {
     const s = Math.min(a.spalter, spalter);
-    if (x + s > spalter) { y += raekkeHoejde; x = 0; raekkeHoejde = 0; }
-    ud.push({ ...a, x, y });
-    x += s; raekkeHoejde = Math.max(raekkeHoejde, a.hoejde_mm);
+    const r = raekker.find((r) => r.reduce((t, x) => t + Math.min(x.spalter, spalter), 0) + s <= spalter);
+    if (r) r.push(a); else raekker.push([a]);
+  }
+  const ud: Blok[] = [];
+  let y = y0;
+  for (const r of raekker) {
+    let x = 0, top = 0;
+    for (const a of r) {
+      const s = Math.min(a.spalter, spalter), luft = luftFor(a, sidehoejde);
+      ud.push({ ...a, x: ydre === "venstre" ? x : spalter - x - s, y, luft });
+      x += s; top = Math.max(top, a.hoejde_mm + luft);
+    }
+    y += top;
   }
   return ud;
+}
+
+export type SideLayout = { blokke: Blok[]; fejl: string[]; fyld: { spalter: number; hoejde_mm: number } | null };
+
+/** Læg en sides annoncer efter avisens regler. Side 1 og 2 er moduler, de øvrige V-form. */
+export function layoutSide(nr: number, annoncer: SideAnnonce[], spalter: number, sidehoejde: number): SideLayout {
+  const fejl: string[] = [];
+  if (nr === 1) {
+    if (annoncer.some((a) => !passerModul1(a))) fejl.push("En annonce passer ikke til modulerne på forsiden (2 spalter × 54, 110, 166 … mm)");
+    return { blokke: vForm(annoncer, spalter, sidehoejde, "venstre"), fejl, fyld: null };
+  }
+  if (nr === 2) {
+    const kolofon = annoncer.filter(erKolofon);
+    const hul = annoncer.filter((a) => !erKolofon(a) && !erFyld(a));
+    const blokke: Blok[] = [];
+    let y = 0;
+    for (const k of kolofon) { const luft = luftFor(k, sidehoejde); blokke.push({ ...k, x: 0, y, luft }); y += k.hoejde_mm + luft; }
+    let x = 0;
+    for (const a of [...hul].sort((a, b) => b.hoejde_mm - a.hoejde_mm || b.spalter - a.spalter)) {
+      const s = Math.min(a.spalter, spalter);
+      blokke.push({ ...a, x, y, luft: LUFT }); x += s;
+    }
+    const rest = spalter - x;
+    const fyld = hul.length > 0 && rest > 0 ? { spalter: rest, hoejde_mm: HUL2 - LUFT } : null;
+    const f = annoncer.find(erFyld);
+    if (f && fyld) blokke.push({ ...f, spalter: fyld.spalter, hoejde_mm: fyld.hoejde_mm, x, y, luft: LUFT });
+    if (hul.some((a) => !passerHul2(a))) fejl.push(`En annonce er højere end modulet på side 2 (højst ${HUL2 - LUFT} mm)`);
+    if (hul.length > MAKS_I_HUL2) fejl.push(`Højst ${MAKS_I_HUL2} annoncer over kolofonen`);
+    if (rest < 0) fejl.push("Annoncerne over kolofonen er bredere end siden");
+    return { blokke, fejl, fyld };
+  }
+  return { blokke: vForm(annoncer, spalter, sidehoejde, nr % 2 === 0 ? "venstre" : "hoejre"), fejl, fyld: null };
 }
 
 const pct = (n: number) => `${Math.round(n)} %`;
@@ -52,7 +105,7 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret }: { udga
   const hent = useCallback(async () => {
     if (!udgId) { setAnnoncer([]); return; }
     const { data } = await supabase.from("indrykninger")
-      .select("id, loebenummer, spalter, hoejde_mm, placering_id, side_id, sidenummer, aftaler!inner(id, ordrenummer, titel, status, redaktionelt, kunder(navn))")
+      .select("id, loebenummer, spalter, hoejde_mm, placering_id, side_id, sidenummer, aftaler!inner(id, ordrenummer, titel, status, redaktionelt, fyld, kunder(navn))")
       .eq("udgave_id", udgId).eq("aflyst", false).is("tillaeg_id", null).neq("aftaler.status", "aflyst");
     setAnnoncer(((data ?? []) as unknown as SideAnnonce[]).map((a) => ({ ...a, hoejde_mm: Number(a.hoejde_mm) })));
   }, [udgId]);
@@ -74,7 +127,7 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret }: { udga
     const pl = a.side_id ? placeringer.find((p) => p.id === a.side_id) : undefined;
     return pl ? sideFor(pl, antal) : null;
   }, [placeringer, antal]);
-  const tilladt = useCallback((a: SideAnnonce) => new Set(friSide ? navne.map((n) => n.nr) : tilladteSider(placeringer.find((p) => p.id === a.placering_id), antal)), [friSide, navne, placeringer, antal]);
+  const rolleSider = useCallback((a: SideAnnonce) => new Set(friSide ? navne.map((n) => n.nr) : tilladteSider(placeringer.find((p) => p.id === a.placering_id), antal)), [friSide, navne, placeringer, antal]);
 
   const paaSide = new Map<number, SideAnnonce[]>();
   const kurv: SideAnnonce[] = [];
@@ -82,10 +135,48 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret }: { udga
     const n = sideNr(a);
     if (n && n >= 1 && n <= antal) paaSide.set(n, [...(paaSide.get(n) ?? []), a]); else kurv.push(a);
   }
-  const areal = (l: SideAnnonce[]) => l.reduce((s, a) => s + Math.min(a.spalter, spalter) * a.hoejde_mm, 0);
-  const betalt = annoncer.filter((a) => !a.aftaler.redaktionelt);
-  const annonceAndel = (areal(betalt) / (sideAreal * antal)) * 100;
-  const fyldte = [...paaSide.values()].filter((l) => areal(l) > sideAreal).length;
+  // Avisens regler: side 1 i moduler, side 2 i hullet over kolofonen (højst 130 mm og 4 annoncer)
+  const tilladt = (a: SideAnnonce) => {
+    const ok = new Set<number>();
+    for (const n of rolleSider(a)) {
+      if (n === 1 && !passerModul1(a)) continue;
+      if (n === 2 && !erKolofon(a)) {
+        const andre = (paaSide.get(2) ?? []).filter((x) => x.id !== a.id && !erKolofon(x) && !erFyld(x));
+        if (!passerHul2(a) || andre.length >= MAKS_I_HUL2) continue;
+      }
+      ok.add(n);
+    }
+    return ok;
+  };
+  const layouts = new Map<number, SideLayout>();
+  for (let n = 1; n <= antal; n++) layouts.set(n, layoutSide(n, paaSide.get(n) ?? [], spalter, hoejde));
+
+  // Optaget plads i spalte-mm: annoncer (inkl. fyld), redaktionelt og luft (2 mm over hver annonce)
+  const optaget = (blokke: { spalter: number; hoejde_mm: number; luft: number; aftaler: SideAnnonce["aftaler"] }[]) => blokke.reduce((t, b) => {
+    const s = Math.min(b.spalter, spalter), flade = s * b.hoejde_mm, luft = s * b.luft;
+    if (b.aftaler.redaktionelt) t.red += flade; else t.ann += flade;
+    t.luft += luft; return t;
+  }, { ann: 0, red: 0, luft: 0 });
+  // Annoncer i kurven fylder også i avisen
+  const alle = [...[...layouts.values()].flatMap((l) => l.blokke), ...kurv.map((a) => ({ ...a, luft: luftFor(a, hoejde) }))];
+  const total = optaget(alle);
+  const annonceAndel = (total.ann / (sideAreal * antal)) * 100;
+  const fyldte = [...layouts.values()].filter((l) => { const o = optaget(l.blokke); return o.ann + o.red + o.luft > sideAreal + 0.001; }).length;
+
+  // Fyld side 2 holdes automatisk ajour (oprettes, ændres eller fjernes)
+  const side2 = layouts.get(2);
+  const fyldNu = annoncer.find(erFyld);
+  const fyldOensket = side2?.fyld ?? null;
+  const fyldNoegle = `${udgId}|${fyldOensket ? `${fyldOensket.spalter}x${fyldOensket.hoejde_mm}` : "0"}`;
+  const fyldErRigtig = fyldOensket ? !!fyldNu && fyldNu.spalter === fyldOensket.spalter && fyldNu.hoejde_mm === fyldOensket.hoejde_mm && sideNr(fyldNu) === 2 : !fyldNu;
+  const [fyldSendt, setFyldSendt] = useState("");
+  useEffect(() => {
+    if (!pub || !udgId || !kanFlytte || fyldErRigtig || fyldSendt === fyldNoegle) return;
+    setFyldSendt(fyldNoegle);
+    supabase.rpc("saet_fyld_side2", { p_udgave_id: udgId, p_spalter: fyldOensket?.spalter ?? 0, p_hoejde_mm: fyldOensket?.hoejde_mm ?? 0 })
+      .then(({ error }) => { if (error) setFejl("Kunne ikke opdatere Fyld side 2."); else { hent(); onAendret?.(); } });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fyldNoegle, fyldErRigtig, pub, udgId]);
 
   async function flyt(id: string, til: number | null) {
     const a = annoncer.find((x) => x.id === id);
@@ -100,7 +191,9 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret }: { udga
   const aktiv = annoncer.find((a) => a.id === (traek ?? valgt));
   const aktivTilladt = aktiv ? tilladt(aktiv) : null;
 
-  const Annonceklods = ({ a, stil }: { a: SideAnnonce; stil?: React.CSSProperties }) => (
+  const Annonceklods = ({ a, stil }: { a: SideAnnonce; stil?: React.CSSProperties }) => erFyld(a) ? (
+    <div className="sideannonce fyld" style={stil} data-tip={`Fyld side 2 · ${a.spalter} × ${a.hoejde_mm.toLocaleString("da-DK")} mm`}><span className="sideannonce-navn">Fyld side 2</span></div>
+  ) : (
     <button type="button" draggable={kanFlytte}
       className={`sideannonce ${a.aftaler.redaktionelt ? "redaktionel" : ""} ${a.aftaler.status === "tilbud" ? "tilbud" : ""} ${valgt === a.id ? "valgt" : ""}`}
       style={stil} data-tip={`${a.aftaler.kunder?.navn ?? a.aftaler.titel} · ${a.spalter} × ${a.hoejde_mm.toLocaleString("da-DK")} mm`}
@@ -132,11 +225,11 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret }: { udga
             {udgaver.map((u) => <option key={u.id} value={u.id}>{new Date(u.udgivelsesdato + "T12:00:00").toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" })}</option>)}
           </select>
         )}
-        <span className="muted small">{antal} sider · annoncer fylder {pct(annonceAndel)} af avisen ({scm(areal(betalt))} spalte-cm)</span>
-        <span className="sideforklaring small"><i className="fa-annonce" /> Annonce <i className="fa-redaktionel" /> Redaktionelt <i className="fa-ledig" /> Ledig plads</span>
+        <span className="muted small">{antal} sider · annoncer fylder {pct(annonceAndel)} af avisen · annoncer {scm(total.ann)} · redaktionelt {scm(total.red)} · luft {scm(total.luft)} spalte-cm</span>
+        <span className="sideforklaring small"><i className="fa-annonce" /> Annonce <i className="fa-redaktionel" /> Redaktionelt <i className="fa-luft" /> Luft (2 mm) <i className="fa-ledig" /> Ledig plads</span>
       </div>
       {annonceAndel > 50 && <div className="advarsel" role="alert">Annoncerne fylder {pct(annonceAndel)} af avisen. Det er over 50 %.</div>}
-      {fyldte > 0 && <div className="fejl-boks" role="alert">{fyldte === 1 ? "Én side" : `${fyldte} sider`} har mere end 100 % annoncer.</div>}
+      {fyldte > 0 && <div className="fejl-boks" role="alert">{fyldte === 1 ? "Én side" : `${fyldte} sider`} har mere end 100 % optaget.</div>}
       {fejl && <div className="fejl-boks" role="alert">{fejl}</div>}
       {valgt && aktiv && (
         <div className="valgt-bjaelke small">
@@ -158,21 +251,26 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret }: { udga
         {opslag.map((o) => (
           <div key={o[0]} className={`sideopslag ${o.length === 1 && o[0] === 1 ? "forside" : ""}`}>
             {o.map((n) => {
-              const l = paaSide.get(n) ?? [];
-              const fyld = (areal(l) / sideAreal) * 100;
+              const lay = layouts.get(n)!;
+              const o = optaget(lay.blokke);
+              const fyld = ((o.ann + o.red + o.luft) / sideAreal) * 100;
               const navn = navne[n - 1]?.tekst.split(" · ")[1];
               const maaIkke = aktiv && !aktivTilladt?.has(n);
               return (
                 <div key={n} className="sideboks-ramme">
-                  <div className={`sideboks ${fyld > 100 ? "overfyldt" : ""} ${over === n ? "over" : ""} ${maaIkke ? "spaerret" : ""}`}
-                    {...dropProps(n)} aria-label={`Side ${n}: ${pct(fyld)} annoncer`} data-side={n}>
-                    {pakSide(l, spalter).map((p) => (
-                      <Annonceklods key={p.id} a={p} stil={{ position: "absolute", left: `${(p.x / spalter) * 100}%`, width: `${(Math.min(p.spalter, spalter) / spalter) * 100}%`,
-                        bottom: `${(p.y / hoejde) * 100}%`, height: `${(p.hoejde_mm / hoejde) * 100}%` }} />
+                  <div className={`sideboks ${fyld > 100.001 ? "overfyldt" : ""} ${lay.fejl.length ? "forkert" : ""} ${over === n ? "over" : ""} ${maaIkke ? "spaerret" : ""}`}
+                    {...dropProps(n)} aria-label={`Side ${n}: ${pct(fyld)} optaget`} data-side={n}>
+                    {lay.blokke.map((p) => (
+                      <div key={p.id} className="sideblok" style={{ position: "absolute", left: `${(p.x / spalter) * 100}%`, width: `${(Math.min(p.spalter, spalter) / spalter) * 100}%`,
+                        bottom: `${(p.y / hoejde) * 100}%`, height: `${((p.hoejde_mm + p.luft) / hoejde) * 100}%` }}>
+                        {p.luft > 0 && <div className="sideluft" style={{ height: `${(p.luft / (p.hoejde_mm + p.luft)) * 100}%` }} />}
+                        <Annonceklods a={p} stil={{ position: "absolute", left: 0, right: 0, bottom: 0, height: `${(p.hoejde_mm / (p.hoejde_mm + p.luft)) * 100}%`, width: "100%" }} />
+                      </div>
                     ))}
                   </div>
                   <div className="sideboks-tekst small"><b>{n}</b>{navn && <span className="muted"> · {navn}</span>}</div>
-                  <div className={`sideboks-tekst small ${fyld > 100 ? "roed" : fyld > 50 ? "gul" : "muted"}`}>{pct(fyld)} · {scm(areal(l))} scm</div>
+                  <div className={`sideboks-tekst small ${fyld > 100.001 ? "roed" : fyld > 50 ? "gul" : "muted"}`}>{pct(fyld)} · {scm(o.ann + o.red)} scm</div>
+                  {lay.fejl.map((f) => <div key={f} className="sideboks-fejl small">{f}</div>)}
                 </div>
               );
             })}
