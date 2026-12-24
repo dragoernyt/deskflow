@@ -5,6 +5,7 @@ import { SALG_ROLLER, useMe } from "../me";
 import { datoKort } from "../format";
 import GemBar from "../GemBar";
 import UgeMaerke from "../UgeMaerke";
+import Fordeling from "../Fordeling";
 import { NoteDialog, hentNoter, type Note } from "./Noter";
 import {
   FAKTURAPLANER, MOENSTRE, STATUSSER, TYPER, annoncenr, isoUge, kr, passerMoenster,
@@ -19,7 +20,7 @@ type Beregning = { netto: number; brutto: number; samlet_rabat: number; andel_af
 
 const idag = () => new Date().toISOString().slice(0, 10);
 const lig = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const AFTALE_FELTER = ["kunde_id", "titel", "type", "status", "egenannonce", "fra_dato", "til_dato", "moenster", "spalter", "hoejde_mm", "placering_id", "side_id", "note"] as const;
+const AFTALE_FELTER = ["kunde_id", "titel", "type", "status", "egenannonce", "redaktionelt", "fra_dato", "til_dato", "moenster", "spalter", "hoejde_mm", "placering_id", "side_id", "note"] as const;
 const IND_FELTER = ["tillaeg_id", "afvigende", "spalter", "hoejde_mm", "placering_id", "side_id", "aflyst", "note"] as const;
 
 export default function Aftale() {
@@ -80,7 +81,7 @@ export default function Aftale() {
       const naeste = ((ud.data ?? []) as UdgaveMini[]).find((u) => u.udgivelsesdato >= idag() && !u.aflyst);
       const start: AftaleT = {
         id: "", ordrenummer: null, kunde_id: k?.id ?? "", publikation_id: p.id, titel: "", type: "loebende",
-        status: "aktiv", egenannonce: false, fra_dato: naeste?.udgivelsesdato ?? idag(), til_dato: null, moenster: "hver",
+        status: "aktiv", egenannonce: false, redaktionelt: false, fra_dato: naeste?.udgivelsesdato ?? idag(), til_dato: null, moenster: "hver",
         spalter: 2, hoejde_mm: 100, placering_id: pls.find((x) => x.navn === "Fri placering")?.id ?? pls[0]?.id ?? "",
         side_id: k?.fast_side_id ?? null, note: "",
       };
@@ -330,7 +331,7 @@ export default function Aftale() {
       <div className="row wrap kundehoved">
         <h1>{ny ? "Ny aftale" : `Aftale ${orig.a.ordrenummer}`}{orig.a.titel && !ny && <span className="muted"> · {orig.a.titel}</span>}</h1>
         <span className={`maerke ${a.status === "tilbud" ? "gul" : a.status === "aktiv" ? "blaa" : ""}`}>{STATUSSER.find((s) => s.v === a.status)?.t}</span>
-        {a.egenannonce && <span className="maerke">Egenannonce</span>}
+        {a.egenannonce && <span className="maerke">{a.redaktionelt ? "Redaktionelt" : "Egenannonce"}</span>}
         <div className="spacer" />
         {!ny && (() => {
           const aabne = noter.filter((n) => n.type === "flag" && !n.loest).length;
@@ -388,21 +389,22 @@ export default function Aftale() {
           <label>Fra<input type="date" value={a.fra_dato} disabled={!kanRette} onChange={(e) => e.target.value && setAftale({ fra_dato: e.target.value })} /></label>
           <label>Til (tom = løbende)<input type="date" value={a.til_dato ?? ""} disabled={!kanRette} onChange={(e) => setAftale({ til_dato: e.target.value || null })} /></label>
           <label className="bred">Hvilke uger<select value={a.moenster} disabled={!kanRette} onChange={(e) => setAftale({ moenster: e.target.value as AftaleT["moenster"] })}>{MOENSTRE.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select></label>
-          <label className="bred inline"><input type="checkbox" checked={a.egenannonce} disabled={!kanRette} onChange={(e) => setAftale({ egenannonce: e.target.checked })} /> Egenannonce (faktureres ikke)</label>
+          <label className="bred inline"><input type="checkbox" checked={a.egenannonce} disabled={!kanRette} onChange={(e) => setAftale(e.target.checked ? { egenannonce: true } : { egenannonce: false, redaktionelt: false })} /> Egenannonce (faktureres ikke)</label>
+          {a.egenannonce && <label className="bred inline indrykket"><input type="checkbox" checked={a.redaktionelt} disabled={!kanRette} onChange={(e) => setAftale({ redaktionelt: e.target.checked })} /> Regnes som redaktionelt (fx kolofonen)</label>}
           <label className="bred">Note<textarea rows={2} value={a.note} disabled={!kanRette} onChange={(e) => setAftale({ note: e.target.value })} /></label>
         </section>
 
         <div>
           <section className="panel form-gitter">
             <h2>Annoncen</h2>
-            <label>Størrelse<span className="row"><input type="number" min={1} max={pub.spalter} value={a.spalter} disabled={!kanRette} aria-label="Spalter" onChange={(e) => setAftale({ spalter: Number(e.target.value) })} /> sp. ×
-              <input type="number" min={1} step="0.5" value={a.hoejde_mm} disabled={!kanRette} aria-label="Højde i mm" onChange={(e) => setAftale({ hoejde_mm: Number(e.target.value) })} /> mm</span></label>
-            <label>Købt placering (pris)<select value={a.placering_id} disabled={!kanRette} onChange={(e) => setAftale({ placering_id: e.target.value })}>
+            <label className="bred">Størrelse<span className="row"><input type="number" min={1} max={pub.spalter} value={a.spalter} disabled={!kanRette} aria-label="Spalter" style={{ width: "5rem" }} onChange={(e) => setAftale({ spalter: Number(e.target.value) })} /> sp. ×
+              <input type="number" min={1} step="0.5" value={a.hoejde_mm} disabled={!kanRette} aria-label="Højde i mm" style={{ width: "7rem" }} onChange={(e) => setAftale({ hoejde_mm: Number(e.target.value) })} /> mm</span></label>
+            <label className="bred">Købt placering (pris)<select value={a.placering_id} disabled={!kanRette} onChange={(e) => setAftale({ placering_id: e.target.value })}>
               {prisklasser.map((p) => <option key={p.id} value={p.id}>{p.navn}</option>)}</select></label>
             <label className="bred">Hvor den skal stå<select value={a.side_id ?? ""} disabled={!kanRette} onChange={(e) => setAftale({ side_id: e.target.value || null })}>
               <option value="">Hvor der er plads</option>{sidevalg.map((p) => <option key={p.id} value={p.id}>{p.navn}</option>)}</select></label>
             {seSalg && (
-              <p className="bred muted small">{forslagFejl ?? (forslag ? <>Pris pr. uge: <strong>{kr(Number(forslag.netto))} kr.</strong> ({Number(forslag.andel_af_side).toLocaleString("da-DK")} % af en side{Number(forslag.samlet_rabat) > 0 ? `, rabat ${Number(forslag.samlet_rabat).toLocaleString("da-DK")} %` : ""}){o.pakkepris !== null && " – men pakkeprisen gælder"}</> : "")}</p>
+              <p className="bred muted small">{forslagFejl ?? (forslag ? <>Pris pr. uge: <strong>{kr(Number(forslag.netto))} kr.</strong> ({Number(forslag.andel_af_side).toLocaleString("da-DK")} % af en side{Number(forslag.samlet_rabat) > 0 ? `, rabat ${Number(forslag.samlet_rabat).toLocaleString("da-DK")} %` : ""}){o.pakkepris !== null && " – men pakkeprisen gælder"}{a.egenannonce && " – men egne annoncer faktureres ikke og tæller 0 kr."}</> : "")}</p>
             )}
           </section>
           {seSalg && (
@@ -418,6 +420,8 @@ export default function Aftale() {
               )}
             </section>
           )}
+          {seSalg && !a.egenannonce && kunde && (ny ? <section className="panel"><h2>Hvem betaler</h2><p className="muted small">Gem aftalen først. Så kan du dele regningen.</p></section>
+            : <Fordeling aftaleId={id!} ejer={{ id: kunde.id, navn: kunde.navn, kundenummer: kunde.kundenummer }} />)}
         </div>
       </div>
 
@@ -455,7 +459,7 @@ export default function Aftale() {
                         <td data-label="Side"><select value={x!.side_id ?? ""} aria-label="Side i ugen" onChange={(e) => retRaekke(x!.id, { side_id: e.target.value || null })}>
                           <option value="">Hvor der er plads</option>{sidevalg.map((p) => <option key={p.id} value={p.id}>{p.navn}</option>)}</select>
                           {x!.side_id && x!.side_id !== v.placering_id && plNavn.get(x!.side_id) !== plNavn.get(v.placering_id) && <div className="small muted">Pris som {plNavn.get(v.placering_id)}</div>}</td>
-                        {seSalg && <td data-label="Pris" className="nowrap">{aendret ? <span className="muted small">gem for pris</span> : pris ? (pris.netto === null ? <span className="error small">{pris.pris_info.includes("ingen pris") ? "Ingen pris" : "Fejl"}</span> : `${kr(Number(pris.netto))} kr.`) : "–"}</td>}
+                        {seSalg && <td data-label="Pris" className="nowrap">{aendret ? <span className="muted small">gem for pris</span> : a.egenannonce ? <span className="muted small">{a.redaktionelt ? "Redaktionelt" : "Egen"}</span> : pris ? (pris.netto === null ? <span className="error small">{pris.pris_info.includes("ingen pris") ? "Ingen pris" : "Fejl"}</span> : `${kr(Number(pris.netto))} kr.`) : "–"}</td>}
                         <td className="c" data-label="Aflyst"><input type="checkbox" checked={x!.aflyst} disabled={!kanRette} aria-label="Aflyst" onChange={(e) => retRaekke(x!.id, { aflyst: e.target.checked })} /></td>
                         <td data-label="Note"><input value={x!.note} aria-label="Note til ugen" onChange={(e) => retRaekke(x!.id, { note: e.target.value })} />
                           {kanRette && u.tillaeg.filter((t) => !t.aflyst && !tillaeg.some((y) => y.tillaeg_id === t.id)).map((t) => (

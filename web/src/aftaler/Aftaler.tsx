@@ -11,14 +11,14 @@ import { NoteDialog, NoteIkoner, hentNoter, type Note } from "./Noter";
 type Visning = "uge" | "aar" | "liste";
 type Kontakt = { navn: string; telefon: string; email: string; hovedkontakt: boolean };
 type KundeInfo = { id: string; navn: string; kundenummer: number | null; saelger_id: string | null; telefon: string; email: string; materialenoter: string; kontaktpersoner: Kontakt[] };
-type AftaleInfo = { id: string; ordrenummer: number; titel: string; type: string; status: string; egenannonce: boolean; kunde_id: string; kunder: KundeInfo | null };
+type AftaleInfo = { id: string; ordrenummer: number; titel: string; type: string; status: string; egenannonce: boolean; redaktionelt: boolean; kunde_id: string; kunder: KundeInfo | null };
 type Annonce = {
   id: string; loebenummer: number; spalter: number; hoejde_mm: number; afvigende: boolean; aflyst: boolean; note: string;
   placering_id: string; side_id: string | null; tillaeg_id: string | null;
   udgaver: { id: string; udgivelsesdato: string }; aftaler: AftaleInfo;
 };
 type AftaleRaekke = {
-  id: string; ordrenummer: number; titel: string; type: string; status: string; fra_dato: string; til_dato: string | null; egenannonce: boolean;
+  id: string; ordrenummer: number; titel: string; type: string; status: string; fra_dato: string; til_dato: string | null; egenannonce: boolean; redaktionelt: boolean;
   moenster: string; spalter: number; hoejde_mm: number; placering_id: string; side_id: string | null; note: string; kunder: KundeInfo | null;
   indrykninger: { aflyst: boolean; udgaver: { udgivelsesdato: string } | null }[];
 };
@@ -140,7 +140,7 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
     (async () => {
       const [a, u, p] = await Promise.all([
         supabase.from("indrykninger")
-          .select("id, loebenummer, spalter, hoejde_mm, afvigende, aflyst, note, placering_id, side_id, tillaeg_id, udgaver!inner(id, udgivelsesdato), aftaler!inner(id, ordrenummer, titel, type, status, egenannonce, kunde_id, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)))")
+          .select("id, loebenummer, spalter, hoejde_mm, afvigende, aflyst, note, placering_id, side_id, tillaeg_id, udgaver!inner(id, udgivelsesdato), aftaler!inner(id, ordrenummer, titel, type, status, egenannonce, redaktionelt, kunde_id, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)))")
           .gte("udgaver.udgivelsesdato", start).lte("udgaver.udgivelsesdato", slut).neq("aftaler.status", "aflyst"),
         supabase.from("udgaver").select("id, udgivelsesdato, aflyst").gte("udgivelsesdato", start).lte("udgivelsesdato", slut).order("udgivelsesdato"),
         seSalg ? supabase.rpc("priser_i_periode", { p_fra: start, p_til: slut }) : Promise.resolve({ data: [] }),
@@ -157,7 +157,9 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
   if (!start) return <p className="muted">Indlæser …</p>;
   const vist = annoncer.filter((x) => matcher(x.aftaler.kunder, x.aftaler.ordrenummer, x.aftaler.titel));
   const aktive = vist.filter((x) => !x.aflyst);
-  const spaltemm = aktive.reduce((s, x) => s + x.spalter * x.hoejde_mm, 0);
+  const betalte = aktive.filter((x) => !x.aftaler.redaktionelt);
+  const scm = (l: Annonce[]) => (l.reduce((s, x) => s + x.spalter * x.hoejde_mm, 0) / 10).toLocaleString("da-DK", { maximumFractionDigits: 1 });
+  const redaktionelle = aktive.filter((x) => x.aftaler.redaktionelt);
   const sum = aktive.reduce((s, x) => s + (priser.get(x.id) ?? 0), 0);
   const udgNr = (uid: string) => {
     const aktiveUdg = udgaver.filter((u) => !u.aflyst);
@@ -189,7 +191,7 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
     { id: "fastenoter", navn: "Faste noter", sort: (x) => x.aftaler.kunder?.materialenoter, vis: (x) => <span className="small">{x.aftaler.kunder?.materialenoter}</span> },
     { id: "ugenote", navn: "Ugens note", sort: (x) => x.note, vis: (x) => <span className="small">{x.note}</span> },
     ...(seSalg ? [{ id: "pris", navn: "Pris", standard: true, sort: (x: Annonce) => priser.get(x.id) ?? null,
-      vis: (x: Annonce) => <span className="nowrap">{priser.get(x.id) == null ? "–" : `${kr(priser.get(x.id)!)} kr.`}</span> }] : []),
+      vis: (x: Annonce) => <span className="nowrap">{x.aftaler.egenannonce ? <span className="maerke">{x.aftaler.redaktionelt ? "Redaktionelt" : "Egen"}</span> : priser.get(x.id) == null ? "–" : `${kr(priser.get(x.id)!)} kr.`}</span> }] : []),
     { id: "noter", navn: "Flag/note", standard: true, klasse: "c", vis: (x) => ikoner(x.aftaler) },
   ];
 
@@ -204,7 +206,7 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
         <button className="btn-link small" onClick={() => supabase.from("udgaver").select("udgivelsesdato").gt("udgivelsesdato", idag()).eq("aflyst", false).order("udgivelsesdato").limit(1)
           .then(({ data }) => setStart(mandag(((data ?? []) as { udgivelsesdato: string }[])[0]?.udgivelsesdato ?? idag())))}>Næste udgave</button>
       </div>
-      {!indlaeser && <p className="muted small">{aktive.length} annoncer · {spaltemm.toLocaleString("da-DK")} spaltemm{seSalg && aktive.length > 0 && ` · i alt ${kr(sum)} kr.`}</p>}
+      {!indlaeser && <p className="muted small">{betalte.length} {betalte.length === 1 ? "annonce" : "annoncer"} · {scm(betalte)} spalte-cm annoncer{redaktionelle.length > 0 && ` · ${scm(redaktionelle)} spalte-cm redaktionelt`}{seSalg && aktive.length > 0 && ` · i alt ${kr(sum)} kr.`}</p>}
       {indlaeser ? <p className="muted">Indlæser …</p> : (
         <Datatabel id="aftaler.uge" kolonner={kolonner} rows={vist} noegle={(x) => x.id}
           standardSort={{ id: "kunde", ned: false }} onKlik={(x) => navigate(`/backbone/aftaler/${x.aftaler.id}`)}
@@ -226,7 +228,7 @@ function AarVisning({ placeringer, matcher, opdaterNoter, navigate }: Faelles) {
   useEffect(() => {
     setIndlaeser(true);
     supabase.from("indrykninger")
-      .select("id, loebenummer, spalter, hoejde_mm, afvigende, aflyst, note, placering_id, side_id, tillaeg_id, udgaver!inner(id, udgivelsesdato), aftaler!inner(id, ordrenummer, titel, type, status, egenannonce, kunde_id, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)))")
+      .select("id, loebenummer, spalter, hoejde_mm, afvigende, aflyst, note, placering_id, side_id, tillaeg_id, udgaver!inner(id, udgivelsesdato), aftaler!inner(id, ordrenummer, titel, type, status, egenannonce, redaktionelt, kunde_id, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)))")
       .gte("udgaver.udgivelsesdato", `${aar}-01-01`).lte("udgaver.udgivelsesdato", `${aar}-12-31`).neq("aftaler.status", "aflyst")
       .then(async ({ data }) => {
         const l = ((data ?? []) as unknown as Annonce[]).map((x) => ({ ...x, hoejde_mm: Number(x.hoejde_mm) }));
@@ -301,7 +303,7 @@ function ListeVisning({ status, placeringer, saelgere, matcher, ikoner, opdaterN
   const [indlaeser, setIndlaeser] = useState(true);
   useEffect(() => {
     supabase.from("aftaler")
-      .select("id, ordrenummer, titel, type, status, fra_dato, til_dato, egenannonce, moenster, spalter, hoejde_mm, placering_id, side_id, note, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)), indrykninger(aflyst, udgaver(udgivelsesdato))")
+      .select("id, ordrenummer, titel, type, status, fra_dato, til_dato, egenannonce, redaktionelt, moenster, spalter, hoejde_mm, placering_id, side_id, note, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)), indrykninger(aflyst, udgaver(udgivelsesdato))")
       .order("ordrenummer", { ascending: false })
       .then(async ({ data }) => {
         const l = (data ?? []) as unknown as AftaleRaekke[];
@@ -320,7 +322,7 @@ function ListeVisning({ status, placeringer, saelgere, matcher, ikoner, opdaterN
     { id: "ordre", navn: "Ordre", titel: true, standard: true, sort: (r) => r.ordrenummer,
       vis: (r) => <>{r.ordrenummer} <span className="kun-mobil-blok kundenavn">{r.kunder?.navn}</span></> },
     { id: "kunde", navn: "Kunde", standard: true, klasse: "kun-stor-celle", sort: (r) => r.kunder?.navn, vis: (r) => r.kunder?.navn },
-    { id: "titel", navn: "Titel", standard: true, sort: (r) => r.titel, vis: (r) => <>{r.titel}{r.egenannonce && <span className="maerke">Egen</span>}</> },
+    { id: "titel", navn: "Titel", standard: true, sort: (r) => r.titel, vis: (r) => <>{r.titel}{r.egenannonce && <span className="maerke">{r.redaktionelt ? "Redaktionelt" : "Egen"}</span>}</> },
     { id: "type", navn: "Type", sort: (r) => r.type, vis: (r) => TYPE_TEKST[r.type] },
     { id: "status", navn: "Status", standard: true, sort: (r) => r.status,
       vis: (r) => <span className={`maerke ${r.status === "tilbud" ? "gul" : r.status === "aktiv" ? "blaa" : ""}`}>{STATUS_TEKST[r.status]}</span> },

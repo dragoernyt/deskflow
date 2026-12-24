@@ -5,6 +5,7 @@ import { SALG_ROLLER, useMe } from "../me";
 import { tidspunkt } from "../format";
 import GemBar from "../GemBar";
 import UgeMaerke from "../UgeMaerke";
+import Fordeling from "../Fordeling";
 import {
   KATEGORIER, KUNDE_FELTER, MEDIER, SALGSSTATUS, SALGSSTATUS_TEKST, gaeldendeRabat, tomKontakt, tomKunde, trinProcent,
   type Betaler, type Journal, type Kontakt, type Kunde, type Rabat, type Saelger, type Trin, type Valg,
@@ -575,7 +576,7 @@ export default function Kundekort() {
     </>
   );
 
-  const fakturering = (
+  const faktureringFelter = (
     <section className="panel form-gitter">
       <h2>Fakturering</h2>
       {k.status === "emne" && <p className="notice bred">Et emne faktureres ikke. Det sker først, når emnet er blevet kunde.</p>}
@@ -603,6 +604,12 @@ export default function Kundekort() {
         </div>
       )}
     </section>
+  );
+  const fakturering = (
+    <>
+      {faktureringFelter}
+      {seSalg && !ny && k.status !== "emne" && <Fordeling kundeId={k.id} ejer={{ id: k.id, navn: orig.kunde.navn, kundenummer: orig.kunde.kundenummer }} />}
+    </>
   );
 
   const journalFane = !ny && <JournalBoks kundeId={k.id} journal={journal} kontakter={orig.kontakter} navne={navne}
