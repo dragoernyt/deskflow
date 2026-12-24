@@ -41,10 +41,10 @@ with sync_playwright() as p:
     tjek(sql("select string_agg(distinct spalter::text, ',') from indrykninger where not afvigende") == "3" and sql("select spalter from indrykninger where afvigende") == "4", "Ikke-afvigende uger følger aftalen, afvigende beholdes")
     # Flyt side: prisen følger det købte
     anden = pg.locator("table.uger tbody tr", has_text="70001-02").first
-    anden.locator("select[aria-label='Side i ugen']").select_option(label="Kommunesiden")
+    anden.locator("select[aria-label='Side i avisen']").select_option(label="Side 10 · Kommunesiden")
     tjek("Pris som Højreside" in anden.inner_text(), "Flyttet side viser 'Pris som Højreside'")
     pg.click("text=Gem ændringer"); pg.wait_for_timeout(1500)
-    tjek(sql("select p.navn from indrykninger i join placeringer p on p.id=i.side_id where loebenummer=2") == "Kommunesiden", "Faktisk side gemt")
+    tjek(sql("select sidenummer from indrykninger where loebenummer=2") == "10", "Faktisk side gemt (side 10)")
     tjek("1.237,50 kr." in pg.locator("table.uger tbody tr", has_text="70001-02").first.inner_text(), "Pris uændret efter flytning (3 × 100 × 5,50 − 25 % = 1.237,50)")
     # Tillæg i en udgave
     sql("insert into tillaeg (udgave_id, navn) select i.udgave_id, 'Havetillæg' from indrykninger i where loebenummer = 3")
@@ -94,9 +94,9 @@ with sync_playwright() as p:
     lp.goto(f"{U}/backbone/aftaler/{aid}"); lp.wait_for_timeout(1500)
     tjek(lp.locator("input[aria-label='Spalter']").first.is_disabled() and "Pakkepris" not in lp.content(), "Layouter: størrelse låst, ingen pakkepris")
     r3 = lp.locator("table.uger tbody tr", has_text="70001-03").first
-    r3.locator("select[aria-label='Side i ugen']").select_option(label="Det sker-siden")
+    r3.locator("select[aria-label='Side i avisen']").select_option(label="Side 6 · Det sker-siden")
     lp.click("text=Gem ændringer"); lp.wait_for_timeout(1500)
-    tjek(sql("select p.navn from indrykninger i join placeringer p on p.id=i.side_id where i.loebenummer=3 and i.tillaeg_id is null and i.aftale_id='" + aid + "'") == "Det sker-siden", "Layouter flyttede side")
+    tjek(sql("select sidenummer from indrykninger i where i.loebenummer=3 and i.tillaeg_id is null and i.aftale_id='" + aid + "'") == "6", "Layouter flyttede side (side 6)")
     # Mobil
     m = ctx(b, THOMAS, "thomas@dragoernyt.dk", 393, 852, True).new_page()
     m.goto(f"{U}/backbone/aftaler/{aid}"); m.wait_for_timeout(1500)
