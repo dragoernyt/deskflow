@@ -14,7 +14,7 @@ export type Profil = {
 
 export type Rolle =
   | "administrator" | "redaktor" | "saelger" | "journalist"
-  | "korrekturlaeser" | "layouter" | "moderator" | "ekstern_grafiker";
+  | "korrekturlaeser" | "layouter" | "moderator" | "ekstern_grafiker" | "chef" | "loen";
 
 type MeState = {
   profil: Profil | null;
@@ -70,6 +70,7 @@ export const erIntern = (roller: Rolle[]) => roller.some((r) => r !== "moderator
 export const ROLLENAVNE: Record<Rolle, string> = {
   administrator: "Administrator", redaktor: "Redaktør", saelger: "Sælger", journalist: "Journalist",
   korrekturlaeser: "Korrekturlæser", layouter: "Layouter", moderator: "Moderator", ekstern_grafiker: "Ekstern grafiker",
+  chef: "Chef", loen: "Løn",
 };
 
 /** Samme regler som i databasen */

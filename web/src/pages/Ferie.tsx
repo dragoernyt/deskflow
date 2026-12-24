@@ -18,7 +18,7 @@ export default function Ferie() {
   const hent = useCallback(async () => {
     if (!profil) return;
     const [f, p] = await Promise.all([
-      supabase.from("fravaer").select("id, type, fra, til, stedfortraeder_id, note").eq("bruger_id", profil.id).gte("til", idag()).order("fra"),
+      supabase.from("fravaer").select("id, type, fra, til, stedfortraeder_id, note").eq("bruger_id", profil.id).in("type", ["ferie", "fri"]).gte("til", idag()).order("fra"),
       supabase.from("profiler").select("id, fulde_navn, initialer, aktiv").order("fulde_navn"),
     ]);
     setListe((f.data ?? []) as Fravaer[]);

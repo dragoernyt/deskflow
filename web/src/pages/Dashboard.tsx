@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { KUNDE_ROLLER, erIntern, useMe } from "../me";
 import { studioUrl } from "../supabase";
 import Flagboks from "./Flagboks";
+import ManglerBoks from "../arbejdstid/ManglerBoks";
 
 export default function Dashboard() {
   const { profil, roller, loading, error, har } = useMe();
@@ -34,6 +35,7 @@ export default function Dashboard() {
               <span className="tile-text">{har(...KUNDE_ROLLER) ? "Annoncer og kunder" : roller.includes("ekstern_grafiker") ? "Grafikerliste" : roller.includes("moderator") ? "Rettighedsskema" : "Annoncer"}</span>
             </Link>
           </div>
+          <ManglerBoks />
           {har(...KUNDE_ROLLER) && <Flagboks />}
         </>
       )}

@@ -602,3 +602,18 @@ html[data-tema="lys"] .sideoversigt { --sa-fast: #d50f0f; --sa-hoejre: #7a3fd1; 
 .miniside > span { position: absolute; left: 0; right: 0; bottom: 0; background: #3f6fd8; }
 .miniside.overfyldt { border-color: var(--error); } .miniside.overfyldt > span { background: var(--error); }
 .avis-titel { margin: 0.2rem 0 0.2rem; font-size: 1.05rem; }
+
+/* ── Arbejdstid ── */
+.tidsoverblik { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.6rem; margin-bottom: 0.9rem; }
+.tidskort { margin: 0; padding: 0.7rem 0.9rem; } .tidskort b { font-size: 1.35rem; display: block; margin: 0.1rem 0; }
+.roed { color: var(--error); }
+.tidsuge { display: grid; gap: 0.5rem; }
+.tidsdag { margin: 0; padding: 0.6rem 0.8rem; }
+.tidsdag.fridag { opacity: 0.8; } .tidsdag.idag { border-color: var(--accent); }
+.tidsdag.mangler { border-color: var(--error); box-shadow: 0 0 0 1px var(--error); }
+.tidsdag-hoved { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.tidsdag-hoved select { width: auto; }
+.tidsperioder { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; align-items: center; margin-top: 0.4rem; }
+.tidsperiode { display: inline-flex; align-items: center; gap: 0.35rem; }
+.tidsperiode input[type=time] { width: 7.4rem; }
+.tidsdag-fod { margin-top: 0.3rem; min-height: 1em; }

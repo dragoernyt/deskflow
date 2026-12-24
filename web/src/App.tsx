@@ -2,6 +2,9 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth";
 import { AVIS_ROLLER, MeProvider, useMe, type Rolle } from "./me";
 import Avisen from "./sider/Avisen";
+import Arbejdstid from "./arbejdstid/Arbejdstid";
+import ArbejdstidOversigt from "./arbejdstid/Oversigt";
+import AvisSkaering from "./arbejdstid/AvisSkaering";
 import { configOk } from "./supabase";
 import Layout from "./Layout";
 import Login from "./pages/Login";
@@ -48,6 +51,9 @@ export default function App() {
           <Route index element={<Dashboard />} />
           <Route path="backbone/*" element={<Backbone />} />
           <Route path="avisen" element={<Kraever roller={AVIS_ROLLER}><Avisen /></Kraever>} />
+          <Route path="arbejdstid" element={<Arbejdstid />} />
+          <Route path="arbejdstid/oversigt" element={<Kraever roller={["chef", "loen"]}><ArbejdstidOversigt /></Kraever>} />
+          <Route path="indstillinger/arbejdstid" element={<Kraever roller={["administrator"]}><AvisSkaering /></Kraever>} />
           <Route path="profil" element={<MinProfil />} />
           <Route path="administration" element={<Kraever roller={["administrator"]}><Administration /></Kraever>} />
           <Route path="indstillinger" element={<Kraever roller={["administrator"]}><IndstillingerMenu /></Kraever>} />

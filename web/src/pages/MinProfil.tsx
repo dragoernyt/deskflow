@@ -3,6 +3,7 @@ import { ROLLENAVNE, useMe } from "../me";
 import { supabase } from "../supabase";
 import GemBar from "../GemBar";
 import Ferie from "./Ferie";
+import MinAftale from "../arbejdstid/MinAftale";
 import { useTema, type TemaValg } from "../tema";
 
 
@@ -55,6 +56,7 @@ export default function MinProfil() {
         </div>
         <p className="muted small">Valget huskes på denne computer eller telefon.</p>
       </div>
+      <MinAftale />
       <Ferie />
       <GemBar antal={antal} gemmer={gemmer} besked={besked?.tekst ?? null} fejl={!!besked?.fejl}
         onGem={gem} onFortryd={() => { setForm(orig); setBesked(null); }} />

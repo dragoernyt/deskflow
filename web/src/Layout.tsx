@@ -18,8 +18,9 @@ export default function Layout() {
   // Luk mobilmenuen, når man har valgt en side
   useEffect(() => setAaben(false), [pathname]);
 
-  const links = (har("administrator") || har(...AVIS_ROLLER)) && (
+  const links = (
     <>
+      <NavLink to="/arbejdstid">Arbejdstid</NavLink>
       {har(...AVIS_ROLLER) && <NavLink to="/avisen">Avisen</NavLink>}
       {har("administrator") && <>
       <NavLink to="/administration">Administration</NavLink>
