@@ -33,8 +33,8 @@ with sync_playwright() as p:
     t = side(THOMAS, "thomas@dragoernyt.dk")
     # Omdøbte menupunkter
     t.goto(f"{U}/backbone/kunder"); t.wait_for_timeout(1200)
-    tjek(t.locator(".undermenu a", has_text="Onlineannoncer").count() == 1 and t.locator(".undermenu a", has_text="SoMe-annoncer").count() == 1, "Menuen: Onlineannoncer og SoMe-annoncer")
-    tjek(t.locator(".undermenu a", has_text="Grafikerliste").count() == 0 and t.locator(".undermenu a", has_text="Rettighedsskema").count() == 0, "De gamle navne er væk")
+    tjek(t.locator(".hovedmenu a", has_text="Onlineannoncer").count() == 1 and t.locator(".hovedmenu a", has_text="SoMe-annoncer").count() == 1, "Menuen: Onlineannoncer og SoMe-annoncer")
+    tjek(t.locator(".hovedmenu a", has_text="Grafikerliste").count() == 0 and t.locator(".hovedmenu a", has_text="Rettighedsskema").count() == 0, "De gamle navne er væk")
     # Indstillinger → e-conomic: test forbindelsen
     t.goto(f"{U}/indstillinger/economic"); t.wait_for_timeout(1200)
     t.click("button:has-text('Test forbindelsen')"); t.wait_for_timeout(1200)
@@ -85,6 +85,6 @@ with sync_playwright() as p:
     # Sælger (ikke admin) har ikke Fakturering
     m = side(MIKAEL, "mikael@dragoernyt.dk")
     m.goto(f"{U}/backbone/kunder"); m.wait_for_timeout(1200)
-    tjek(m.locator(".undermenu a", has_text="Fakturering").count() == 0, "Sælger har ikke Fakturering")
+    tjek(m.locator(".hovedmenu a", has_text="Fakturering").count() == 0, "Sælger har ikke Fakturering")
     b.close()
 subprocess.run("pkill -f '[m]ock_economic.mjs'; pkill -f '[s]erver/api.mjs'", shell=True)

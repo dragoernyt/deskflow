@@ -104,7 +104,7 @@ with sync_playwright() as p:
     tjek(j.locator(".sideboks .sideannonce").count() >= 1, "Journalist ser annoncerne på siderne")
     tjek(j.locator(".sideannonce[draggable=true]").count() == 0, "Journalist kan ikke flytte annoncer")
     j.goto(f"{U}/backbone"); j.wait_for_timeout(1500)
-    tjek("/backbone/avisen" in j.url and j.locator(".undermenu a", has_text="Kunder").count() == 0, "Journalist: Backbone viser kun Avisen")
+    tjek("/backbone/avisen" in j.url and j.locator(".hovedmenu a", has_text="Kunder").count() == 0, "Journalist: Backbone viser kun Avisen")
     # Mobil
     mob = ctx(b, THOMAS, "thomas@dragoernyt.dk", w=390, h=844, mobile=True).new_page()
     mob.goto(f"{U}/backbone/aftaler?uge={DATO}"); mob.wait_for_timeout(1800)

@@ -3,6 +3,7 @@ import { ROLLENAVNE, useMe } from "../me";
 import { supabase } from "../supabase";
 import GemBar from "../GemBar";
 import Ferie from "./Ferie";
+import { useLocation } from "react-router-dom";
 import MinAftale from "../arbejdstid/MinAftale";
 import { useTema, type TemaValg } from "../tema";
 
@@ -22,6 +23,8 @@ export default function MinProfil() {
   }, [profil]);
 
   const tema = useTema();
+  const { hash } = useLocation();
+  useEffect(() => { if (hash) setTimeout(() => document.querySelector(hash)?.scrollIntoView({ behavior: "smooth", block: "start" }), 300); }, [hash]);
   if (!profil) return <p className="muted">Indlæser …</p>;
   const antal = (Object.keys(form) as (keyof typeof form)[]).filter((k) => form[k] !== orig[k]).length;
 
@@ -56,8 +59,8 @@ export default function MinProfil() {
         </div>
         <p className="muted small">Valget huskes på denne computer eller telefon.</p>
       </div>
-      <MinAftale />
-      <Ferie />
+      <div id="arbejdstid"><MinAftale /></div>
+      <div id="ferie"><Ferie /></div>
       <GemBar antal={antal} gemmer={gemmer} besked={besked?.tekst ?? null} fejl={!!besked?.fejl}
         onGem={gem} onFortryd={() => { setForm(orig); setBesked(null); }} />
     </>

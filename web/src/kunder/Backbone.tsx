@@ -27,19 +27,6 @@ export default function Backbone() {
 
   return (
     <>
-      <nav className="undermenu">
-        <span className="undermenu-titel">Backbone</span>
-        {kunder && <NavLink to="/backbone/kunder">Kunder</NavLink>}
-        {kunder && <NavLink to="/backbone/aftaler">Aftaler</NavLink>}
-        {salg && <NavLink to="/backbone/salg">Salg</NavLink>}
-        {kunder && <NavLink to="/backbone/sovende">Sovende</NavLink>}
-        {avis && <NavLink to="/backbone/avisen">Avisen</NavLink>}
-        {grafiker && <NavLink to="/backbone/onlineannoncer">Onlineannoncer</NavLink>}
-        {moderator && <NavLink to="/backbone/some-annoncer">SoMe-annoncer</NavLink>}
-        {omsaetning && <NavLink to="/backbone/omsaetning">Omsætning</NavLink>}
-        {salg && <NavLink to="/backbone/prisaendring">Prisændring</NavLink>}
-        {admin && <NavLink to="/backbone/fakturering">Fakturering</NavLink>}
-      </nav>
       <Routes>
         <Route index element={kunder ? <Navigate to="kunder" replace /> : moderator ? <Navigate to="some-annoncer" replace /> : grafiker ? <Navigate to="onlineannoncer" replace /> : avis ? <Navigate to="avisen" replace /> : <KommerSnart />} />
         {grafiker && <Route path="onlineannoncer" element={<Grafikerliste />} />}

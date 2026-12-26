@@ -69,7 +69,7 @@ with sync_playwright() as p:
     m.goto(f"{U}/"); m.wait_for_timeout(1500)
     tjek(m.locator(".someflag", has_text="udløber om 5 dage").count() == 1, "Gult flag 7 dage før på forsiden")
     m.goto(f"{U}/backbone"); m.wait_for_timeout(1800)
-    tjek("/backbone/some-annoncer" in m.url and m.locator(".undermenu a", has_text="Kunder").count() == 0, "Moderator lander på SoMe-annoncer og ser ikke kunder")
+    tjek("/backbone/some-annoncer" in m.url and m.locator(".hovedmenu a", has_text="Kunder").count() == 0, "Moderator lander på SoMe-annoncer og ser ikke kunder")
     r = m.locator("tbody tr", has_text="Bageriet")
     tjek("3 af 3 tilbage" in r.inner_text(), "3 af 3 opslag tilbage")
     r.locator("button:has-text('Opslag lavet')").click(); m.wait_for_timeout(1000)
