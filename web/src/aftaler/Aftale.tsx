@@ -98,6 +98,13 @@ export default function Aftale() {
         spalter: 2, hoejde_mm: 100, placering_id: pls.find((x) => x.navn === "Fri placering")?.id ?? pls[0]?.id ?? "",
         side_id: k?.fast_side_id ?? null, note: "",
       };
+      // Genaktivér: kopi af kundens sidste aftale (størrelse, placering, side og titel)
+      const kopiId = sp.get("kopi");
+      if (kopiId) {
+        const { data: kopi } = await supabase.from("aftaler").select("titel, spalter, hoejde_mm, placering_id, side_id").eq("id", kopiId).maybeSingle();
+        if (kopi) Object.assign(start, { titel: (kopi as { titel: string }).titel, spalter: (kopi as { spalter: number }).spalter, hoejde_mm: Number((kopi as { hoejde_mm: number }).hoejde_mm),
+          placering_id: (kopi as { placering_id: string }).placering_id, side_id: (kopi as { side_id: string | null }).side_id });
+      }
       // Ugerne udfyldes efter standardmønsteret (hver uge fra første kommende udgave)
       const alle = (ud.data ?? []) as UdgaveMini[];
       // Kun ugerne i aftalens periode (en ny aftale starter med én uge)

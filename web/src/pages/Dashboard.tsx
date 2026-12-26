@@ -5,6 +5,7 @@ import Flagboks from "./Flagboks";
 import ManglerBoks from "../arbejdstid/ManglerBoks";
 import SomeFlag from "../online/SomeFlag";
 import VarslingsFlag from "../prisaendring/VarslingsFlag";
+import SovendeFlag from "../sovende/SovendeFlag";
 
 export default function Dashboard() {
   const { profil, roller, loading, error, har } = useMe();
@@ -40,6 +41,7 @@ export default function Dashboard() {
           <ManglerBoks />
           {har("moderator", "administrator") && <SomeFlag link />}
           {har("administrator", "saelger", "redaktor") && <VarslingsFlag />}
+          {har(...KUNDE_ROLLER) && <SovendeFlag />}
           {har(...KUNDE_ROLLER) && <Flagboks />}
         </>
       )}

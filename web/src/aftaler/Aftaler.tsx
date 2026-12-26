@@ -108,7 +108,7 @@ export default function Aftaler() {
       </div>
 
       {visning === "uge" && <UgeVisning {...{ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, opdaterNoter, navigate, plFuld, stdSider }} />}
-      {visning === "aar" && <AarVisning {...{ placeringer, matcher, opdaterNoter, navigate }} />}
+      {visning === "aar" && <AarVisning seSalg={seSalg} {...{ placeringer, matcher, opdaterNoter, navigate }} />}
       {visning === "liste" && <ListeVisning {...{ status: filtre.status, placeringer, saelgere, matcher, ikoner, opdaterNoter, navigate }} />}
 
       {dialog && (
@@ -293,10 +293,34 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
 // ─────────────────────────────────────────────────────────────
 // År: én række pr. aftale, ugerne som kolonner
 // ─────────────────────────────────────────────────────────────
-function AarVisning({ placeringer, matcher, opdaterNoter, navigate }: Faelles) {
+function AarVisning({ placeringer, matcher, opdaterNoter, navigate, seSalg }: Faelles & { seSalg: boolean }) {
   const [aar, setAar] = useState(Number(idag().slice(0, 4)) + (Number(idag().slice(5, 7)) === 12 ? 1 : 0));
   const [annoncer, setAnnoncer] = useState<Annonce[]>([]);
   const [indlaeser, setIndlaeser] = useState(true);
+  const [udgUger, setUdgUger] = useState<Map<number, { id: string; udgivelsesdato: string }>>(new Map());
+  const [traek, setTraek] = useState<{ id: string; aftale: string } | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const [genindl, setGenindl] = useState(0);
+  const [besked, setBesked] = useState<{ tekst: string; fejl?: boolean } | null>(null);
+  useEffect(() => {
+    supabase.from("udgaver").select("id, udgivelsesdato, publikationer!inner(har_print)").eq("publikationer.har_print", true).eq("aflyst", false)
+      .gte("udgivelsesdato", `${aar}-01-01`).lte("udgivelsesdato", `${aar}-12-31`).order("udgivelsesdato").then(({ data }) => {
+        const m = new Map<number, { id: string; udgivelsesdato: string }>();
+        for (const u of (data ?? []) as { id: string; udgivelsesdato: string }[]) { const w = isoUge(u.udgivelsesdato); if (!m.has(w) && !(u.udgivelsesdato.slice(5, 7) === "01" && w > 50) && !(u.udgivelsesdato.slice(5, 7) === "12" && w === 1)) m.set(w, u); }
+        setUdgUger(m);
+      });
+  }, [aar]);
+  // Træk en annonce til en anden uge i samme række (kun salg). Ugen bliver afvigende, sidetallet nulstilles.
+  async function flytTilUge(uge: number, aftaleId: string) {
+    const t = traek; setTraek(null); setOver(null);
+    if (!t || t.aftale !== aftaleId) return;
+    const u = udgUger.get(uge);
+    if (!u) { setBesked({ tekst: `Der er ingen udgave i uge ${uge}.`, fejl: true }); return; }
+    if (!window.confirm(`Flyt annoncen til uge ${uge} (${langDato(u.udgivelsesdato)})?\n\nUgen bliver markeret som afvigende.`)) return;
+    const { error } = await supabase.from("indrykninger").update({ udgave_id: u.id, afvigende: true, sidenummer: null }).eq("id", t.id);
+    if (error) setBesked({ tekst: error.code === "23505" ? `Aftalen har allerede en annonce i uge ${uge}.` : "Annoncen kunne ikke flyttes.", fejl: true });
+    else { setBesked({ tekst: `Annoncen er flyttet til uge ${uge}.` }); setGenindl((n) => n + 1); }
+  }
 
   useEffect(() => {
     setIndlaeser(true);
@@ -309,7 +333,7 @@ function AarVisning({ placeringer, matcher, opdaterNoter, navigate }: Faelles) {
         await opdaterNoter([]);
         setIndlaeser(false);
       });
-  }, [aar, opdaterNoter]);
+  }, [aar, opdaterNoter, genindl]);
 
   const raekker = useMemo(() => {
     const m = new Map<string, { a: AftaleInfo; uger: Map<number, Annonce[]> }>();
@@ -337,6 +361,8 @@ function AarVisning({ placeringer, matcher, opdaterNoter, navigate }: Faelles) {
         <div className="spacer" />
         <span className="small aarforklaring"><i className="prik" /> annonce <i className="prik afv" /> afvigende <i className="prik afl" /> aflyst</span>
       </div>
+      {besked && <div className={besked.fejl ? "fejl-boks" : "ok-boks"} role="status">{besked.tekst}</div>}
+      {seSalg && raekker.length > 0 && <p className="muted small">Træk en prik til en anden uge i samme række for at flytte annoncen.</p>}
       {indlaeser ? <p className="muted">Indlæser …</p> : raekker.length === 0 ? <p className="muted">Ingen annoncer i {aar}.</p> : (
         <div className="aartavle-wrap">
           <table className="aartavle">
@@ -349,11 +375,20 @@ function AarVisning({ placeringer, matcher, opdaterNoter, navigate }: Faelles) {
                   <td className="fast"><strong>{a.kunder?.navn}</strong><span className="muted small"> {a.ordrenummer}{a.titel && ` · ${a.titel}`}</span></td>
                   {uger.map((u) => {
                     const l = m.get(u);
-                    if (!l) return <td key={u} />;
+                    const noegle = `${a.id}-${u}`;
+                    const dropProps = traek?.aftale === a.id ? {
+                      onDragOver: (e: React.DragEvent) => { if (!l) { e.preventDefault(); setOver(noegle); } },
+                      onDragLeave: () => setOver((o) => (o === noegle ? null : o)),
+                      onDrop: (e: React.DragEvent) => { e.preventDefault(); flytTilUge(u, a.id); },
+                    } : {};
+                    if (!l) return <td key={u} className={`${over === noegle ? "over" : ""} ${traek?.aftale === a.id && udgUger.has(u) ? "kan-modtage" : ""}`} data-uge={u} {...dropProps} />;
                     const x = l[0];
                     const tekst = l.map((y) => `${annoncenr(a.ordrenummer, y.loebenummer)}: ${sp(y.spalter, y.hoejde_mm)}, ${y.side_id ? placeringer.get(y.side_id) : placeringer.get(y.placering_id)}${y.aflyst ? " (aflyst)" : ""}`).join("\n");
-                    return <td key={u} title={`Uge ${u} · ${langDato(x.udgaver.udgivelsesdato)}\n${tekst}`}>
-                      <i className={`prik ${l.every((y) => y.aflyst) ? "afl" : l.some((y) => y.afvigende) ? "afv" : ""}`} />{l.length > 1 && <sup>{l.length}</sup>}</td>;
+                    return <td key={u} title={`Uge ${u} · ${langDato(x.udgaver.udgivelsesdato)}\n${tekst}`} data-uge={u}>
+                      <i className={`prik ${l.every((y) => y.aflyst) ? "afl" : l.some((y) => y.afvigende) ? "afv" : ""} ${seSalg && l.length === 1 ? "traekbar" : ""}`}
+                        draggable={seSalg && l.length === 1} onClick={(e) => { if (traek) e.stopPropagation(); }}
+                        onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData("text/plain", x.id); e.dataTransfer.effectAllowed = "move"; setTraek({ id: x.id, aftale: a.id }); }}
+                        onDragEnd={() => { setTraek(null); setOver(null); }} />{l.length > 1 && <sup>{l.length}</sup>}</td>;
                   })}
                 </tr>
               ))}

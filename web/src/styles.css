@@ -650,3 +650,10 @@ html:not([data-tema="lys"]) .omsaetningsgraf { --s1: #338ced; --s1lys: #1b64be; 
 .soejle.stak .del.fuld + .del.lys:not([style*="height: 0%"]) { margin-bottom: 0; }
 .soejle .del.foer { background: var(--s2); border-radius: 4px 4px 0 0; }
 .graf-navn { text-align: center; margin-top: 0.25rem; }
+
+/* ── Træk og slip: salgstavle og årstavle ── */
+.salgskolonne.over { outline: 2px dashed var(--accent); outline-offset: 2px; background: var(--soft-accent); }
+.salgskort[draggable=true] { cursor: grab; } .salgskort.traekkes { opacity: 0.45; }
+.prik.traekbar { cursor: grab; }
+.aartavle td.kan-modtage { background: var(--soft-neutral); }
+.aartavle td.over { background: var(--soft-accent) !important; outline: 2px solid var(--accent); outline-offset: -2px; }

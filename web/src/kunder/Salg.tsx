@@ -7,6 +7,7 @@ import type { Saelger } from "./typer";
 type Raekke = {
   id: string; kundenummer: number | null; navn: string; status: "emne" | "aaben" | "lukket"; saelger_id: string | null; by: string;
   kunde_salg: { salgsstatus: string; opdateret: string } | null;
+  sovende_siden: string | null;
   kunde_journal: { id: string; tekst: string; paamindelse: string | null; paamindelse_klaret: boolean; tidspunkt: string; type: string }[];
 };
 
@@ -26,12 +27,15 @@ export default function Salg() {
   const [mine, setMine] = useState(har("saelger"));
   const [indlaeser, setIndlaeser] = useState(true);
   const [fejl, setFejl] = useState<string | null>(null);
+  const [traek, setTraek] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
+      await supabase.rpc("opdater_sovende");
       const [k, s] = await Promise.all([
         supabase.from("kunder")
-          .select("id, kundenummer, navn, status, saelger_id, by, kunde_salg(salgsstatus, opdateret), kunde_journal(id, tekst, paamindelse, paamindelse_klaret, tidspunkt, type)")
+          .select("id, kundenummer, navn, status, saelger_id, by, sovende_siden, kunde_salg(salgsstatus, opdateret), kunde_journal(id, tekst, paamindelse, paamindelse_klaret, tidspunkt, type)")
           .neq("status", "lukket"),
         supabase.rpc("saelgere"),
       ]);
@@ -42,6 +46,16 @@ export default function Salg() {
     })();
   }, []);
 
+  // Træk et kort til en anden kolonne = ny salgsstatus
+  async function flyt(id: string, status: string) {
+    setTraek(null); setOver(null);
+    const r = rows.find((x) => x.id === id);
+    if (!r || kolonne(r) === status) return;
+    const foer = rows;
+    setRows((l) => l.map((x) => (x.id === id ? { ...x, kunde_salg: { salgsstatus: status, opdateret: new Date().toISOString() } } : x)));
+    const { error } = await supabase.from("kunde_salg").upsert({ kunde_id: id, salgsstatus: status, opdateret: new Date().toISOString() });
+    if (error) { setRows(foer); setFejl("Kunne ikke flytte kortet."); }
+  }
   const initialer = useMemo(() => new Map(saelgere.map((s) => [s.id, s.initialer || s.fulde_navn])), [saelgere]);
   const filtreret = rows.filter((r) => !mine || r.saelger_id === profil?.id);
 
@@ -90,15 +104,18 @@ export default function Salg() {
                 return pa.localeCompare(pb) || a.navn.localeCompare(b.navn);
               });
               return (
-                <section key={kol.v} className="salgskolonne">
+                <section key={kol.v} className={`salgskolonne ${over === kol.v ? "over" : ""}`} data-kolonne={kol.v}
+                  onDragOver={(e) => { if (traek) { e.preventDefault(); setOver(kol.v); } }} onDragLeave={() => setOver((o) => (o === kol.v ? null : o))}
+                  onDrop={(e) => { e.preventDefault(); const id = e.dataTransfer.getData("text/plain"); if (id) flyt(id, kol.v); }}>
                   <h2>{kol.t} <span className="muted">{liste.length}</span></h2>
                   {liste.length === 0 && <p className="muted small">Ingen.</p>}
                   {liste.map((r) => {
                     const p = naestePaamindelse(r);
                     const note = sidsteSalgsnote(r);
                     return (
-                      <Link key={r.id} to={`/backbone/kunder/${r.id}?fane=salg`} className="salgskort">
-                        <div className="navn">{r.navn} {r.status === "emne" ? <span className="maerke gul">Emne</span> : <span className="maerke">Kunde</span>}</div>
+                      <Link key={r.id} to={`/backbone/kunder/${r.id}?fane=salg`} className={`salgskort ${traek === r.id ? "traekkes" : ""}`} draggable
+                        onDragStart={(e) => { e.dataTransfer.setData("text/plain", r.id); e.dataTransfer.effectAllowed = "move"; setTraek(r.id); }} onDragEnd={() => { setTraek(null); setOver(null); }}>
+                        <div className="navn">{r.navn} {r.status === "emne" ? <span className="maerke gul">Emne</span> : <span className="maerke">Kunde</span>}{r.sovende_siden && <span className="maerke">Sovende</span>}</div>
                         <div className="linje">
                           {r.saelger_id ? initialer.get(r.saelger_id) ?? "" : "Ingen sælger"}{r.by && ` · ${r.by}`}
                           {p && <> · <span className={p.paamindelse! <= idag() ? "paamind" : ""}>Påmind {kortDato(p.paamindelse!)}</span></>}
@@ -111,7 +128,7 @@ export default function Salg() {
               );
             })}
           </div>
-          <p className="muted small">Vundne, tabte og "ikke nu" vises ikke her. Find dem under Kunder.</p>
+          <p className="muted small">Træk et kort til en anden kolonne for at ændre salgsstatus. Vundne, tabte og "ikke nu" vises ikke her. Find dem under Kunder.</p>
         </>
       )}
     </>
