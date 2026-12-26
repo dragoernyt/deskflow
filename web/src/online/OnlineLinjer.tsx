@@ -48,14 +48,18 @@ export default function OnlineLinjer({ aftaleId, fra, til, kanRette, seSalg, ege
   const [placeringer, setPlaceringer] = useState<OnlinePlacering[]>([]);
   const [linjer, setLinjer] = useState<Produkt[]>([]);
   const [ny, setNy] = useState<Ny | null>(null);
+  const [prisliste, setPrisliste] = useState<{ online: { placering_id: string; periodetype: string; pris: number; gyldig_fra: string }[]; some: { medie_id: string; antal_opslag: number | null; pris: number; gyldig_fra: string }[] }>({ online: [], some: [] });
   const [fejl, setFejl] = useState<string | null>(null);
 
   const hent = useCallback(async () => {
-    const [m, p, l] = await Promise.all([
+    const [m, p, l, op, sp] = await Promise.all([
       supabase.from("medier").select("*").order("raekkefoelge"),
       supabase.from("online_placeringer").select("*").order("raekkefoelge"),
       supabase.from("aftale_produkter").select("*").eq("aftale_id", aftaleId).order("fra"),
+      supabase.from("online_priser").select("placering_id, periodetype, pris, gyldig_fra").order("gyldig_fra", { ascending: false }),
+      supabase.from("some_priser").select("medie_id, antal_opslag, pris, gyldig_fra").order("gyldig_fra", { ascending: false }),
     ]);
+    setPrisliste({ online: (op.data ?? []) as never[], some: (sp.data ?? []) as never[] });
     setMedier((m.data ?? []) as Medie[]);
     setPlaceringer((p.data ?? []) as OnlinePlacering[]);
     setLinjer(((l.data ?? []) as Produkt[]).map((x) => ({ ...x, pris: Number(x.pris), listevaerdi: x.listevaerdi === null ? null : Number(x.listevaerdi) })));
@@ -89,6 +93,21 @@ export default function OnlineLinjer({ aftaleId, fra, til, kanRette, seSalg, ege
     if (error) setFejl("Kunne ikke slettes."); else hent();
   }
 
+  // Prislisten (faste priser), hvis der er en for linjen: rækkefølgen er aftalt pris, ellers prislisten
+  const listepris = (l: Produkt): { pris: number; model: Produkt["prismodel"]; periodetype?: Produkt["periodetype"]; tekst: string } | null => {
+    const m = medie(l.medie_id);
+    if (m?.type === "online" && l.placering_id) {
+      const r = prisliste.online.find((x) => x.placering_id === l.placering_id && x.gyldig_fra <= l.fra && (l.prismodel !== "periode" || x.periodetype === (l.periodetype ?? "maaned")));
+      return r ? { pris: Number(r.pris), model: "periode", periodetype: r.periodetype as Produkt["periodetype"], tekst: `${Number(r.pris).toLocaleString("da-DK")} kr. pr. ${PERIODETYPER.find((t) => t.v === r.periodetype)?.t}` } : null;
+    }
+    if (m?.type === "some") {
+      const pakke = l.antal_opslag ? prisliste.some.find((x) => x.medie_id === l.medie_id && x.antal_opslag === l.antal_opslag && x.gyldig_fra <= l.fra) : undefined;
+      if (pakke) return { pris: Number(pakke.pris), model: "pakke", tekst: `pakke med ${pakke.antal_opslag} opslag: ${Number(pakke.pris).toLocaleString("da-DK")} kr.` };
+      const r = prisliste.some.find((x) => x.medie_id === l.medie_id && x.antal_opslag === null && x.gyldig_fra <= l.fra);
+      return r ? { pris: Number(r.pris), model: "opslag", tekst: `${Number(r.pris).toLocaleString("da-DK")} kr. pr. opslag` } : null;
+    }
+    return null;
+  };
   const aktive = linjer.filter((l) => !l.aflyst);
   const sum = aktive.reduce((t, l) => t + produktPris(l), 0);
   const tal = (v: string) => Number(v.replace(",", ".")) || 0;
@@ -161,7 +180,7 @@ export default function OnlineLinjer({ aftaleId, fra, til, kanRette, seSalg, ege
                               onBlur={(e) => ret(l, { listevaerdi: e.target.value.trim() ? tal(e.target.value) : null })} /> kr.</span>
                         ) : (
                           <span className="row" style={{ gap: "0.3rem" }}>
-                            <input inputMode="decimal" aria-label="Pris" style={{ width: "6.5rem" }} defaultValue={kr(l.pris)} disabled={!kanRette}
+                            <input key={`p${l.pris}`} inputMode="decimal" aria-label="Pris" style={{ width: "6.5rem" }} defaultValue={kr(l.pris)} disabled={!kanRette}
                               onBlur={(e) => { const v = tal(e.target.value.replace(/\./g, "")); if (v !== l.pris) ret(l, { pris: v }); }} /> kr.
                             {l.prismodel === "periode" && (
                               <select aria-label="Pr." value={l.periodetype ?? "maaned"} disabled={!kanRette} onChange={(e) => ret(l, { periodetype: e.target.value as Produkt["periodetype"] })}>
@@ -170,6 +189,9 @@ export default function OnlineLinjer({ aftaleId, fra, til, kanRette, seSalg, ege
                             {l.prismodel === "opslag" && <span className="muted small">pr. opslag</span>}
                           </span>
                         )}
+                        {(() => { const lp = listepris(l); return lp && kanRette && l.prismodel !== "inkluderet" && !(l.prismodel === lp.model && l.pris === lp.pris && (lp.model !== "periode" || l.periodetype === lp.periodetype)) ? (
+                          <div className="small"><span className="muted">Prisliste: {lp.tekst}</span> <button className="btn-link small" onClick={() => ret(l, { prismodel: lp.model, pris: lp.pris, ...(lp.periodetype ? { periodetype: lp.periodetype } : {}) })}>Brug</button></div>
+                        ) : null; })()}
                         <div className="small muted">
                           {l.prismodel === "inkluderet" ? "0 kr. på fakturaen"
                             : l.prismodel === "periode" ? `${antalPerioder(l.periodetype, l.fra, l.til)} × ${kr(l.pris)} = ${kr(produktPris(l))} kr.`

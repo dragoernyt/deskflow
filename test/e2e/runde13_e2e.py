@@ -1,0 +1,93 @@
+# Ende-til-ende-test: trin 9, prisændring og varsling, og priser for online og SoMe.
+exec(open('/home/claude/deskflow/test/e2e/kunder_e2e.py').read().split("with sync_playwright() as p:")[0])
+from playwright.sync_api import sync_playwright
+import os, json as _json, datetime as dt
+U = "http://localhost:4173"
+MIKAEL = "00000000-0000-0000-0000-00000000000b"
+subprocess.run("pkill -f '[m]ock_economic.mjs'; pkill -f '[s]erver/api.mjs'", shell=True)
+subprocess.Popen(["node", "test/e2e/mock_economic.mjs"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+env = dict(os.environ, PORT="8787", SUPABASE_REST="http://localhost:3001", ECONOMIC_URL="http://127.0.0.1:8799", ECONOMIC_APP_SECRET="test", ECONOMIC_GRANT="test")
+subprocess.Popen(["node", "server/api.mjs"], env=env, start_new_session=True, stdout=open("/tmp/api.log", "w"), stderr=subprocess.STDOUT)
+import time; time.sleep(1.5)
+sql("insert into priser (placering_id, mm_pris, gyldig_fra) select id, 4.50, '2020-01-01' from placeringer where navn = 'Fri placering'")
+PUB = sql("select id from publikationer where navn='Dragør Nyt'"); FRI = sql("select id from placeringer where navn='Fri placering'")
+K1 = sql("select id from kunder where kundenummer=10001"); K2 = sql("select id from kunder where kundenummer=10002")
+# Fast kunde: Dragør Blomster med rabataftale (Mikael er ansvarlig for Bageriet, som ikke har rabat)
+sql(f"insert into kunde_rabatter (kunde_id, procent, gyldig_fra, betegnelse) values ('{K1}', 20, '2020-01-01', 'Årskunde')")
+D = (dt.date.today() - dt.timedelta(days=3)).isoformat()
+sql(f"insert into udgaver (publikation_id, udgivelsesdato) values ('{PUB}', '{D}') on conflict do nothing")
+UDG = sql(f"select id from udgaver where publikation_id='{PUB}' and udgivelsesdato='{D}'")
+A = sql(f"insert into aftaler (kunde_id, publikation_id, titel, fra_dato, til_dato, spalter, hoejde_mm, placering_id) values ('{K1}', '{PUB}', 'Fast', '{D}', '{D}', 2, 100, '{FRI}') returning id").splitlines()[0]
+sql(f"insert into indrykninger (aftale_id, udgave_id, spalter, hoejde_mm, placering_id) values ('{A}', '{UDG}', 2, 100, '{FRI}')")
+NY = (dt.date.today() + dt.timedelta(days=40)).isoformat()
+
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+    def side(uid, email):
+        pg = ctx(b, uid, email).new_page(); pg.on("dialog", lambda d: d.accept())
+        pg.route(f"{U}/api/**", lambda route, req: route.fulfill(response=route.fetch(url=req.url.replace(U, "http://127.0.0.1:8787"))))
+        return pg
+    t = side(THOMAS, "thomas@dragoernyt.dk")
+    t.goto(f"{U}/backbone/prisaendring"); t.wait_for_timeout(1500)
+    tjek(t.locator("text=Der er ingen prisændringer endnu").count() == 1, "Ingen prisændringer fra start")
+    t.click("button:has-text('+ Ny prisændring')"); t.wait_for_timeout(800)
+    t.fill("label:has-text('Nye priser fra') input", NY); t.wait_for_timeout(1200)
+    raek = t.locator("tr", has_text="Fri placering").first
+    tjek("4,50" in raek.inner_text(), "Viser nuværende mm-pris")
+    raek.locator("input").fill("5,00"); t.wait_for_timeout(200)
+    tjek("+11,1 %" in raek.inner_text(), f"Viser ændringen i procent ({raek.inner_text()!r})")
+    t.click("button:has-text('Gem prisændringen')"); t.wait_for_timeout(2500)
+    tjek(sql(f"select mm_pris from priser where gyldig_fra='{NY}' and placering_id='{FRI}'") == "5.00", "Ny pris lagt fra datoen")
+    tjek(t.locator("tbody tr", has_text="Dragør Blomster").count() == 1 and t.locator("tbody tr", has_text="Bageriet").count() == 0, "Varslingsskemaet har den faste kunde (med rabataftale)")
+    r = t.locator("tbody tr", has_text="Dragør Blomster")
+    t.wait_for_timeout(1500)
+    rab = float(sql(f"select gaeldende_rabat('{K1}', '{NY}')"))
+    foer, efter = 900 * (100 - rab) / 100, 1000 * (100 - rab) / 100
+    f2 = lambda x: f"{x:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    tjek(f2(foer) in r.inner_text() and f2(efter) in r.inner_text() and f"{f2(efter - foer)} kr. · 11,1 %" in r.inner_text(), f"Effekt pr. annonce med kundens rabat ({r.inner_text()!r})")
+    t.screenshot(path="/tmp/shots/r13-prisaendring.png", full_page=True)
+    # Prisen for kunderne
+    tjek(sql(f"select mm_pris from beregn_pris('{FRI}', 2, 100, '{NY}', null, '{K1}')") == "4.50", "Fast kunde beholder den gamle pris")
+    tjek(sql(f"select mm_pris from beregn_pris('{FRI}', 2, 100, '{NY}', null, '{K2}')") == "5.00", "Andre kunder får den nye pris")
+    # Varsling med fakturaen
+    t.goto(f"{U}/backbone/fakturering"); t.wait_for_timeout(1500)
+    t.fill("label:has-text('Fra') input", (dt.date.today() - dt.timedelta(days=10)).isoformat()); t.fill("label:has-text('Til') input", dt.date.today().isoformat())
+    t.click("button:has-text('Lav fakturakladder')"); t.wait_for_timeout(1500)
+    t.click("button:has-text('Send alle klar')"); t.wait_for_timeout(2500)
+    kl = [_json.loads(l)["body"] for l in open("/tmp/mock_economic.log") if '"/invoices/drafts"' in l and '"POST"' in l]
+    tjek(any("Vi justerer vores annoncepriser" in (k.get("notes") or {}).get("textLine1", "") for k in kl), "Varslingsteksten står på fakturaen til e-conomic")
+    tjek(sql(f"select status||'|'||varslet_via||'|'||implementer_fra from prisaendring_kunder where kunde_id='{K1}'") == f"varslet|faktura|{NY}", "Kunden er varslet via fakturaen, nye priser fra datoen")
+    tjek(sql(f"select mm_pris from beregn_pris('{FRI}', 2, 100, '{NY}', null, '{K1}')") == "5.00", "Efter varsling får den faste kunde den nye pris")
+    t.goto(f"{U}/backbone/prisaendring"); t.wait_for_timeout(2000)
+    tjek(t.locator("tbody tr", has_text="Dragør Blomster").count() == 0 and "Mangler varsling (0)" in t.content(), "Kunden er fjernet fra listen over manglende varsling")
+    t.click("button:has-text('Varslet (1)')"); t.wait_for_timeout(500)
+    tjek("med faktura" in t.locator("tbody tr", has_text="Dragør Blomster").inner_text(), "Står under Varslet med faktura")
+    # Flag: ny prisændring tæt på fristen, kunde manuelt tilføjet
+    sql(f"insert into prisaendringer (navn, gyldig_fra, varslingsfrist) values ('Hurtig', current_date + 10, 7)")
+    sql(f"insert into prisaendring_kunder (prisaendring_id, kunde_id) select id, '{K2}' from prisaendringer where navn='Hurtig'")
+    m = side(MIKAEL, "mikael@dragoernyt.dk")
+    m.goto(f"{U}/"); m.wait_for_timeout(1500)
+    tjek(m.locator(".varslingsflag", has_text="Bageriet").count() == 1, "Ansvarlig sælger får flag om manglende varsling")
+    t.goto(f"{U}/"); t.wait_for_timeout(1500)
+    tjek(t.locator(".varslingsflag", has_text="Bageriet").count() == 1, "Administrator får også flaget")
+    t.goto(f"{U}/backbone/prisaendring"); t.wait_for_timeout(1500)
+    t.click("[aria-label=Prisændringer] button:has-text('Hurtig')"); t.wait_for_timeout(1500)
+    t.locator("tbody tr", has_text="Bageriet").locator("button:has-text('Markér som varslet')").click(); t.wait_for_timeout(300)
+    t.locator("tbody tr", has_text="Bageriet").locator("button:has-text('Gem')").click(); t.wait_for_timeout(1200)
+    tjek(sql(f"select status||'|'||varslet_via from prisaendring_kunder where kunde_id='{K2}'") == "varslet|manuelt", "Manuel varsling")
+    # Faste priser for online og SoMe
+    sql("insert into online_placeringer (medie_id, navn, bredde_px, hoejde_px) select id, 'Topbanner', 930, 180 from medier where navn='dragoer-nyt.dk'")
+    t.goto(f"{U}/indstillinger/online-priser"); t.wait_for_timeout(1500)
+    pnl = t.locator(".panel", has_text="Topbanner")
+    pnl.locator("select").select_option("uge"); pnl.locator("input[aria-label=Pris]").fill("600"); pnl.locator("input[aria-label='Gælder fra']").fill("2020-01-01")
+    pnl.locator("button:has-text('+ Tilføj pris')").click(); t.wait_for_timeout(1000)
+    tjek(sql("select periodetype||'|'||pris::int from online_priser") == "uge|600", "Fast onlinepris pr. uge")
+    t.goto(f"{U}/backbone/aftaler/{A}"); t.wait_for_timeout(2000)
+    t.click("button:has-text('+ Tilføj periode')"); t.click("[aria-label=Medier] button:has-text('dragoer-nyt.dk')")
+    t.click("button:has-text('Opret linje')"); t.wait_for_timeout(1500)
+    web = t.locator("tr[data-linje='dragoer-nyt.dk']")
+    tjek("Prisliste: 600 kr. pr. uge" in web.inner_text(), "Aftalen viser prislisten")
+    web.locator("button:has-text('Brug')").click(); t.wait_for_timeout(1000)
+    tjek(sql(f"select prismodel||'|'||periodetype||'|'||pris::int from aftale_produkter where aftale_id='{A}'") == "periode|uge|600", "Brug prislisten sætter pris pr. uge")
+    b.close()
+subprocess.run("pkill -f '[m]ock_economic.mjs'; pkill -f '[s]erver/api.mjs'", shell=True)

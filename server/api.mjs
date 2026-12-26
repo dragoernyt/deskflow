@@ -106,7 +106,8 @@ async function sendKladde(jwt, id) {
       paymentTerms: { paymentTermsNumber: Number(ind.betalingsbetingelse) },
       layout: { layoutNumber: Number(ind.layout) },
       references: { other: k.noegle },
-      notes: { heading: `Annoncer ${new Date(k.periode_fra).toLocaleDateString("da-DK")}–${new Date(k.periode_til).toLocaleDateString("da-DK")}` },
+      notes: { heading: `Annoncer ${new Date(k.periode_fra).toLocaleDateString("da-DK")}–${new Date(k.periode_til).toLocaleDateString("da-DK")}`,
+        ...(k.note ? { textLine1: k.note } : {}) },   // fx varsling af prisændring
       lines: k.linjer.map((l) => ({
         lineNumber: l.linjenr, sortKey: l.linjenr, description: l.tekst,
         product: { productNumber: varenr(l.produkttype) },

@@ -11,6 +11,7 @@ import Grafikerliste from "../online/Grafikerliste";
 import Rettighedsskema from "../online/Rettighedsskema";
 import Fakturering from "../faktura/Fakturering";
 import Omsaetning from "../omsaetning/Omsaetning";
+import Prisaendring from "../prisaendring/Prisaendring";
 
 export default function Backbone() {
   const { har, loading } = useMe();
@@ -34,6 +35,7 @@ export default function Backbone() {
         {grafiker && <NavLink to="/backbone/onlineannoncer">Onlineannoncer</NavLink>}
         {moderator && <NavLink to="/backbone/some-annoncer">SoMe-annoncer</NavLink>}
         {omsaetning && <NavLink to="/backbone/omsaetning">Omsætning</NavLink>}
+        {salg && <NavLink to="/backbone/prisaendring">Prisændring</NavLink>}
         {admin && <NavLink to="/backbone/fakturering">Fakturering</NavLink>}
       </nav>
       <Routes>
@@ -44,6 +46,7 @@ export default function Backbone() {
         <Route path="rettighedsskema" element={<Navigate to="/backbone/some-annoncer" replace />} />
         {admin && <Route path="fakturering" element={<Fakturering />} />}
         {omsaetning && <Route path="omsaetning" element={<Omsaetning />} />}
+        {salg && <Route path="prisaendring" element={<Prisaendring />} />}
         {avis && <Route path="avisen" element={<Avisen />} />}
         {kunder && <Route path="kunder" element={<Kundeliste />} />}
         {kunder && <Route path="kunder/:id" element={<Kundekort />} />}
