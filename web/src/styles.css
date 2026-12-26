@@ -627,3 +627,6 @@ tr.aflyst td { opacity: 0.55; }
 .raekke-roed td { background: var(--soft-error) !important; } .raekke-gul td { background: var(--soft-warn) !important; }
 .gul { color: var(--warn); }
 .someflag ul { margin: 0; } .someflag li { padding: 0.25rem 0; }
+.traek-maerkat { position: fixed; top: -100px; left: -100px; padding: 0.3rem 0.6rem; border-radius: 6px; background: #3f6fd8; color: #fff; font: 600 0.8rem/1.2 Inter, system-ui, sans-serif; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.3); }
+.aviskort.over { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); background: var(--soft-accent); }
+.ok-boks { border-radius: 8px; padding: 0.55rem 0.8rem; margin: 0 0 0.6rem; font-size: 0.88rem; background: var(--soft-ok); border: 1px solid var(--ok); }

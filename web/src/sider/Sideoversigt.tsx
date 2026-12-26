@@ -25,6 +25,9 @@ export function sideNrFor(a: SideAnnonce, placeringer: Placering[], antal: numbe
   const pl = a.side_id ? placeringer.find((p) => p.id === a.side_id) : undefined;
   return pl ? sideFor(pl, antal) : null;
 }
+/** Datatype, når en annonce trækkes (bruges af Avisen til at flytte til en anden uge) */
+export const ANNONCE_TYPE = "application/x-deskflow-annonce";
+
 type Blok = SideAnnonce & { x: number; y: number; luft: number };
 
 export const LUFT = 2;             // mm luft over hver annonce
@@ -97,7 +100,7 @@ export function layoutSide(nr: number, annoncer: SideAnnonce[], spalter: number,
 const pct = (n: number) => `${Math.round(n)} %`;
 const scm = (mm: number) => (mm / 10).toLocaleString("da-DK", { maximumFractionDigits: 1 });
 
-export default function Sideoversigt({ udgaver, placeringer, onAendret }: { udgaver: Udgave[]; placeringer: Placering[]; onAendret?: () => void }) {
+export default function Sideoversigt({ udgaver, placeringer, onAendret, genindlaes = 0 }: { udgaver: Udgave[]; placeringer: Placering[]; onAendret?: () => void; genindlaes?: number }) {
   const { har } = useMe();
   const navigate = useNavigate();
   const seSalg = har(...SALG_ROLLER);
@@ -123,7 +126,7 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret }: { udga
     setAnnoncer(((data ?? []) as SideplanRaekke[]).filter((r) => r.udgave_id === udgId).map(fraSideplan));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [udgId]);
-  useEffect(() => { hent(); }, [hent]);
+  useEffect(() => { hent(); }, [hent, genindlaes]);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setValgt(null); };
     window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc);
@@ -222,7 +225,19 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret }: { udga
       className={`sideannonce ${binding(a) === "fast" ? "fast-side" : binding(a) === "hoejre" ? "hoejre-side" : ""} ${a.aftaler.redaktionelt ? "redaktionel" : ""} ${a.aftaler.status === "tilbud" ? "tilbud" : ""} ${valgt === a.id ? "valgt" : ""}`}
       style={stil} data-tip={`${a.aftaler.kunder?.navn ?? a.aftaler.titel} · ${a.spalter} × ${a.hoejde_mm.toLocaleString("da-DK")} mm${binding(a) ? ` · købt som ${koebt(a)?.navn}` : ""}`}
       aria-label={`Annonce ${a.aftaler.kunder?.navn ?? a.aftaler.titel}`}
-      onDragStart={(e) => { e.dataTransfer.setData("text/plain", a.id); e.dataTransfer.effectAllowed = "move"; setTraek(a.id); }}
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/plain", a.id);
+        e.dataTransfer.setData(ANNONCE_TYPE, JSON.stringify({ id: a.id, navn: a.aftaler.kunder?.navn ?? a.aftaler.titel, fast: !!binding(a) }));
+        e.dataTransfer.effectAllowed = "move";
+        // Vis kun en lille mærkat med navn og størrelse, mens man trækker (ikke hele siden)
+        const m = document.createElement("div");
+        m.className = "traek-maerkat";
+        m.textContent = `${a.aftaler.kunder?.navn ?? a.aftaler.titel} · ${a.spalter} × ${a.hoejde_mm.toLocaleString("da-DK")} mm`;
+        document.body.appendChild(m);
+        e.dataTransfer.setDragImage(m, 12, 12);
+        setTimeout(() => m.remove(), 0);
+        setTraek(a.id);
+      }}
       onDragEnd={() => { setTraek(null); setOver(null); }}
       onClick={(e) => { e.stopPropagation(); if (kanFlytte) setValgt(valgt === a.id ? null : a.id); }}>
       <span className="sideannonce-navn">{a.aftaler.kunder?.navn ?? a.aftaler.titel}</span>

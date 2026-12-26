@@ -2,9 +2,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "../supabase";
+import { SALG_ROLLER, useMe } from "../me";
 import UgeMaerke from "../UgeMaerke";
 import { isoUge, type Placering } from "../aftaler/typer";
-import Sideoversigt, { fraSideplan, layoutSide, sideNrFor, type SideAnnonce, type SideplanRaekke } from "./Sideoversigt";
+import Sideoversigt, { ANNONCE_TYPE, fraSideplan, layoutSide, sideNrFor, type SideAnnonce, type SideplanRaekke } from "./Sideoversigt";
 
 type Pub = { id: string; spalter: number; sidehoejde_mm: number; standard_antal_sider: number };
 type Udgave = { id: string; udgivelsesdato: string; antal_sider: number | null };
@@ -17,6 +18,11 @@ export default function Avisen() {
   const [udgaver, setUdgaver] = useState<Udgave[]>([]);
   const [annoncer, setAnnoncer] = useState<(SideAnnonce & { udgave_id: string })[]>([]);
   const [sp, setSp] = useSearchParams();
+  const { har } = useMe();
+  const seSalg = har(...SALG_ROLLER);
+  const [overKort, setOverKort] = useState<string | null>(null);
+  const [genindlaes, setGenindlaes] = useState(0);
+  const [besked, setBesked] = useState<{ tekst: string; fejl?: boolean } | null>(null);
   const valgtDato = sp.get("uge");
 
   const idag = iso(new Date());
@@ -44,6 +50,20 @@ export default function Avisen() {
   }, [idag, slut, hentPlan]);
 
   const valgt = udgaver.find((u) => u.udgivelsesdato === valgtDato) ?? udgaver[0];
+
+  // Træk en annonce op på en anden avis = flyt den til den uge (kun salg; layouteren kan ikke ændre bookingen)
+  async function flytTilUge(e: React.DragEvent, u: Udgave) {
+    e.preventDefault(); setOverKort(null);
+    const raa = e.dataTransfer.getData(ANNONCE_TYPE);
+    if (!raa || u.id === valgt?.id) return;
+    const { id, navn } = JSON.parse(raa) as { id: string; navn: string };
+    const uge = `uge ${isoUge(u.udgivelsesdato)}`;
+    if (!seSalg) { setBesked({ tekst: `Kun sælgerne kan flytte en annonce til en anden uge. Kontakt sælgeren, hvis ${navn} skal flyttes til ${uge}.`, fejl: true }); return; }
+    if (!window.confirm(`Flyt ${navn} til ${uge} (${new Date(u.udgivelsesdato + "T12:00:00").toLocaleDateString("da-DK", { day: "numeric", month: "long" })})?\n\nUgen bliver markeret som afvigende, og sidenummeret nulstilles.`)) return;
+    const { error } = await supabase.from("indrykninger").update({ udgave_id: u.id, afvigende: true, sidenummer: null }).eq("id", id);
+    if (error) setBesked({ tekst: error.message.includes("indrykning_en_pr_udgave") || error.code === "23505" ? `Aftalen har allerede en annonce i ${uge}.` : "Annoncen kunne ikke flyttes.", fejl: true });
+    else { setBesked({ tekst: `${navn} er flyttet til ${uge}.` }); hentPlan(); setGenindlaes((n) => n + 1); }
+  }
   const vaelg = (u: Udgave) => { sp.set("uge", u.udgivelsesdato); setSp(sp, { replace: true }); };
 
   // Hvor fuld er hver side i hver avis (til de små sideplaner)
@@ -73,7 +93,9 @@ export default function Avisen() {
         {udgaver.map((u) => {
           const o = oversigt.get(u.id);
           return (
-            <button key={u.id} role="option" aria-selected={valgt?.id === u.id} className={`aviskort ${valgt?.id === u.id ? "valgt" : ""}`} onClick={() => vaelg(u)}
+            <button key={u.id} role="option" aria-selected={valgt?.id === u.id} className={`aviskort ${valgt?.id === u.id ? "valgt" : ""} ${overKort === u.id ? "over" : ""}`} onClick={() => vaelg(u)}
+              onDragOver={(e) => { if (u.id !== valgt?.id && e.dataTransfer.types.includes(ANNONCE_TYPE)) { e.preventDefault(); setOverKort(u.id); } }}
+              onDragLeave={() => setOverKort((o) => (o === u.id ? null : o))} onDrop={(e) => flytTilUge(e, u)}
               aria-label={`Uge ${isoUge(u.udgivelsesdato)}`}>
               <span className="aviskort-top"><UgeMaerke dato={u.udgivelsesdato} lille />
                 <span className="muted small">{new Date(u.udgivelsesdato + "T12:00:00").toLocaleDateString("da-DK", { day: "numeric", month: "short" })}</span></span>
@@ -88,10 +110,12 @@ export default function Avisen() {
         })}
         {pub && udgaver.length === 0 && <p className="muted">Ingen kommende aviser.</p>}
       </div>
+      {besked && <div className={besked.fejl ? "fejl-boks" : "ok-boks"} role="status">{besked.tekst} <button className="btn-link small" onClick={() => setBesked(null)}>Luk</button></div>}
       {valgt && (
         <>
           <h2 className="avis-titel">Uge {isoUge(valgt.udgivelsesdato)} · {new Date(valgt.udgivelsesdato + "T12:00:00").toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
-          <Sideoversigt key={valgt.id} udgaver={[valgt]} placeringer={placeringer} onAendret={hentPlan} />
+          <p className="muted small">Træk en annonce op på en anden avis i listen for at flytte den til den uge.</p>
+          <Sideoversigt key={valgt.id} udgaver={[valgt]} placeringer={placeringer} onAendret={hentPlan} genindlaes={genindlaes} />
         </>
       )}
     </>

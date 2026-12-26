@@ -98,7 +98,8 @@ export default function Aftale() {
       };
       // Ugerne udfyldes efter standardmønsteret (hver uge fra første kommende udgave)
       const alle = (ud.data ?? []) as UdgaveMini[];
-      const slut = alle[alle.length - 1]?.udgivelsesdato ?? start.fra_dato;
+      // Kun ugerne i aftalens periode (en ny aftale starter med én uge)
+      const slut = start.til_dato ?? alle[alle.length - 1]?.udgivelsesdato ?? start.fra_dato;
       const uger: Indrykning[] = alle.filter((u) => !u.aflyst && u.udgivelsesdato >= start.fra_dato && u.udgivelsesdato <= slut
         && passerMoenster(start.moenster, start.fra_dato, u.udgivelsesdato)).map((u) => ({
           id: "ny-" + crypto.randomUUID(), udgave_id: u.id, tillaeg_id: null, loebenummer: null, afvigende: false,
@@ -218,7 +219,9 @@ export default function Aftale() {
   const aendretAftale = AFTALE_FELTER.some((f) => !lig(a[f], orig.a[f]));
   const aendretO = seSalg && !lig(o, orig.o);
   const oi = new Map(orig.ind.map((x) => [x.id, x]));
-  const nyeInd = ind.filter((x) => x.ny);
+  // Nye uger tæller kun, hvis de ligger i aftalens periode (sikring mod uger uden for perioden)
+  const iPerioden = (x: Indrykning) => { const d = udgaveMap.get(x.udgave_id)?.udgivelsesdato ?? ""; return d >= a.fra_dato && (!a.til_dato || d <= a.til_dato); };
+  const nyeInd = ind.filter((x) => x.ny && iPerioden(x));
   const sletInd = ind.filter((x) => !x.ny && slet.has(x.id));
   const rettedeInd = ind.filter((x) => !x.ny && !slet.has(x.id) && oi.has(x.id) && IND_FELTER.some((f) => !lig(x[f], oi.get(x.id)![f])));
   const antal = (aendretAftale ? 1 : 0) + (aendretO ? 1 : 0) + nyeInd.length + sletInd.length + rettedeInd.length;
