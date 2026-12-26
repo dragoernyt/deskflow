@@ -5,6 +5,7 @@ import { supabase } from "../supabase";
 import { useMe, KUNDE_ROLLER } from "../me";
 import { STATUSSER } from "../aftaler/status";
 import { isoUge } from "../aftaler/typer";
+import { eksporterCsv } from "../eksport";
 
 type R = { id: string; aftale_id: string; ordrenummer: number; kunde: string; hjemmeside: string; placering: string | null; bredde_px: number | null; hoejde_px: number | null;
   fra: string; til: string; deadline: string; status: string; note: string };
@@ -42,6 +43,12 @@ export default function Grafikerliste() {
           <button role="radio" aria-checked={sortering === "start"} className={"chip" + (sortering === "start" ? " valgt" : "")} onClick={() => setSortering("start")}>Skal være klar (start)</button>
           <button role="radio" aria-checked={sortering === "slut"} className={"chip" + (sortering === "slut" ? " valgt" : "")} onClick={() => setSortering("slut")}>Skal tages ned (slut)</button>
         </div>
+        <div className="spacer" />
+        <button className="btn-link" disabled={!vis.length} onClick={() => eksporterCsv(`onlineannoncer-${idag()}.csv`, [
+          { navn: "Kunde", vaerdi: (r: R) => r.kunde }, { navn: "Hjemmeside", vaerdi: (r: R) => r.hjemmeside }, { navn: "Placering", vaerdi: (r: R) => r.placering ?? "" },
+          { navn: "Størrelse", vaerdi: (r: R) => (r.bredde_px ? `${r.bredde_px} × ${r.hoejde_px} px` : "") }, { navn: "Deadline", vaerdi: (r: R) => r.deadline },
+          { navn: "Fra", vaerdi: (r: R) => r.fra }, { navn: "Til", vaerdi: (r: R) => r.til },
+          { navn: "Status", vaerdi: (r: R) => STATUSSER.find((x) => x.v === r.status)?.t ?? r.status }, { navn: "Note", vaerdi: (r: R) => r.note }], vis)}>Eksportér til Excel</button>
         <select aria-label="Hjemmeside" value={medie} onChange={(e) => setMedie(e.target.value)} style={{ width: "auto" }}>
           <option value="">Alle hjemmesider</option>{medier.map((m) => <option key={m}>{m}</option>)}
         </select>

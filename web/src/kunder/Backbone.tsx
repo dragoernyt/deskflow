@@ -10,6 +10,7 @@ import HurtigAnnonce from "../aftaler/HurtigAnnonce";
 import Grafikerliste from "../online/Grafikerliste";
 import Rettighedsskema from "../online/Rettighedsskema";
 import Fakturering from "../faktura/Fakturering";
+import Omsaetning from "../omsaetning/Omsaetning";
 
 export default function Backbone() {
   const { har, loading } = useMe();
@@ -20,6 +21,7 @@ export default function Backbone() {
   const grafiker = har(...KUNDE_ROLLER, "ekstern_grafiker");
   const moderator = har("moderator", "administrator");
   const admin = har("administrator");
+  const omsaetning = har("administrator", "chef", "saelger");
 
   return (
     <>
@@ -31,6 +33,7 @@ export default function Backbone() {
         {avis && <NavLink to="/backbone/avisen">Avisen</NavLink>}
         {grafiker && <NavLink to="/backbone/onlineannoncer">Onlineannoncer</NavLink>}
         {moderator && <NavLink to="/backbone/some-annoncer">SoMe-annoncer</NavLink>}
+        {omsaetning && <NavLink to="/backbone/omsaetning">Omsætning</NavLink>}
         {admin && <NavLink to="/backbone/fakturering">Fakturering</NavLink>}
       </nav>
       <Routes>
@@ -40,6 +43,7 @@ export default function Backbone() {
         <Route path="grafikerliste" element={<Navigate to="/backbone/onlineannoncer" replace />} />
         <Route path="rettighedsskema" element={<Navigate to="/backbone/some-annoncer" replace />} />
         {admin && <Route path="fakturering" element={<Fakturering />} />}
+        {omsaetning && <Route path="omsaetning" element={<Omsaetning />} />}
         {avis && <Route path="avisen" element={<Avisen />} />}
         {kunder && <Route path="kunder" element={<Kundeliste />} />}
         {kunder && <Route path="kunder/:id" element={<Kundekort />} />}

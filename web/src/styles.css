@@ -633,3 +633,20 @@ tr.aflyst td { opacity: 0.55; }
 .fakturalinjer > td { background: var(--card-soft) !important; padding: 0.4rem 0.6rem 0.8rem !important; }
 .fakturalinjer .table { margin: 0; }
 .table .h { text-align: right; }
+
+/* ── Omsætning ── */
+.omsaetningsgraf { --s1: #257de0; --s1lys: #9dc8f7; --s2: #f47230; }
+html:not([data-tema="lys"]) .omsaetningsgraf { --s1: #338ced; --s1lys: #1b64be; --s2: #e76624; }
+.forklaring { display: inline-flex; gap: 0.35rem; align-items: center; color: var(--muted); }
+.forklaring i { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 3px; margin-left: 0.5rem; }
+.forklaring .s1 { background: var(--s1); } .forklaring .s1lys { background: var(--s1lys); } .forklaring .s2 { background: var(--s2); }
+.graf { display: flex; align-items: flex-end; gap: 0.4rem; height: 12rem; margin-top: 0.8rem; overflow-x: auto; padding-bottom: 0.2rem; }
+.graf-md { flex: 1 0 2rem; display: flex; flex-direction: column; height: 100%; }
+.graf-soejler { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 2px; border-bottom: 1px solid var(--line); }
+.soejle { width: 40%; max-width: 1.1rem; height: 100%; display: flex; flex-direction: column-reverse; gap: 2px; }
+.soejle .del { display: block; width: 100%; min-height: 0; }
+.soejle .del.fuld { background: var(--s1); } .soejle .del.lys { background: var(--s1lys); border-radius: 4px 4px 0 0; }
+.soejle.stak .del.fuld { border-radius: 4px 4px 0 0; } .soejle.stak .del.lys[style*="height: 0%"] { display: none; }
+.soejle.stak .del.fuld + .del.lys:not([style*="height: 0%"]) { margin-bottom: 0; }
+.soejle .del.foer { background: var(--s2); border-radius: 4px 4px 0 0; }
+.graf-navn { text-align: center; margin-top: 0.25rem; }

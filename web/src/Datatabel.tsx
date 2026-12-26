@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useVisning } from "./visning";
+import { eksporterCsv } from "./eksport";
 
 export type Kolonne<T> = {
   id: string;
@@ -11,6 +12,8 @@ export type Kolonne<T> = {
   /** Vises som overskrift på kortet på mobil */
   titel?: boolean;
   klasse?: string;
+  /** Værdi i Excel-eksporten (ellers bruges sorteringsværdien) */
+  eksport?: (r: T) => string | number | null | undefined;
 };
 
 type Opsaetning = { kolonner: string[] | null; sort: { id: string; ned: boolean } | null };
@@ -19,7 +22,7 @@ type Opsaetning = { kolonner: string[] | null; sort: { id: string; ned: boolean 
  * Tabel, hvor brugeren selv vælger kolonner og sorterer ved at trykke på en overskrift.
  * Valgene huskes pr. bruger. På mobil vises rækkerne som kort.
  */
-export default function Datatabel<T>({ id, kolonner, rows, noegle, onKlik, raekkeKlasse, standardSort, tom, ekstra }: {
+export default function Datatabel<T>({ id, kolonner, rows, noegle, onKlik, raekkeKlasse, standardSort, tom, ekstra, eksport }: {
   id: string;
   kolonner: Kolonne<T>[];
   rows: T[];
@@ -30,6 +33,8 @@ export default function Datatabel<T>({ id, kolonner, rows, noegle, onKlik, raekk
   tom?: ReactNode;
   /** Ekstra knapper ved siden af "Kolonner" */
   ekstra?: ReactNode;
+  /** Filnavn: viser knappen "Eksportér til Excel" (de viste kolonner, i den viste rækkefølge) */
+  eksport?: string;
 }) {
   const [ops, setOps] = useVisning<Opsaetning>(`tabel.${id}`, { kolonner: null, sort: standardSort ?? null });
   const [aaben, setAaben] = useState(false);
@@ -75,6 +80,9 @@ export default function Datatabel<T>({ id, kolonner, rows, noegle, onKlik, raekk
     <div className="datatabel">
       <div className="row tabel-vaerktoej">
         {ekstra}
+        {eksport && <button className="btn-link" disabled={!sorteret.length} onClick={() => eksporterCsv(`${eksport}-${new Date().toISOString().slice(0, 10)}.csv`,
+          viste.filter((k) => k.eksport || k.sort).map((k) => ({ navn: k.navn, vaerdi: (r: T) => { const v = (k.eksport ?? k.sort)!(r); return typeof v === "number" && !Number.isInteger(v) ? String(v).replace(".", ",") : v; } })),
+          sorteret)}>Eksportér til Excel</button>}
         <div className="spacer" />
         <div className="kolonnevalg" ref={boks}>
           <button className="btn-link small" onClick={() => setAaben(!aaben)} aria-expanded={aaben}>Kolonner ▾</button>

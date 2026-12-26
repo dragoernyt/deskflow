@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import KundeFakturaer from "../faktura/KundeFakturaer";
+import KundeOmsaetning from "../omsaetning/KundeOmsaetning";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { supabase } from "../supabase";
 import { SALG_ROLLER, useMe } from "../me";
@@ -388,6 +389,7 @@ export default function Kundekort() {
             </li>))}</ul>
         )}
       </section>
+      {!ny && seSalg && <KundeOmsaetning kundeId={k.id} />}
     </div>
   );
 

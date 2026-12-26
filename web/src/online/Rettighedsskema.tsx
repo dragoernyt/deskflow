@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../supabase";
 import SomeFlag from "./SomeFlag";
+import { eksporterCsv } from "../eksport";
 
 type R = { id: string; kunde: string; kanal: string; fra: string; til: string; antal_opslag: number | null; lavet: number; note: string };
 const kort = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("da-DK", { day: "numeric", month: "short" });
@@ -28,6 +29,9 @@ export default function Rettighedsskema() {
       <h1>SoMe-annoncer</h1>
       <p className="muted small">Kunder, der har betalt for annonceopslag på vores SoMe. En række forsvinder dagen efter til-datoen.</p>
       <SomeFlag opdater={n} />
+      <div className="row"><div className="spacer" /><button className="btn-link" disabled={!raekker.length} onClick={() => eksporterCsv(`some-annoncer-${new Date().toISOString().slice(0, 10)}.csv`, [
+        { navn: "Kunde", vaerdi: (r: R) => r.kunde }, { navn: "Kanal", vaerdi: (r: R) => r.kanal }, { navn: "Fra", vaerdi: (r: R) => r.fra }, { navn: "Til", vaerdi: (r: R) => r.til },
+        { navn: "Opslag i alt", vaerdi: (r: R) => r.antal_opslag ?? "ubegrænset" }, { navn: "Lavet", vaerdi: (r: R) => r.lavet }, { navn: "Note", vaerdi: (r: R) => r.note }], raekker)}>Eksportér til Excel</button></div>
       {fejl && <div className="fejl-boks" role="alert">{fejl}</div>}
       <div className="table-wrap">
         <table className="table kort">

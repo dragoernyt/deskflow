@@ -218,15 +218,15 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
       vis: (x: Annonce) => <UgeMaerke dato={x.udgaver.udgivelsesdato} nr={udgNr(x.udgaver.id)} /> }] : []),
     { id: "kunde", navn: "Kunde", standard: true, klasse: "kun-stor-celle", sort: (x) => x.aftaler.kunder?.navn, vis: (x) => x.aftaler.kunder?.navn },
     { id: "titel", navn: "Titel", sort: (x) => x.aftaler.titel, vis: (x) => x.aftaler.titel },
-    { id: "stoerrelse", navn: "Størrelse", standard: true, sort: (x) => x.spalter * x.hoejde_mm,
+    { id: "stoerrelse", navn: "Størrelse", standard: true, sort: (x) => x.spalter * x.hoejde_mm, eksport: (x) => `${x.spalter} × ${String(x.hoejde_mm).replace(".", ",")} mm`,
       vis: (x) => <span className="nowrap">{sp(x.spalter, x.hoejde_mm)}{x.afvigende && <span className="maerke gul">Afv.</span>}</span> },
     { id: "koebt", navn: "Købt", standard: true, sort: (x) => placeringer.get(x.placering_id), vis: (x) => placeringer.get(x.placering_id) },
     { id: "side", navn: "Side", standard: true, sort: (x) => sideNr(x) ?? 999, vis: (x) => { const n = sideNr(x); const antal = x.udgaver.antal_sider ?? stdSider;
         return n ? <span className={n > antal ? "error" : ""}>{n > antal ? `Side ${n} (findes ikke)` : sideListe(plFuld, antal)[n - 1]?.tekst}</span>
           : x.side_id ? placeringer.get(x.side_id) : <span className="muted">Hvor der er plads</span>; } },
     { id: "tillaeg", navn: "Tillæg", sort: (x) => (x.tillaeg_id ? tillaeg.get(x.tillaeg_id) : ""), vis: (x) => (x.tillaeg_id ? tillaeg.get(x.tillaeg_id) : "") },
-    { id: "status", navn: "Aftalestatus", sort: (x) => x.aftaler.status, vis: (x) => STATUS_TEKST[x.aftaler.status] },
-    { id: "type", navn: "Type", sort: (x) => x.aftaler.type, vis: (x) => TYPE_TEKST[x.aftaler.type] },
+    { id: "status", navn: "Aftalestatus", sort: (x) => x.aftaler.status, eksport: (x) => STATUS_TEKST[x.aftaler.status], vis: (x) => STATUS_TEKST[x.aftaler.status] },
+    { id: "type", navn: "Type", sort: (x) => x.aftaler.type, eksport: (x) => TYPE_TEKST[x.aftaler.type], vis: (x) => TYPE_TEKST[x.aftaler.type] },
     { id: "kontakt", navn: "Kontaktperson", standard: true, sort: (x) => hovedkontakt(x.aftaler.kunder)?.navn, vis: (x) => hovedkontakt(x.aftaler.kunder)?.navn },
     { id: "telefon", navn: "Telefon", sort: (x) => hovedkontakt(x.aftaler.kunder)?.telefon || x.aftaler.kunder?.telefon,
       vis: (x) => { const t = hovedkontakt(x.aftaler.kunder)?.telefon || x.aftaler.kunder?.telefon; return t ? <a href={`tel:${t.replace(/\s/g, "")}`} onClick={(e) => e.stopPropagation()}>{t}</a> : ""; } },
@@ -237,7 +237,7 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
     { id: "ugenote", navn: "Ugens note", sort: (x) => x.note, vis: (x) => <span className="small">{x.note}</span> },
     ...(seSalg ? [{ id: "pris", navn: "Pris", standard: true, sort: (x: Annonce) => priser.get(x.id) ?? null,
       vis: (x: Annonce) => <span className="nowrap">{x.aftaler.egenannonce ? <span className="maerke">{x.aftaler.redaktionelt ? "Redaktionelt" : "Egen"}</span> : priser.get(x.id) == null ? "–" : `${kr(priser.get(x.id)!)} kr.`}</span> }] : []),
-    { id: "annoncestatus", navn: "Status", standard: true, sort: (x) => STATUSSER.findIndex((t) => t.v === x.status),
+    { id: "annoncestatus", navn: "Status", standard: true, sort: (x) => STATUSSER.findIndex((t) => t.v === x.status), eksport: (x) => STATUSSER.find((t) => t.v === x.status)?.t,
       vis: (x) => {
         const f = materialeFlag(x, x.udgaver.deadline, x.aftaler.egenannonce);
         return <span className="status-celle" onClick={(e) => e.stopPropagation()}>
@@ -273,7 +273,7 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
         <Sideoversigt udgaver={udgaver.filter((u) => !u.aflyst).map((u) => ({ id: u.id, udgivelsesdato: u.udgivelsesdato, antal_sider: u.antal_sider }))}
           placeringer={plFuld} onAendret={() => setGenindlaes((n) => n + 1)} />
       ) : indlaeser ? <p className="muted">Indlæser …</p> : (
-        <Datatabel id="aftaler.uge" kolonner={kolonner} rows={vist} noegle={(x) => x.id}
+        <Datatabel id="aftaler.uge" eksport="aftaler-uge" kolonner={kolonner} rows={vist} noegle={(x) => x.id}
           standardSort={{ id: "kunde", ned: false }} onKlik={(x) => navigate(`/backbone/aftaler/${x.aftaler.id}`)}
           raekkeKlasse={(x) => (x.aflyst ? "inaktiv" : x.afvigende ? "afviger" : "")}
           tom={<p className="muted">Ingen annoncer i uge {isoUge(start)}.</p>} />
@@ -396,13 +396,13 @@ function ListeVisning({ status, placeringer, saelgere, matcher, ikoner, opdaterN
       vis: (r) => <>{r.ordrenummer} <span className="kun-mobil-blok kundenavn">{r.kunder?.navn}</span></> },
     { id: "kunde", navn: "Kunde", standard: true, klasse: "kun-stor-celle", sort: (r) => r.kunder?.navn, vis: (r) => r.kunder?.navn },
     { id: "titel", navn: "Titel", standard: true, sort: (r) => r.titel, vis: (r) => <>{r.titel}{r.egenannonce && <span className="maerke">{r.redaktionelt ? "Redaktionelt" : "Egen"}</span>}</> },
-    { id: "type", navn: "Type", sort: (r) => r.type, vis: (r) => TYPE_TEKST[r.type] },
-    { id: "status", navn: "Status", standard: true, sort: (r) => r.status,
+    { id: "type", navn: "Type", sort: (r) => r.type, eksport: (r) => TYPE_TEKST[r.type], vis: (r) => TYPE_TEKST[r.type] },
+    { id: "status", navn: "Status", standard: true, sort: (r) => r.status, eksport: (r) => STATUS_TEKST[r.status],
       vis: (r) => <span className={`maerke ${r.status === "tilbud" ? "gul" : r.status === "aktiv" ? "blaa" : ""}`}>{STATUS_TEKST[r.status]}</span> },
-    { id: "periode", navn: "Periode", standard: true, sort: (r) => r.fra_dato,
+    { id: "periode", navn: "Periode", standard: true, sort: (r) => r.fra_dato, eksport: (r) => `${r.fra_dato} – ${r.til_dato ?? "løbende"}`,
       vis: (r) => <span className="nowrap"><UgeMaerke dato={r.fra_dato} lille /> → {r.til_dato ? <UgeMaerke dato={r.til_dato} lille /> : "løbende"}</span> },
     { id: "naeste", navn: "Næste", standard: true, sort: (r) => naeste(r) ?? null, vis: (r) => (naeste(r) ? <UgeMaerke dato={naeste(r)!} /> : "–") },
-    { id: "stoerrelse", navn: "Størrelse", standard: true, sort: (r) => r.spalter * Number(r.hoejde_mm), vis: (r) => <span className="nowrap">{sp(r.spalter, r.hoejde_mm)}</span> },
+    { id: "stoerrelse", navn: "Størrelse", standard: true, sort: (r) => r.spalter * Number(r.hoejde_mm), eksport: (r) => `${r.spalter} × ${String(r.hoejde_mm).replace(".", ",")} mm`, vis: (r) => <span className="nowrap">{sp(r.spalter, r.hoejde_mm)}</span> },
     { id: "koebt", navn: "Købt", standard: true, sort: (r) => placeringer.get(r.placering_id), vis: (r) => placeringer.get(r.placering_id) },
     { id: "side", navn: "Side", standard: true, sort: (r) => (r.side_id ? placeringer.get(r.side_id) : ""), vis: (r) => (r.side_id ? placeringer.get(r.side_id) : <span className="muted">Hvor der er plads</span>) },
     { id: "moenster", navn: "Uger", sort: (r) => r.moenster, vis: (r) => MOENSTRE.find((m) => m.v === r.moenster)?.t },
@@ -416,7 +416,7 @@ function ListeVisning({ status, placeringer, saelgere, matcher, ikoner, opdaterN
   ];
 
   return indlaeser ? <p className="muted">Indlæser …</p> : (
-    <Datatabel id="aftaler.liste" kolonner={kolonner} rows={vist} noegle={(r) => r.id} standardSort={{ id: "ordre", ned: true }}
+    <Datatabel id="aftaler.liste" eksport="aftaler" kolonner={kolonner} rows={vist} noegle={(r) => r.id} standardSort={{ id: "ordre", ned: true }}
       onKlik={(r) => navigate(`/backbone/aftaler/${r.id}`)} raekkeKlasse={(r) => (["afsluttet", "aflyst"].includes(r.status) ? "inaktiv" : "")}
       ekstra={<span className="muted small">{vist.length} af {rows.length} aftaler</span>} tom={<p className="muted">Ingen aftaler.</p>} />
   );

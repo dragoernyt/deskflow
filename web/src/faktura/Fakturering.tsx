@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../supabase";
 import { api } from "../api";
+import { eksporterCsv } from "../eksport";
 
 type Kladde = { id: string; noegle: string; modtager_kunde_id: string | null; modtager_betaler_id: string | null; periode_fra: string; periode_til: string;
   fakturadato: string; status: "kladde" | "sender" | "sendt" | "fejl"; economic_nr: number | null; fejl: string; sendt: string | null; oprettet: string;
@@ -104,6 +105,13 @@ export default function Fakturering() {
         <h2 style={{ margin: 0 }}>Kladder</h2>
         <label className="inline small"><input type="checkbox" checked={visSendte} onChange={(e) => setVisSendte(e.target.checked)} /> Vis også sendte</label>
         <div className="spacer" />
+        <button className="btn-link" disabled={!linjer.length} onClick={() => eksporterCsv(`fakturalinjer-${iso(new Date())}.csv`, [
+          { navn: "Modtager", vaerdi: (l: Linje) => { const k = kladder.find((x) => x.id === l.kladde_id); return k ? navn(k) : ""; } },
+          { navn: "Fakturadato", vaerdi: (l: Linje) => kladder.find((x) => x.id === l.kladde_id)?.fakturadato },
+          { navn: "Status", vaerdi: (l: Linje) => STATUS[kladder.find((x) => x.id === l.kladde_id)?.status ?? "kladde"] },
+          { navn: "Tekst", vaerdi: (l: Linje) => l.tekst }, { navn: "Antal", vaerdi: (l: Linje) => String(l.antal).replace(".", ",") },
+          { navn: "Stykpris", vaerdi: (l: Linje) => String(l.stykpris).replace(".", ",") }, { navn: "Rabat %", vaerdi: (l: Linje) => String(l.rabat_pct).replace(".", ",") },
+          { navn: "Beløb", vaerdi: (l: Linje) => String(l.beloeb).replace(".", ",") }], linjer)}>Eksportér til Excel</button>
         <button className="btn btn-inline" disabled={arbejder || !valgt.size} onClick={() => send([...valgt])}>Send valgte ({valgt.size})</button>
         <button className="btn btn-inline" disabled={arbejder || !klar.length} onClick={() => send(klar.map((k) => k.id))}>Send alle klar ({klar.length})</button>
       </div>

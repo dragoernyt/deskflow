@@ -25,7 +25,7 @@ type Beregning = { netto: number; brutto: number; samlet_rabat: number; andel_af
 
 const idag = () => new Date().toISOString().slice(0, 10);
 const lig = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const AFTALE_FELTER = ["kunde_id", "titel", "type", "status", "egenannonce", "redaktionelt", "print", "fra_dato", "til_dato", "moenster", "spalter", "hoejde_mm", "placering_id", "side_id", "note"] as const;
+const AFTALE_FELTER = ["kunde_id", "titel", "type", "status", "egenannonce", "redaktionelt", "print", "fra_dato", "til_dato", "moenster", "spalter", "hoejde_mm", "placering_id", "side_id", "note", "saelger_id"] as const;
 const IND_FELTER = ["tillaeg_id", "afvigende", "spalter", "hoejde_mm", "placering_id", "side_id", "sidenummer", "status", "annoncetype", "aflyst", "note"] as const;
 
 let sikretUdgaver = false;
@@ -57,6 +57,8 @@ export default function Aftale() {
   const [rabatStart, setRabatStart] = useState<number | null>(null);
   const [noter, setNoter] = useState<Note[]>([]);
   const [navne, setNavne] = useState(new Map<string, string>());
+  const [saelgerListe, setSaelgerListe] = useState<{ id: string; navn: string }[]>([]);
+  useEffect(() => { supabase.rpc("saelgere").then(({ data }) => setSaelgerListe(((data ?? []) as { id: string; fulde_navn: string; initialer: string }[]).map((x) => ({ id: x.id, navn: x.fulde_navn || x.initialer })))); }, []);
   const [noteDialog, setNoteDialog] = useState<"flag" | "note" | null>(null);
   const [boksNr, setBoksNr] = useState(0);
   const [ordreMail, setOrdreMail] = useState(false);
@@ -92,7 +94,7 @@ export default function Aftale() {
       const naeste = ((ud.data ?? []) as UdgaveMini[]).find((u) => u.udgivelsesdato >= idag() && !u.aflyst);
       const start: AftaleT = {
         id: "", ordrenummer: null, kunde_id: k?.id ?? "", publikation_id: p.id, titel: "", type: "engang",
-        status: "aktiv", egenannonce: false, redaktionelt: false, print: true, fra_dato: naeste?.udgivelsesdato ?? idag(), til_dato: naeste?.udgivelsesdato ?? idag(), moenster: "hver",
+        status: "aktiv", egenannonce: false, redaktionelt: false, print: true, saelger_id: null, fra_dato: naeste?.udgivelsesdato ?? idag(), til_dato: naeste?.udgivelsesdato ?? idag(), moenster: "hver",
         spalter: 2, hoejde_mm: 100, placering_id: pls.find((x) => x.navn === "Fri placering")?.id ?? pls[0]?.id ?? "",
         side_id: k?.fast_side_id ?? null, note: "",
       };
@@ -467,6 +469,9 @@ export default function Aftale() {
                   <input type="date" value={a.til_dato ?? ""} disabled={!kanRette} aria-label="Til: dato" onChange={(e) => setAftale({ til_dato: e.target.value || null })} /></div></div>
             </>;
           })()}
+          {seSalg && <label className="bred">Sælger (får omsætningen)<select value={a.saelger_id ?? ""} disabled={!kanRette} onChange={(e) => setAftale({ saelger_id: e.target.value || null })}>
+            <option value="">{ny ? `Kundens sælger${saelger ? ` (${saelger})` : ""}` : "Ingen"}</option>
+            {saelgerListe.map((x) => <option key={x.id} value={x.id}>{x.navn}</option>)}</select></label>}
           <label className="bred">Medie<select value={a.print ? "print" : "online"} disabled={!kanRette || (a.print && !ny && orig.ind.length > 0)}
             onChange={(e) => setAftale({ print: e.target.value === "print" })}>
             <option value="print">Print (evt. med online og SoMe)</option><option value="online">Kun online og SoMe</option></select>
