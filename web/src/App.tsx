@@ -6,6 +6,7 @@ import Arbejdstid from "./arbejdstid/Arbejdstid";
 import ArbejdstidOversigt from "./arbejdstid/Oversigt";
 import AvisSkaering from "./arbejdstid/AvisSkaering";
 import MedierIndstillinger from "./online/MedierIndstillinger";
+import EconomicIndstillinger from "./faktura/EconomicIndstillinger";
 import { configOk } from "./supabase";
 import Layout from "./Layout";
 import Login from "./pages/Login";
@@ -54,6 +55,7 @@ export default function App() {
           <Route path="avisen" element={<Kraever roller={AVIS_ROLLER}><Avisen /></Kraever>} />
           <Route path="arbejdstid" element={<Arbejdstid />} />
           <Route path="arbejdstid/oversigt" element={<Kraever roller={["chef", "loen"]}><ArbejdstidOversigt /></Kraever>} />
+          <Route path="indstillinger/economic" element={<Kraever roller={["administrator"]}><EconomicIndstillinger /></Kraever>} />
           <Route path="indstillinger/medier" element={<Kraever roller={["administrator"]}><MedierIndstillinger /></Kraever>} />
           <Route path="indstillinger/arbejdstid" element={<Kraever roller={["administrator"]}><AvisSkaering /></Kraever>} />
           <Route path="profil" element={<MinProfil />} />

@@ -9,6 +9,7 @@ import Aftale from "../aftaler/Aftale";
 import HurtigAnnonce from "../aftaler/HurtigAnnonce";
 import Grafikerliste from "../online/Grafikerliste";
 import Rettighedsskema from "../online/Rettighedsskema";
+import Fakturering from "../faktura/Fakturering";
 
 export default function Backbone() {
   const { har, loading } = useMe();
@@ -18,6 +19,7 @@ export default function Backbone() {
   const avis = har(...AVIS_ROLLER);
   const grafiker = har(...KUNDE_ROLLER, "ekstern_grafiker");
   const moderator = har("moderator", "administrator");
+  const admin = har("administrator");
 
   return (
     <>
@@ -27,13 +29,17 @@ export default function Backbone() {
         {kunder && <NavLink to="/backbone/aftaler">Aftaler</NavLink>}
         {salg && <NavLink to="/backbone/salg">Salg</NavLink>}
         {avis && <NavLink to="/backbone/avisen">Avisen</NavLink>}
-        {grafiker && <NavLink to="/backbone/grafikerliste">Grafikerliste</NavLink>}
-        {moderator && <NavLink to="/backbone/rettighedsskema">Rettighedsskema</NavLink>}
+        {grafiker && <NavLink to="/backbone/onlineannoncer">Onlineannoncer</NavLink>}
+        {moderator && <NavLink to="/backbone/some-annoncer">SoMe-annoncer</NavLink>}
+        {admin && <NavLink to="/backbone/fakturering">Fakturering</NavLink>}
       </nav>
       <Routes>
-        <Route index element={kunder ? <Navigate to="kunder" replace /> : moderator ? <Navigate to="rettighedsskema" replace /> : grafiker ? <Navigate to="grafikerliste" replace /> : avis ? <Navigate to="avisen" replace /> : <KommerSnart />} />
-        {grafiker && <Route path="grafikerliste" element={<Grafikerliste />} />}
-        {moderator && <Route path="rettighedsskema" element={<Rettighedsskema />} />}
+        <Route index element={kunder ? <Navigate to="kunder" replace /> : moderator ? <Navigate to="some-annoncer" replace /> : grafiker ? <Navigate to="onlineannoncer" replace /> : avis ? <Navigate to="avisen" replace /> : <KommerSnart />} />
+        {grafiker && <Route path="onlineannoncer" element={<Grafikerliste />} />}
+        {moderator && <Route path="some-annoncer" element={<Rettighedsskema />} />}
+        <Route path="grafikerliste" element={<Navigate to="/backbone/onlineannoncer" replace />} />
+        <Route path="rettighedsskema" element={<Navigate to="/backbone/some-annoncer" replace />} />
+        {admin && <Route path="fakturering" element={<Fakturering />} />}
         {avis && <Route path="avisen" element={<Avisen />} />}
         {kunder && <Route path="kunder" element={<Kundeliste />} />}
         {kunder && <Route path="kunder/:id" element={<Kundekort />} />}

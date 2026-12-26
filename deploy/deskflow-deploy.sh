@@ -55,6 +55,17 @@ deploy() {
   switch_to "$env" "$target"
   echo "OK: $env kører nu version $sha."
 
+  # Serverens API (e-conomic). Køres kun, hvis tjenesten er sat op (se deploy/README.md).
+  if [[ -d "$REPO/server" ]]; then
+    mkdir -p "$ROOT/api/$env"
+    cp -a "$REPO/server/." "$ROOT/api/$env/"
+    if systemctl list-unit-files "deskflow-api@.service" >/dev/null 2>&1 && [[ -f "$ENVDIR/$env-api.env" ]]; then
+      systemctl restart "deskflow-api@$env" && echo "OK: API ($env) genstartet."
+    else
+      echo "Bemærk: API'et til e-conomic er ikke sat op endnu (se deploy/README.md, afsnittet om e-conomic)."
+    fi
+  fi
+
   # Ryd op: behold de seneste $KEEP
   ls -1d "$RELEASES/$env"/*/ 2>/dev/null | sort | head -n -"$KEEP" | xargs -r rm -rf
 }

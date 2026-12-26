@@ -57,7 +57,7 @@ with sync_playwright() as p:
     # Grafikeren
     g = ctx(b, GRAF, "graf@dragoernyt.dk").new_page()
     g.goto(f"{U}/backbone"); g.wait_for_timeout(1800)
-    tjek("/backbone/grafikerliste" in g.url, "Ekstern grafiker lander på grafikerlisten")
+    tjek("/backbone/onlineannoncer" in g.url, "Ekstern grafiker lander på Onlineannoncer")
     tjek(g.locator("tr", has_text="Bageriet").count() == 1 and "930 × 180 px" in g.locator("tr", has_text="Bageriet").inner_text(), "Grafikerlisten viser kunde, placering og pixelmål")
     tjek("kr" not in g.locator("table").inner_text(), "Ingen priser på grafikerlisten")
     g.locator("tr", has_text="Bageriet").locator("select").select_option("kunde_godkendt"); g.wait_for_timeout(800)
@@ -69,7 +69,7 @@ with sync_playwright() as p:
     m.goto(f"{U}/"); m.wait_for_timeout(1500)
     tjek(m.locator(".someflag", has_text="udløber om 5 dage").count() == 1, "Gult flag 7 dage før på forsiden")
     m.goto(f"{U}/backbone"); m.wait_for_timeout(1800)
-    tjek("/backbone/rettighedsskema" in m.url and m.locator(".undermenu a", has_text="Kunder").count() == 0, "Moderator lander på rettighedsskemaet og ser ikke kunder")
+    tjek("/backbone/some-annoncer" in m.url and m.locator(".undermenu a", has_text="Kunder").count() == 0, "Moderator lander på SoMe-annoncer og ser ikke kunder")
     r = m.locator("tbody tr", has_text="Bageriet")
     tjek("3 af 3 tilbage" in r.inner_text(), "3 af 3 opslag tilbage")
     r.locator("button:has-text('Opslag lavet')").click(); m.wait_for_timeout(1000)

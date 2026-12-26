@@ -8,6 +8,7 @@ const PUNKTER = [
   { til: "/indstillinger/lister", navn: "Valglister", tekst: "Brancher, anledninger og hvordan kunden kom til os" },
   { til: "/indstillinger/medier", navn: "Medier og onlineplaceringer", tekst: "Hjemmesider, SoMe-kanaler og bannerplaceringer med mål i pixel" },
   { til: "/indstillinger/mailtekster", navn: "Mailtekster", tekst: "Rykkere i tre toner og ordrebekræftelse" },
+  { til: "/indstillinger/economic", navn: "e-conomic", tekst: "Varenumre, layout, betaling, nye kunder, fakturadato og gebyr" },
   { til: "/indstillinger/arbejdstid", navn: "Arbejdstid", tekst: "Hvornår \"fra avis til avis\" skærer (fx tirsdag kl. 14)" },
 ];
 

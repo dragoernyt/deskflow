@@ -1,4 +1,4 @@
-// Rettighedsskemaet til moderatorerne: kunder med ret til annonceopslag på vores SoMe lige nu (ingen priser).
+// SoMe-annoncer (tidligere rettighedsskemaet) til moderatorerne: kunder med ret til annonceopslag på vores SoMe lige nu (ingen priser).
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../supabase";
 import SomeFlag from "./SomeFlag";
@@ -25,7 +25,7 @@ export default function Rettighedsskema() {
 
   return (
     <>
-      <h1>Rettighedsskema</h1>
+      <h1>SoMe-annoncer</h1>
       <p className="muted small">Kunder, der har betalt for annonceopslag på vores SoMe. En række forsvinder dagen efter til-datoen.</p>
       <SomeFlag opdater={n} />
       {fejl && <div className="fejl-boks" role="alert">{fejl}</div>}

@@ -1,0 +1,20 @@
+# Deskflow API (forbindelsen til e-conomic). Installeres som /etc/systemd/system/deskflow-api@.service
+# Start for test: systemctl enable --now deskflow-api@test
+[Unit]
+Description=Deskflow API (%i)
+After=network-online.target
+
+[Service]
+EnvironmentFile=/etc/deskflow/%i-api.env
+WorkingDirectory=/opt/deskflow/api/%i
+ExecStart=/usr/bin/node /opt/deskflow/api/%i/api.mjs
+Restart=always
+RestartSec=3
+User=www-data
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

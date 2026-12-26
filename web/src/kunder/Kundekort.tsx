@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import KundeFakturaer from "../faktura/KundeFakturaer";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { supabase } from "../supabase";
 import { SALG_ROLLER, useMe } from "../me";
@@ -640,6 +641,7 @@ export default function Kundekort() {
   const fakturering = (
     <>
       {faktureringFelter}
+      {!ny && seSalg && <KundeFakturaer kundeId={k.id} kundenummer={k.economic_kundenummer ?? k.kundenummer ?? null} />}
     </>
   );
 

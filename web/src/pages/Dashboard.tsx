@@ -33,7 +33,7 @@ export default function Dashboard() {
             )}
             <Link className="tile" to="/backbone">
               <span className="tile-title">Backbone</span>
-              <span className="tile-text">{har(...KUNDE_ROLLER) ? "Annoncer og kunder" : roller.includes("ekstern_grafiker") ? "Grafikerliste" : roller.includes("moderator") ? "Rettighedsskema" : "Annoncer"}</span>
+              <span className="tile-text">{har(...KUNDE_ROLLER) ? "Annoncer og kunder" : roller.includes("ekstern_grafiker") ? "Onlineannoncer" : roller.includes("moderator") ? "SoMe-annoncer" : "Annoncer"}</span>
             </Link>
           </div>
           <ManglerBoks />

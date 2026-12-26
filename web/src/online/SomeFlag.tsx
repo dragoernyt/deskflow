@@ -15,7 +15,7 @@ export default function SomeFlag({ opdater = 0, link = false }: { opdater?: numb
   }
   return (
     <div className="panel someflag" role="region" aria-label="SoMe-flag">
-      <h2 style={{ marginTop: 0 }}>⚑ SoMe-rettigheder {link && <Link to="/backbone/rettighedsskema" className="small">Åbn skemaet →</Link>}</h2>
+      <h2 style={{ marginTop: 0 }}>⚑ SoMe-annoncer {link && <Link to="/backbone/some-annoncer" className="small">Åbn SoMe-annoncer →</Link>}</h2>
       <ul className="enkel">
         {flag.map((f) => (
           <li key={f.produkt_id + f.type} className={`someflag-${f.type}`}>

@@ -1,4 +1,4 @@
-// Grafikerlisten: onlinelinjerne fra aftalerne (ingen priser). Sorteres efter start eller slut.
+// Onlineannoncer (tidligere grafikerlisten): onlinelinjerne fra aftalerne (ingen priser). Sorteres efter start eller slut.
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../supabase";
@@ -35,7 +35,7 @@ export default function Grafikerliste() {
 
   return (
     <>
-      <h1>Grafikerliste</h1>
+      <h1>Onlineannoncer</h1>
       <p className="muted small">Onlineannoncer fra aftalerne. Start og stop styres i hjemmesidens annoncesystem. Materiale-deadline er 3 arbejdsdage før start.</p>
       <div className="row wrap" style={{ margin: "0.5rem 0" }}>
         <div className="chips" role="radiogroup" aria-label="Sortér" style={{ margin: 0 }}>

@@ -7,7 +7,7 @@ with sync_playwright() as p:
     pg = ctx(b, THOMAS, "thomas@dragoernyt.dk").new_page()
     pg.on("dialog", lambda d: d.accept())
     pg.goto(U + "/indstillinger"); pg.wait_for_timeout(800)
-    tjek(pg.locator(".tiles .tile").count() == 8, "Indstillinger er en menu med 8 punkter (nu med Medier)")
+    tjek(pg.locator(".tiles .tile").count() == 9, "Indstillinger er en menu med 9 punkter (nu med e-conomic)")
     pg.click("text=Publikationer og udgaver"); pg.wait_for_timeout(1000)
     tjek(pg.locator("input[aria-label='Spalter']").input_value() == "8" and pg.locator("input[aria-label='Sidehøjde i mm']").input_value() == "516", "Sideformat 8 × 516 mm")
     pg.click("text=← Indstillinger"); pg.wait_for_timeout(400)

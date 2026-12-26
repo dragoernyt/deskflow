@@ -9,6 +9,10 @@ test.deskflow.dk {
 	@html not path /assets/*
 	header @html Cache-Control "no-cache"
 
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8787
+	}
+
 	try_files {path} /index.html
 	file_server
 }

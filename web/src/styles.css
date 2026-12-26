@@ -630,3 +630,6 @@ tr.aflyst td { opacity: 0.55; }
 .traek-maerkat { position: fixed; top: -100px; left: -100px; padding: 0.3rem 0.6rem; border-radius: 6px; background: #3f6fd8; color: #fff; font: 600 0.8rem/1.2 Inter, system-ui, sans-serif; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.3); }
 .aviskort.over { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); background: var(--soft-accent); }
 .ok-boks { border-radius: 8px; padding: 0.55rem 0.8rem; margin: 0 0 0.6rem; font-size: 0.88rem; background: var(--soft-ok); border: 1px solid var(--ok); }
+.fakturalinjer > td { background: var(--card-soft) !important; padding: 0.4rem 0.6rem 0.8rem !important; }
+.fakturalinjer .table { margin: 0; }
+.table .h { text-align: right; }
