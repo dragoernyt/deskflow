@@ -40,6 +40,10 @@ with sync_playwright() as p:
     t.reload(); t.wait_for_timeout(2500)
     tjek(t.locator("[data-spalte=bred] [data-boks]").first.get_attribute("data-boks") == "arbejdstid" and t.locator("[data-boks=omsaetning]").count() == 0, "Opsætningen er der efter genindlæsning")
     t.screenshot(path="/tmp/shots/r15-forside.png", full_page=True)
+    # Avisen: side 1 er lige så stor som de andre sider (dashboardets "forside" må ikke ramme den)
+    t.goto(f"{U}/avisen"); t.wait_for_timeout(2500)
+    b1 = t.locator("[data-side='1']").bounding_box(); b2 = t.locator("[data-side='2']").bounding_box()
+    tjek(b1 and b2 and abs(b1["width"] - b2["width"]) < 2 and abs(b1["height"] - b2["height"]) < 2, f"Avisen: side 1 har samme størrelse som side 2 ({b1 and round(b1['width'])} / {b2 and round(b2['width'])})")
     # Layouter: færre menuer og ingen omsætning
     l = ctx(b, LISE, "lise@dragoernyt.dk").new_page()
     l.goto(f"{U}/"); l.wait_for_timeout(2500)

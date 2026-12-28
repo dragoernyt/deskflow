@@ -567,7 +567,7 @@ html[data-tema="lys"] .sideoversigt { --sa-annonce: #4a7be6; --sa-red: #3aa985; 
 .sidekurv-indhold { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: flex-end; min-height: 1.8rem; }
 .sideopslag-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1.2rem 1.4rem; }
 .sideopslag { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.25rem; align-items: start; }
-.sideopslag.forside > :first-child { grid-column: 2; }
+.sideopslag.opslag-side1 > :first-child { grid-column: 2; }
 .sideboks-ramme { min-width: 0; }
 .sideboks { position: relative; aspect-ratio: 0.66; background: var(--sa-ledig); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; cursor: default; transition: box-shadow .15s, border-color .15s; }
 .sideboks.over { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }

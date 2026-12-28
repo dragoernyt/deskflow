@@ -288,7 +288,7 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret, genindla
 
       <div className="sideopslag-liste">
         {opslag.map((o) => (
-          <div key={o[0]} className={`sideopslag ${o.length === 1 && o[0] === 1 ? "forside" : ""}`}>
+          <div key={o[0]} className={`sideopslag ${o.length === 1 && o[0] === 1 ? "opslag-side1" : ""}`}>
             {o.map((n) => {
               const lay = layouts.get(n)!;
               const o = optaget(lay.blokke);
