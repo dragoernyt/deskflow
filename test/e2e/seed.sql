@@ -1,5 +1,5 @@
 do $$ begin create role authenticator login noinherit; exception when duplicate_object then null; end $$;
-grant anon, authenticated to authenticator;
+grant anon, authenticated, service_role to authenticator;
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000a', 'thomas@dragoernyt.dk', '{"full_name":"Thomas Mose","initials":"TM"}'),
   ('00000000-0000-0000-0000-00000000000b', 'mikael@dragoernyt.dk', '{"full_name":"Mikael Sonne","initials":"MS"}'),

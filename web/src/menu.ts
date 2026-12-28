@@ -1,11 +1,12 @@
 // Topmenuen: grupper og punkter. Hver bruger ser kun det, han har adgang til.
-import { AVIS_ROLLER, KUNDE_ROLLER, SALG_ROLLER, type Rolle } from "./me";
+import { AVIS_ROLLER, KUNDE_ROLLER, SALG_ROLLER, STUDIO_ROLLER, type Rolle } from "./me";
 
 export type MenuPunkt = { til: string; navn: string; roller: Rolle[] };
 export type MenuGruppe = { id: string; navn: string; til?: string; roller?: Rolle[]; punkter?: MenuPunkt[] };
 
 export const MENU: MenuGruppe[] = [
   { id: "avisen", navn: "Avisen", til: "/avisen", roller: AVIS_ROLLER },
+  { id: "studio", navn: "Studio", til: "/studio", roller: STUDIO_ROLLER },
   { id: "salg", navn: "Salg", punkter: [
     { til: "/backbone/kunder", navn: "Kunder", roller: KUNDE_ROLLER },
     { til: "/backbone/salg", navn: "Salgstavle", roller: SALG_ROLLER },

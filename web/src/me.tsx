@@ -66,6 +66,8 @@ export const useMe = () => useContext(MeContext);
 
 /** Har brugeren mindst én rolle ud over Moderator og Ekstern grafiker? */
 export const erIntern = (roller: Rolle[]) => roller.some((r) => r !== "moderator" && r !== "ekstern_grafiker");
+/** Studio: alle interne (alle roller undtagen Moderator og Ekstern grafiker) */
+export const STUDIO_ROLLER: Rolle[] = ["administrator", "redaktor", "saelger", "journalist", "korrekturlaeser", "layouter", "chef", "loen"];
 
 export const ROLLENAVNE: Record<Rolle, string> = {
   administrator: "Administrator", redaktor: "Redaktør", saelger: "Sælger", journalist: "Journalist",

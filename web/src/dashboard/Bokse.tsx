@@ -1,7 +1,7 @@
 // De bokse, man kan vælge på forsiden (ud over flagboksene, som findes i forvejen).
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { supabase, studioUrl } from "../supabase";
+import { supabase } from "../supabase";
 import { erIntern, useMe, SALG_ROLLER } from "../me";
 import { isoUge, sideFor, type Placering } from "../aftaler/typer";
 import { STATUSSER } from "../aftaler/status";
@@ -157,7 +157,7 @@ export function Genveje() {
       {salg && <Link className="btn-link" to="/backbone/kunder/ny">+ Ny kunde</Link>}
       {salg && <Link className="btn-link" to="/backbone/kunder/ny?emne=1">+ Nyt emne</Link>}
       <Link className="btn-link" to="/arbejdstid">Registrér arbejdstid</Link>
-      {erIntern(roller) && <a className="btn-link" href={studioUrl}>Studio (billeder)</a>}
+      {erIntern(roller) && <Link className="btn-link" to="/studio">Studio (billeder)</Link>}
     </div>
   );
 }

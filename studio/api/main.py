@@ -40,9 +40,13 @@ JPEG_QUALITY = 40
 # Filendelser, der er RAW-billeder fra kameraer (læses med rawpy/libraw).
 RAW_EXTENSIONS = {"nef", "cr2", "cr3", "arw", "dng", "raf", "orf", "rw2"}
 
-# --- Opsætning: disse to værdier er ikke hemmelige (samme som i index.html) ---
-SUPABASE_URL = "https://drfzsfyjqwfvsacfpqoc.supabase.co"
-SUPABASE_KEY = "sb_publishable_0RH8IJmpZklWXgIP1r8NOg_vuTbUnYo"
+# --- Opsætning: Supabase-projekt (adresse og offentlig nøgle) ---
+# Sættes i miljøfilen på serveren, så samme kode kan køre mod test (deskflow-test) og mod
+# det rigtige projekt (backbone). Ingen nøgler i koden.
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
+SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "")
+# Adressen, invitationer og nulstillingsmails fører tilbage til (fx https://test.deskflow.dk/).
+APP_URL = os.environ.get("APP_URL", "")
 
 # --- Opsætning: Microsoft Graph / SharePoint ---
 # Tenant-id, app-id og klienthemmelighed står IKKE her i koden.
@@ -50,6 +54,9 @@ SUPABASE_KEY = "sb_publishable_0RH8IJmpZklWXgIP1r8NOg_vuTbUnYo"
 MS_TENANT_ID = os.environ.get("MS_TENANT_ID")
 MS_CLIENT_ID = os.environ.get("MS_CLIENT_ID")
 MS_CLIENT_SECRET = os.environ.get("MS_CLIENT_SECRET")
+# Adresserne kan kun ændres til den automatiske test (en efterligning af Microsoft).
+GRAPH_URL = os.environ.get("GRAPH_URL", "https://graph.microsoft.com").rstrip("/")
+MS_LOGIN_URL = os.environ.get("MS_LOGIN_URL", "https://login.microsoftonline.com").rstrip("/")
 
 # --- Opsætning: Supabase "service role"-nøgle ---
 # Denne nøgle er MEGET kraftigere end den almindelige publishable key ovenfor: den giver
@@ -62,7 +69,9 @@ SITE_ID = "starcografisk.sharepoint.com,cdd816c5-518a-4aa8-9e69-5cf6fdf83814,e8f
 
 # Rodmappen i SharePoint, som "Original" og "Web" ligger under. Thomas har samlet dem i
 # denne mappe, så han kan synkronisere ét enkelt link i Finder i stedet for to.
-SP_ROOT_FOLDER = "Studio online"
+# Test-versionen sætter SP_ROOT_FOLDER="Studio online/Test", så testbilleder lander i
+# Test/Original og Test/Web og aldrig blandes med de rigtige.
+SP_ROOT_FOLDER = os.environ.get("SP_ROOT_FOLDER", "Studio online")
 
 # --- Opsætning: CMS'et på dragoernyt.dk (Trin 10) ---
 # Leverandørens API-specifikation er modtaget (14/12, se afsnit 3a i byggemetode-dokumentet).
@@ -277,16 +286,34 @@ def require_login(authorization: str = Header(None)):
     return resp.json()
 
 
-# --- Administrator-tjek ---
-# "is_admin" ligger i app_metadata, IKKE user_metadata. Det er en vigtig forskel:
-# user_metadata kan brugeren selv rette fra browserens konsol (det bruger vi bevidst til
-# Fulde navn/Initialer), men app_metadata kan kun ændres af serveren selv (med service
-# role-nøglen). Havde vi lagt is_admin i user_metadata, kunne enhver bruger gøre sig selv
-# til administrator med den samme konsol-kommando.
-def require_admin(user: dict = Depends(require_login)):
-    app_meta = user.get("app_metadata") or {}
-    if not app_meta.get("is_admin"):
-        raise HTTPException(status_code=403, detail="Du har ikke administrator-adgang til denne side.")
+# --- Rolle-tjek (Deskflow) ---
+# Rollerne ligger i Deskflows database (bruger_roller). Vi spørger databasen med brugerens
+# eget login, så det er de samme regler som i resten af Deskflow:
+#   er_intern()  = har en rolle ud over Moderator og Ekstern grafiker, og er ikke slået fra
+#   er_admin()   = har rollen Administrator
+# Studios gamle "is_admin"-markering bruges ikke længere (én slags administrator, T3a).
+def _deskflow_rpc(fn: str, authorization: str) -> bool:
+    try:
+        resp = requests.post(
+            f"{SUPABASE_URL}/rest/v1/rpc/{fn}",
+            headers={"Authorization": authorization, "apikey": SUPABASE_KEY, "Content-Type": "application/json"},
+            json={},
+            timeout=10,
+        )
+    except Exception:
+        raise HTTPException(status_code=503, detail="Kunne ikke tjekke dine roller. Prøv igen om lidt.")
+    return resp.ok and resp.json() is True
+
+
+def require_intern(user: dict = Depends(require_login), authorization: str = Header(None)):
+    if not _deskflow_rpc("er_intern", authorization):
+        raise HTTPException(status_code=403, detail="Du har ikke adgang til Studio. Kontakt en administrator.")
+    return user
+
+
+def require_admin(user: dict = Depends(require_login), authorization: str = Header(None)):
+    if not _deskflow_rpc("er_admin", authorization):
+        raise HTTPException(status_code=403, detail="Kun administratorer har adgang til dette.")
     return user
 
 
@@ -319,7 +346,7 @@ def get_graph_token() -> str:
         )
 
     resp = requests.post(
-        f"https://login.microsoftonline.com/{MS_TENANT_ID}/oauth2/v2.0/token",
+        f"{MS_LOGIN_URL}/{MS_TENANT_ID}/oauth2/v2.0/token",
         data={
             "client_id": MS_CLIENT_ID,
             "client_secret": MS_CLIENT_SECRET,
@@ -347,7 +374,7 @@ def graph_upload(folder_path: str, filename: str, data: bytes, conflict_behavior
     size = len(data)
 
     session_resp = requests.post(
-        f"https://graph.microsoft.com/v1.0/sites/{SITE_ID}/drive/root:/{item_path}:/createUploadSession",
+        f"{GRAPH_URL}/v1.0/sites/{SITE_ID}/drive/root:/{item_path}:/createUploadSession",
         headers=headers,
         json={"item": {"@microsoft.graph.conflictBehavior": conflict_behavior}},
         timeout=30,
@@ -519,7 +546,7 @@ async def health():
 
 
 @app.post("/api/convert")
-async def convert(file: UploadFile = File(...), user=Depends(require_login)):
+async def convert(file: UploadFile = File(...), user=Depends(require_intern)):
     """
     Tager imod ét billede (JPEG, PNG, HEIC, RAW/NEF m.fl.) og laver en webversion:
     - maks. 1200 px bred (skaleres ikke op, hvis det allerede er mindre)
@@ -548,7 +575,7 @@ async def test_cms_upload(
     person: str = Form(""),
     place: str = Form(""),
     copyright: str = Form(""),
-    user=Depends(require_login),
+    user=Depends(require_intern),
 ):
     """Trin 10 (forberedelse): sender ét billede til CMS'ets TESTMAPPE (dn-studios-test),
     uden for det almindelige 'Send til SharePoint'-flow. Bruges kun til at afprøve selve
@@ -586,7 +613,7 @@ async def upload_to_sharepoint(
     batch_time: str = Form(...),
     index: int = Form(1),
     retry: str = Form("false"),
-    user=Depends(require_login),
+    user=Depends(require_intern),
 ):
     """
     Laver en webversion af billedet, skriver Nøgleord/Person/Sted/Copyright ind som
@@ -647,7 +674,7 @@ async def upload_to_sharepoint(
 
 
 @app.get("/api/sharepoint/health")
-async def sharepoint_health(user=Depends(require_login)):
+async def sharepoint_health(user=Depends(require_intern)):
     """Tjekker, om SERVERENS forbindelse til SharePoint virker lige nu.
     Bruges til statuslampen i toppen af siden og til advarslen, før man forsøger at
     uploade. Henter bare et nyt Graph-token og spørger efter bibliotekets rod - hvis
@@ -655,7 +682,7 @@ async def sharepoint_health(user=Depends(require_login)):
     try:
         token = get_graph_token()
         resp = requests.get(
-            f"https://graph.microsoft.com/v1.0/sites/{SITE_ID}/drive/root",
+            f"{GRAPH_URL}/v1.0/sites/{SITE_ID}/drive/root",
             headers={"Authorization": f"Bearer {token}"},
             timeout=10,
         )
@@ -668,7 +695,7 @@ async def sharepoint_health(user=Depends(require_login)):
 
 
 @app.get("/api/sharepoint/site-url")
-async def sharepoint_site_url(user=Depends(require_login)):
+async def sharepoint_site_url(user=Depends(require_intern)):
     """Henter den direkte adresse (webUrl) til selve "Studio online"-mappen i SharePoint,
     så knappen i toppen af siden kan åbne PRÆCIS den rigtige mappe i et nyt browservindue
     (med normalt Microsoft-login), i stedet for bare sitets forside. Sitets egen forside
@@ -680,7 +707,7 @@ async def sharepoint_site_url(user=Depends(require_login)):
     try:
         token = get_graph_token()
         resp = requests.get(
-            f"https://graph.microsoft.com/v1.0/sites/{SITE_ID}/drive/root:/{SP_ROOT_FOLDER}",
+            f"{GRAPH_URL}/v1.0/sites/{SITE_ID}/drive/root:/{SP_ROOT_FOLDER}",
             headers={"Authorization": f"Bearer {token}"},
             timeout=10,
         )
@@ -698,7 +725,7 @@ async def sharepoint_site_url(user=Depends(require_login)):
 
 
 @app.get("/api/log/batches")
-async def log_batches(user=Depends(require_login)):
+async def log_batches(user=Depends(require_intern)):
     """Henter log-tabellen og grupperer rækkerne til ét parti pr. linje (samme parti =
     samme batch_time + titel + bruger), da Titel/tidspunkt er fælles for hele partiet."""
     resp = requests.get(
@@ -731,7 +758,7 @@ async def log_batches(user=Depends(require_login)):
 
 
 @app.get("/api/log/errors")
-async def log_errors(user=Depends(require_login)):
+async def log_errors(user=Depends(require_intern)):
     """Henter kun de billeder, der stadig fejler. Et billede, der senere lykkes med
     'Prøv igen', overskriver sin egen fejl-række (se log_upload_attempt), og forsvinder
     derfor automatisk herfra."""
@@ -824,6 +851,7 @@ async def admin_invite(
     resp = requests.post(
         f"{SUPABASE_URL}/auth/v1/invite",
         headers=supabase_admin_headers(),
+        params={"redirect_to": APP_URL} if APP_URL else None,
         json=body,
         timeout=15,
     )
@@ -834,7 +862,11 @@ async def admin_invite(
             detail = "Kunne ikke sende invitationen."
         raise HTTPException(status_code=502, detail=detail)
 
-    return {"status": "ok"}
+    try:
+        ny_id = resp.json().get("id")
+    except ValueError:
+        ny_id = None
+    return {"status": "ok", "id": ny_id}
 
 
 @app.post("/api/admin/users/{user_id}/update")
@@ -882,6 +914,7 @@ async def admin_send_password_reset(user_id: str, email: str = Form(...), admin=
     kræver ikke service role-nøglen."""
     resp = requests.post(
         f"{SUPABASE_URL}/auth/v1/recover",
+        params={"redirect_to": APP_URL} if APP_URL else None,
         headers={"apikey": SUPABASE_KEY, "Content-Type": "application/json"},
         json={"email": email.strip()},
         timeout=15,
@@ -913,6 +946,7 @@ async def admin_resend_invite(user_id: str, admin=Depends(require_admin)):
     resp = requests.post(
         f"{SUPABASE_URL}/auth/v1/invite",
         headers=supabase_admin_headers(),
+        params={"redirect_to": APP_URL} if APP_URL else None,
         json={"email": email, "data": current.get("user_metadata") or {}},
         timeout=15,
     )
@@ -940,6 +974,9 @@ async def admin_delete_user(user_id: str, admin=Depends(require_admin)):
         timeout=15,
     )
     if not resp.ok:
-        raise HTTPException(status_code=502, detail="Kunne ikke slette brugeren.")
+        raise HTTPException(
+            status_code=409,
+            detail="Brugeren kunne ikke slettes. Har brugeren arbejdet i Deskflow (fx aftaler eller arbejdstid), så slå brugeren fra under Administration i stedet.",
+        )
 
     return {"status": "ok"}

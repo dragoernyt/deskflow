@@ -9,6 +9,17 @@ test.deskflow.dk {
 	@html not path /assets/*
 	header @html Cache-Control "no-cache"
 
+	# Studio: billedtjenesten (store billeder, derfor lang ventetid)
+	handle /api/studio/* {
+		uri strip_prefix /api/studio
+		reverse_proxy 127.0.0.1:8788 {
+			transport http {
+				read_timeout 10m
+				write_timeout 10m
+			}
+		}
+	}
+
 	handle /api/* {
 		reverse_proxy 127.0.0.1:8787
 	}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMe, type Profil, type Rolle } from "../me";
 import { supabase } from "../supabase";
 import GemBar from "../GemBar";
+import { studio, type StudioBruger } from "../studio/studioApi";
 
 type RolleDef = { kode: Rolle; navn: string; beskrivelse: string };
 type Bruger = Profil & { roller: Rolle[] };
@@ -25,6 +26,9 @@ export default function Administration() {
   const [redigerId, setRedigerId] = useState<string | null>(null);
   const [gemmer, setGemmer] = useState(false);
   const [besked, setBesked] = useState<{ tekst: string; fejl: boolean } | null>(null);
+  const [loginStatus, setLoginStatus] = useState<Map<string, StudioBruger> | null>(null);
+  const [handling, setHandling] = useState<string | null>(null);
+  const [sletId, setSletId] = useState<string | null>(null);
 
   const hent = useCallback(async () => {
     const [r, p, br] = await Promise.all([
@@ -41,6 +45,10 @@ export default function Administration() {
     const liste = (p.data as Profil[]).map((b) => ({ ...b, roller: map.get(b.id) ?? [] }));
     setOriginal(liste);
     setKladde(liste);
+    // Om brugeren har accepteret invitationen, hentes fra login-systemet via billedtjenesten
+    studio<{ users: StudioBruger[] }>("/api/admin/users")
+      .then((r) => setLoginStatus(new Map(r.users.map((u) => [u.id, u]))))
+      .catch(() => setLoginStatus(null));
   }, []);
   useEffect(() => { hent(); }, [hent]);
 
@@ -82,14 +90,23 @@ export default function Administration() {
   }
 
   const redig = kladde.find((b) => b.id === redigerId);
+  const afventer = (id: string) => loginStatus?.has(id) && !loginStatus.get(id)!.confirmed_at;
+
+  async function udfoer(tekst: string, f: () => Promise<unknown>) {
+    setHandling(tekst); setBesked(null);
+    try { await f(); setBesked({ tekst, fejl: false }); }
+    catch (e) { setBesked({ tekst: (e as Error).message, fejl: true }); }
+    setHandling(null);
+  }
 
   return (
     <>
       <h1>Administration</h1>
       <p className="muted">
-        Sæt flueben for at give en rolle, og tryk <strong>Gem ændringer</strong> nederst. Nye kolleger inviteres foreløbig via
-        Studios administration (eller Supabase i testprojektet) og dukker op her, når de er oprettet.
+        Sæt flueben for at give en rolle, og tryk <strong>Gem ændringer</strong> nederst. En kollega, der holder op, slås fra
+        (fjern fluebenet ved Aktiv). Så kan vedkommende ikke længere logge ind i Deskflow og Studio.
       </p>
+      <Invitation roller={roller} onInviteret={(t) => { hent(); setBesked({ tekst: t, fejl: false }); }} />
       <div className="table-wrap scroll">
         <table className="table kort">
           <thead>
@@ -106,6 +123,7 @@ export default function Administration() {
                 <tr key={b.id} className={aendret ? "aendret" : b.aktiv ? "" : "inaktiv"}>
                   <td className="kort-titel">{b.fulde_navn || <span className="muted">(intet navn)</span>}
                     {b.id === mig?.id && <span className="muted small"> (dig)</span>}
+                    {afventer(b.id) && <span className="maerke" title="Har ikke oprettet en adgangskode endnu">Afventer</span>}
                     <div className="small muted">{b.email}</div></td>
                   <td data-label="Initialer">{b.initialer}</td>
                   {roller.map((r) => (
@@ -119,7 +137,7 @@ export default function Administration() {
                   ))}
                   <td className="c" data-label="Aktiv"><input type="checkbox" checked={b.aktiv} aria-label={`Aktiv: ${b.fulde_navn || b.email}`}
                     onChange={(e) => ret(b.id, (x) => ({ ...x, aktiv: e.target.checked }))} /></td>
-                  <td className="kort-handling"><button className="btn-link" onClick={() => setRedigerId(b.id)}>Ret navn og signatur</button></td>
+                  <td className="kort-handling"><button className="btn-link" onClick={() => setRedigerId(b.id)}>Ret og login</button></td>
                 </tr>
               );
             })}
@@ -133,12 +151,103 @@ export default function Administration() {
           <label>Navn<input value={redig.fulde_navn} onChange={(e) => ret(redig.id, (x) => ({ ...x, fulde_navn: e.target.value }))} /></label>
           <label>Initialer<input value={redig.initialer} maxLength={5} onChange={(e) => ret(redig.id, (x) => ({ ...x, initialer: e.target.value }))} /></label>
           <label>Signatur<textarea rows={4} value={redig.signatur} onChange={(e) => ret(redig.id, (x) => ({ ...x, signatur: e.target.value }))} /></label>
+          <h3>Login</h3>
+          <div className="row wrap">
+            {afventer(redig.id) && (
+              <button type="button" className="btn-lille" disabled={!!handling}
+                onClick={() => udfoer(`Invitationen er sendt igen til ${redig.email}.`, () => studio(`/api/admin/users/${redig.id}/resend-invite`, { metode: "POST" }))}>
+                Gensend invitation</button>
+            )}
+            <button type="button" className="btn-lille" disabled={!!handling || !redig.email}
+              onClick={() => udfoer(`Der er sendt en mail til ${redig.email} om at vælge en ny adgangskode.`,
+                () => studio(`/api/admin/users/${redig.id}/send-password-reset`, { form: { email: redig.email ?? "" } }))}>
+              Send mail om ny adgangskode</button>
+            {redig.id !== mig?.id && <button type="button" className="btn-lille fare" disabled={!!handling} onClick={() => setSletId(redig.id)}>Slet bruger</button>}
+          </div>
+          {handling && <p className="muted small">Sender …</p>}
           <button className="btn-link" onClick={() => setRedigerId(null)}>Luk</button>
         </div>
       )}
 
+      {sletId && (() => {
+        const b = original.find((x) => x.id === sletId);
+        return (
+          <div className="dialog-baggrund">
+            <div className="dialog" role="dialog" aria-label="Slet bruger">
+              <h2>Er du helt sikker?</h2>
+              <p><strong>{b?.fulde_navn || b?.email}</strong> slettes og kan ikke logge ind mere. Det kan ikke fortrydes.
+                Har brugeren arbejdet i Deskflow, kan brugeren ikke slettes. Slå brugeren fra i stedet.</p>
+              <div className="row">
+                <button type="button" className="btn btn-inline" disabled={!!handling} onClick={async () => {
+                  const id = sletId; setSletId(null);
+                  await udfoer(`${b?.fulde_navn || b?.email} er slettet.`, () => studio(`/api/admin/users/${id}`, { metode: "DELETE" }));
+                  setRedigerId(null); hent();
+                }}>Ja, slet brugeren</button>
+                <button type="button" className="btn-link" onClick={() => setSletId(null)}>Annullér</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       <GemBar antal={aendrede.length} gemmer={gemmer} besked={besked?.tekst ?? null} fejl={!!besked?.fejl}
         onGem={gem} onFortryd={() => { setKladde(original); setRedigerId(null); setBesked(null); }} />
     </>
+  );
+}
+
+/** Invitér en ny kollega: mail med link til at oprette adgangskode. Rollerne gives med det samme. */
+function Invitation({ roller, onInviteret }: { roller: RolleDef[]; onInviteret: (tekst: string) => void }) {
+  const [aaben, setAaben] = useState(false);
+  const [email, setEmail] = useState("");
+  const [navn, setNavn] = useState("");
+  const [init, setInit] = useState("");
+  const [valgte, setValgte] = useState<Rolle[]>([]);
+  const [sender, setSender] = useState(false);
+  const [fejl, setFejl] = useState<string | null>(null);
+
+  if (!aaben) return <p><button type="button" className="btn btn-inline" onClick={() => setAaben(true)}>+ Invitér en kollega</button></p>;
+
+  async function send() {
+    setFejl(null);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) { setFejl("Skriv en gyldig e-mail."); return; }
+    if (!navn.trim() || !init.trim()) { setFejl("Skriv både navn og initialer."); return; }
+    setSender(true);
+    try {
+      const r = await studio<{ id: string | null }>("/api/admin/invite", { form: { email: email.trim(), full_name: navn.trim(), initials: init.trim().toUpperCase() } });
+      if (r.id && valgte.length) {
+        const { error } = await supabase.from("bruger_roller").insert(valgte.map((rolle) => ({ bruger_id: r.id, rolle })));
+        if (error) throw new Error("Invitationen er sendt, men rollerne kunne ikke gemmes. Sæt dem i tabellen nedenfor.");
+      }
+      onInviteret(`Invitationen er sendt til ${email.trim()}.`);
+      setAaben(false); setEmail(""); setNavn(""); setInit(""); setValgte([]);
+    } catch (e) { setFejl((e as Error).message); }
+    setSender(false);
+  }
+
+  return (
+    <div className="panel form" data-testid="invitation">
+      <h2>Invitér en kollega</h2>
+      <p className="muted small">Kollegaen får en mail med et link og vælger selv sin adgangskode.</p>
+      <div className="form-gitter">
+        <label>E-mail<input type="email" value={email} placeholder="fx navn@dragoer-nyt.dk" onChange={(e) => setEmail(e.target.value)} /></label>
+        <label>Fulde navn<input value={navn} placeholder="fx Tim Panduro" onChange={(e) => setNavn(e.target.value)} /></label>
+        <label>Initialer<input value={init} maxLength={5} placeholder="fx TP" onChange={(e) => setInit(e.target.value)} /></label>
+      </div>
+      <span className="feltnavn">Roller</span>
+      <div className="chips">
+        {roller.map((r) => (
+          <label key={r.kode} className={`chip ${valgte.includes(r.kode) ? "valgt" : ""}`} title={r.beskrivelse}>
+            <input type="checkbox" checked={valgte.includes(r.kode)}
+              onChange={(e) => setValgte((v) => (e.target.checked ? [...v, r.kode] : v.filter((x) => x !== r.kode)))} /> {r.navn}
+          </label>
+        ))}
+      </div>
+      {fejl && <p className="error" role="alert">{fejl}</p>}
+      <div className="row">
+        <button type="button" className="btn btn-inline" disabled={sender} onClick={send}>{sender ? "Sender …" : "Send invitation"}</button>
+        <button type="button" className="btn-link" onClick={() => setAaben(false)}>Annullér</button>
+      </div>
+    </div>
   );
 }

@@ -66,3 +66,32 @@ API'et er en lille Node-tjeneste på serveren. Nøglerne til e-conomic ligger ku
 
 **Jeres egen e-conomic-aftale:** Der skal bruges to nøgler fra e-conomic, AppSecretToken og AgreementGrantToken (vi gennemgår trin for trin, hvordan de hentes, når demo-testen er godkendt). De skrives i `/etc/deskflow/test-api.env` i stedet for `demo`, og tjenesten genstartes:
 `systemctl restart deskflow-api@test`. Deskflow opretter kun kladder.
+
+## Engangsopsætning af Studio på test (B3)
+
+Studio kører på test.deskflow.dk som en del af Deskflow. Billedtjenesten kører i en egen testudgave på port 8788 og lægger billeder i SharePoint-mappen **Studio online/Test**. Den gamle tjeneste `studio-api` og deskflow.dk røres ikke.
+
+1. **Python-miljø** (én gang):
+   ```
+   apt-get install -y python3-venv
+   python3 -m venv /opt/deskflow/studio-venv
+   /opt/deskflow/studio-venv/bin/pip install -q -r /opt/deskflow/repo/studio/api/requirements.txt
+   ```
+2. **Miljøfil:** `nano /etc/deskflow/test-studio.env` med indholdet fra `deploy/studio.env.example`.
+   - URL og publishable key: som i `/etc/deskflow/test.env`.
+   - `SUPABASE_SERVICE_ROLE_KEY`: den hemmelige nøgle fra Supabase-projektet **deskflow-test** (Project Settings → API Keys).
+   - `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET`: kopiér de tre linjer fra `/var/www/studio/.env`:
+     `grep '^MS_' /var/www/studio/.env >> /etc/deskflow/test-studio.env`
+   Derefter: `chown root:www-data /etc/deskflow/test-studio.env && chmod 640 /etc/deskflow/test-studio.env`
+3. **Tjenesten:**
+   ```
+   install -m 644 /opt/deskflow/repo/deploy/deskflow-studio@.service /etc/systemd/system/
+   mkdir -p /opt/deskflow/studio/test && cp -a /opt/deskflow/repo/studio/api/. /opt/deskflow/studio/test/
+   systemctl daemon-reload && systemctl enable --now deskflow-studio@test
+   systemctl status deskflow-studio@test --no-pager
+   ```
+4. **Caddy:** tilføj blokken `handle /api/studio/* { … }` fra `deploy/Caddyfile.test` i test.deskflow.dk-blokken, **over** `handle /api/*`. Kør
+   `caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy`
+5. **Supabase (deskflow-test) → Authentication → URL Configuration:** Site URL `https://test.deskflow.dk`, og tilføj `https://test.deskflow.dk/**` under Redirect URLs. Så fører invitationer og "Glemt adgangskode" til test-versionen.
+6. Opdatér udrulningsscriptet: `install -m 755 /opt/deskflow/repo/deploy/deskflow-deploy.sh /usr/local/bin/deskflow-deploy`
+7. Tjek: `curl -s https://test.deskflow.dk/api/studio/api/health` skal svare `{"status":"ok"}`.

@@ -66,6 +66,20 @@ deploy() {
     fi
   fi
 
+  # Studio: billedtjenesten. Køres kun, hvis tjenesten er sat op (se deploy/README.md).
+  if [[ -d "$REPO/studio/api" ]]; then
+    mkdir -p "$ROOT/studio/$env"
+    cp -a "$REPO/studio/api/." "$ROOT/studio/$env/"
+    if [[ -f "/etc/systemd/system/deskflow-studio@.service" && -f "$ENVDIR/$env-studio.env" ]]; then
+      if ! cmp -s "$REPO/studio/api/requirements.txt" "$ROOT/studio/.requirements-$env"; then
+        "$ROOT/studio-venv/bin/pip" install -q -r "$REPO/studio/api/requirements.txt" && cp "$REPO/studio/api/requirements.txt" "$ROOT/studio/.requirements-$env"
+      fi
+      systemctl restart "deskflow-studio@$env" && echo "OK: Studio ($env) genstartet."
+    else
+      echo "Bemærk: Studios billedtjeneste er ikke sat op endnu (se deploy/README.md, afsnittet om Studio)."
+    fi
+  fi
+
   # Ryd op: behold de seneste $KEEP
   ls -1d "$RELEASES/$env"/*/ 2>/dev/null | sort | head -n -"$KEEP" | xargs -r rm -rf
 }

@@ -1,14 +1,17 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth";
-import { AVIS_ROLLER, MeProvider, useMe, type Rolle } from "./me";
+import { AVIS_ROLLER, STUDIO_ROLLER, MeProvider, useMe, type Rolle } from "./me";
 import Avisen from "./sider/Avisen";
+import Studio from "./studio/Studio";
 import Arbejdstid from "./arbejdstid/Arbejdstid";
 import ArbejdstidOversigt from "./arbejdstid/Oversigt";
 import AvisSkaering from "./arbejdstid/AvisSkaering";
 import MedierIndstillinger from "./online/MedierIndstillinger";
 import EconomicIndstillinger from "./faktura/EconomicIndstillinger";
 import OnlinePriser from "./online/OnlinePriser";
-import { configOk } from "./supabase";
+import { configOk, NY_KODE } from "./supabase";
+import NyAdgangskode from "./pages/NyAdgangskode";
+import { useState } from "react";
 import Layout from "./Layout";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
@@ -33,6 +36,7 @@ function Kraever({ roller, children }: { roller: Rolle[]; children: ReactNode })
 
 export default function App() {
   const { session, loading } = useAuth();
+  const [nyKode, setNyKode] = useState(() => { try { return sessionStorage.getItem(NY_KODE); } catch { return null; } });
 
   if (!configOk) {
     return (
@@ -46,6 +50,7 @@ export default function App() {
   }
   if (loading) return <div className="center-page muted">Indlæser …</div>;
   if (!session) return <Login />;
+  if (nyKode) return <NyAdgangskode type={nyKode} onFaerdig={() => { try { sessionStorage.removeItem(NY_KODE); } catch { /* ok */ } setNyKode(null); }} />;
 
   return (
     <MeProvider>
@@ -54,6 +59,7 @@ export default function App() {
           <Route index element={<Dashboard />} />
           <Route path="backbone/*" element={<Backbone />} />
           <Route path="avisen" element={<Kraever roller={AVIS_ROLLER}><Avisen /></Kraever>} />
+          <Route path="studio" element={<Kraever roller={STUDIO_ROLLER}><Studio /></Kraever>} />
           <Route path="arbejdstid" element={<Arbejdstid />} />
           <Route path="arbejdstid/oversigt" element={<Kraever roller={["chef", "loen"]}><ArbejdstidOversigt /></Kraever>} />
           <Route path="indstillinger/online-priser" element={<Kraever roller={["administrator"]}><OnlinePriser /></Kraever>} />

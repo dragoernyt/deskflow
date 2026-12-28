@@ -707,3 +707,41 @@ html:not([data-tema="lys"]) .omsaetningsgraf { --s1: #338ced; --s1lys: #1b64be; 
 .minigraf .del { flex: 1; border-radius: 2px 2px 0 0; min-height: 1px; }
 .minigraf .del.nu { background: var(--s1); } .minigraf .del.foer { background: var(--s2); opacity: 0.85; }
 @media (max-width: 899px) { .forside { grid-template-columns: 1fr; } }
+
+/* ── Studio (B3) ── */
+.studio-bjaelke { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
+.studio-bjaelke .btn { margin-top: 0; }
+.sp-status { display: inline-flex; align-items: center; gap: 0.45rem; font: inherit; font-size: 0.85rem; font-weight: 600; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 0.3rem 0.8rem; cursor: pointer; }
+.sp-prik { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--muted); }
+.sp-status.ok .sp-prik { background: var(--ok); }
+.sp-status.fejl { border-color: var(--error); color: var(--error); }
+.sp-status.fejl .sp-prik { background: var(--error); }
+.studio-felter { grid-template-columns: repeat(3, 1fr); }
+.studio-drop { display: flex; align-items: center; justify-content: center; position: relative; min-height: 15rem; max-height: 60vh; border-style: dashed; border-width: 2px; cursor: pointer; overflow: hidden; }
+.studio-drop.over { border-color: var(--accent); background: var(--soft-accent, var(--card-soft)); }
+.studio-drop.har-billede { cursor: default; border-style: solid; border-width: 1px; }
+.studio-drop img { max-width: 100%; max-height: calc(60vh - 2rem); object-fit: contain; border-radius: 6px; }
+.studio-prompt { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; text-align: center; }
+.studio-ikon { font-size: 2.2rem; }
+.studio-flere { position: absolute; right: 0.8rem; bottom: 0.6rem; background: var(--card); border-radius: 999px; padding: 0.2rem 0.6rem; }
+.studio-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.7rem; margin-top: 0.8rem; }
+.studio-kort { position: relative; border: 1px solid var(--line); border-radius: 10px; padding: 0.45rem; background: var(--card-soft); cursor: pointer; display: flex; flex-direction: column; gap: 0.3rem; }
+.studio-kort.aktiv { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.studio-thumb { aspect-ratio: 4 / 3; border-radius: 6px; overflow: hidden; background: var(--card); display: grid; place-items: center; }
+.studio-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.studio-filnavn { font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio-status { font-size: 0.78rem; font-weight: 600; color: var(--muted); word-break: break-word; }
+.studio-status.sender { color: var(--warn, #b54708); }
+.studio-status.faerdig { color: var(--ok); }
+.studio-status.fejl { color: var(--error); }
+.studio-kort .btn-lille { align-self: flex-start; background: none; cursor: pointer; font: inherit; font-size: 0.78rem; }
+.studio-fjern { position: absolute; top: 0.25rem; right: 0.25rem; z-index: 1; width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 0; background: rgba(0,0,0,0.6); color: #fff; cursor: pointer; line-height: 1; font-size: 1rem; }
+@media (max-width: 599px) {
+  .studio-felter { grid-template-columns: 1fr 1fr; }
+  .studio-drop { min-height: 10rem; }
+  .studio-bjaelke .btn { width: 100%; }
+}
+.btn-lille.fare { border-color: var(--error); color: var(--error); }
+.btn-lille:disabled { opacity: 0.5; }
+button.btn-lille { background: none; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.login-glemt { text-align: center; margin: 0.8rem 0 0; font-size: 0.88rem; }
