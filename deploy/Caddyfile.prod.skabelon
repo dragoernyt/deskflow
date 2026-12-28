@@ -1,0 +1,50 @@
+# Deskflow på deskflow.dk. Indsættes af deploy/caddy_skift.py i stedet for den gamle Studio-blok.
+# {{ADRESSER}} og {{GAMMEL_API}} udfyldes fra den gamle blok.
+{{ADRESSER}} {
+	root * /srv/deskflow/prod
+	encode gzip
+	header X-Robots-Tag "noindex, nofollow"
+
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@html not path /assets/*
+	header @html Cache-Control "no-cache"
+
+	# Studio: den nye billedtjeneste (deskflow-studio@prod)
+	handle /api/studio/* {
+		uri strip_prefix /api/studio
+		reverse_proxy 127.0.0.1:8789 {
+			transport http {
+				read_timeout 10m
+				write_timeout 10m
+			}
+		}
+	}
+
+	# Deskflows API (e-conomic). Sættes op senere (deskflow-api@prod)
+	handle /api/economic/* {
+		reverse_proxy 127.0.0.1:8786
+	}
+	handle /api/helbred {
+		reverse_proxy 127.0.0.1:8786
+	}
+
+	# Det gamle Studio i en overgang (30 dage): siden og dens egen billedtjeneste
+	redir /studio-gammel /studio-gammel/
+	handle_path /studio-gammel/* {
+		root * /var/www/studio
+		file_server
+	}
+	handle /dn-icon.png {
+		root * /var/www/studio
+		file_server
+	}
+	handle /api/* {
+		reverse_proxy {{GAMMEL_API}}
+	}
+
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+}
