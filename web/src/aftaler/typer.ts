@@ -23,6 +23,19 @@ export function sideFor(p: Pick<Placering, "position_type" | "position">, antal:
   return null;
 }
 
+export type UdgaveSide = { udgave_id: string; placering_id: string; sidenummer: number };
+/** Navngivne sider, der er flyttet i en bestemt udgave (Indstilles i Avisen), bliver faste sider i den udgave */
+export function medUdgaveSider<T extends Pick<Placering, "id" | "position_type" | "position">>(placeringer: T[], sider: UdgaveSide[] | undefined, udgaveId?: string): T[] {
+  const egne = (sider ?? []).filter((s) => !udgaveId || s.udgave_id === udgaveId);
+  if (!egne.length) return placeringer;
+  return placeringer.map((p) => { const o = egne.find((s) => s.placering_id === p.id); return o ? { ...p, position_type: "fast" as const, position: o.sidenummer } : p; });
+}
+/** Siden, Det sker-siden står på i avisen. Sider før den er nyhedssider, den og resten er bløde sider */
+export function detSkerSide(placeringer: Placering[], antal: number): number | null {
+  const p = placeringer.find((x) => x.aktiv && /^det sker/i.test(x.navn));
+  return p ? sideFor(p, antal) : null;
+}
+
 /** Alle sider i en avis med navn, fx "Side 10 · Kommunesiden" */
 export function sideListe(placeringer: Placering[], antal: number) {
   const navne = new Map<number, string>();

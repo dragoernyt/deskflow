@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "../supabase";
-import { isoUge } from "../aftaler/typer";
+import { detSkerSide, isoUge, medUdgaveSider, type Placering, type UdgaveSide } from "../aftaler/typer";
 import { tidspunkt } from "../format";
-import { STATUSSER, TEKST_FELTER, brugtCm, cm, estimeret, statusFarve, tekstnr, type BylineIndstillinger, type Tekst } from "./typer";
+import { KATEGORIER, STATUSSER, TEKST_FELTER, advarsler, brugtCm, cm, estimeret, statusFarve, tekstnr, type BylineIndstillinger, type Tekst } from "./typer";
 import { hentIndstillinger, hentPub, useAvisPlads, type Pub, type Udgave } from "./plads";
 import TekstKort from "./TekstKort";
 import { Felt } from "./Felt";
@@ -23,6 +23,10 @@ export default function Byline() {
   const [naesteId, setNaesteId] = useState<string | null>(null);
   const [folk, setFolk] = useState<Person[]>([]);
   const [tekster, setTekster] = useState<Tekst[] | null>(null);
+  const [serieAndre, setSerieAndre] = useState<Tekst[]>([]);   // tekster i samme serie, der står i andre uger
+  const [placeringer, setPlaceringer] = useState<Placering[]>([]);
+  const [udgSider, setUdgSider] = useState<UdgaveSide[]>([]);
+  const [flytSerie, setFlytSerie] = useState<{ t: Tekst; til: string | null } | null>(null);
   const [besked, setBesked] = useState<{ tekst: string; fejl?: boolean } | null>(null);
   const [kortId, setKortId] = useState<string | null>(null);
   const [afslut, setAfslut] = useState(false);
@@ -43,13 +47,16 @@ export default function Byline() {
       if (!p) return;
       const fra = new Date(); fra.setDate(fra.getDate() - 42);
       const til = new Date(); til.setDate(til.getDate() + 7 * 52);
-      const [u, n, f] = await Promise.all([
+      const [u, n, f, pl, us] = await Promise.all([
         supabase.from("udgaver").select("id, udgivelsesdato, antal_sider, byline_afsluttet").eq("publikation_id", p.id).eq("aflyst", false)
           .gte("udgivelsesdato", iso(fra)).lte("udgivelsesdato", iso(til)).order("udgivelsesdato"),
         supabase.rpc("naeste_udgave", { p_publikation_id: p.id }),
         supabase.from("profiler").select("id, fulde_navn, initialer").eq("aktiv", true).order("fulde_navn"),
+        supabase.from("placeringer").select("id, navn, type, foelger_id, raekkefoelge, aktiv, position_type, position"),
+        supabase.from("udgave_sider").select("udgave_id, placering_id, sidenummer"),
       ]);
       setUdgaver((u.data ?? []) as Udgave[]); setNaesteId((n.data as string | null) ?? null); setFolk((f.data ?? []) as Person[]);
+      setPlaceringer((pl.data ?? []) as Placering[]); setUdgSider((us.data ?? []) as UdgaveSide[]);
     })();
   }, []);
 
@@ -59,13 +66,46 @@ export default function Byline() {
     else if (visning !== "alle") { if (!valgtId) { setTekster([]); return; } q = q.eq("udgave_id", valgtId); }
     const { data, error } = await q.order("nummer", { ascending: true, nullsFirst: false }).order("oprettet");
     if (error) { setBesked({ tekst: "Kunne ikke hente teksterne.", fejl: true }); return; }
-    setTekster((data ?? []) as Tekst[]);
+    const l = (data ?? []) as Tekst[];
+    setTekster(l);
+    // Serier: hent de andre tekster i serien, også fra andre uger (til advarslerne)
+    const ids = new Set(l.map((t) => t.id));
+    const roedder = [...new Set(l.map((t) => t.hoved_id ?? (t.bogstav ? t.id : null)).filter((x): x is string => !!x))];
+    if (roedder.length) {
+      const { data: d2 } = await supabase.from("tekster").select(TEKST_FELTER).or(`id.in.(${roedder.join(",")}),hoved_id.in.(${roedder.join(",")})`);
+      setSerieAndre(((d2 ?? []) as Tekst[]).filter((t) => !ids.has(t.id)));
+    } else setSerieAndre([]);
   }, [visning, valgtId]);
   useEffect(() => { hent(); }, [hent]);
 
   const plads = useAvisPlads(valgt, plGen);
+  const detSkerFor = (id: string | null) => (id ? detSkerSide(medUdgaveSider(placeringer, udgSider, id), antalSider(id)) : null);
   const udgave = (id: string | null) => udgaver.find((u) => u.id === id);
   const antalSider = (id: string | null) => { const u = udgave(id); return u ? u.antal_sider ?? pub?.standard_antal_sider ?? 12 : 0; };
+
+  async function flyt(t: Tekst, til: string | null, medSerie: boolean) {
+    setFlytSerie(null); setBesked(null);
+    const { error } = await supabase.rpc("flyt_tekst", { p_id: t.id, p_udgave_id: til, p_med_serie: medSerie });
+    if (error) { setBesked({ tekst: "Teksten kunne ikke flyttes.", fejl: true }); return; }
+    const hvor = til ? `uge ${isoUge(udgave(til)?.udgivelsesdato ?? "")}` : "tekstbanken";
+    setBesked({ tekst: `"${t.titel || "Teksten"}"${medSerie && harSerie(t) ? " og resten af serien" : ""} er flyttet til ${hvor}.` });
+    hent(); setPlGen((g) => g + 1);
+  }
+  const alleKendte = () => [...(tekster ?? []), ...serieAndre];
+  const harSerie = (t: Tekst) => alleKendte().some((x) => x.hoved_id === t.id);
+  function skiftAvis(t: Tekst, til: string | null) {
+    if (harSerie(t)) setFlytSerie({ t, til }); else flyt(t, til, false);
+  }
+  async function nySerietekst(t: Tekst) {
+    const { data, error } = await supabase.rpc("ny_serietekst", { p_hoved_id: t.id });
+    if (error) { setBesked({ tekst: "Kunne ikke lave en ny tekst i serien.", fejl: true }); return; }
+    await hent(); setNyId(data as string);
+  }
+  async function fjernFraSerie(t: Tekst) {
+    const { error } = await supabase.rpc("fjern_fra_serie", { p_id: t.id });
+    if (error) { setBesked({ tekst: "Kunne ikke fjerne teksten fra serien.", fejl: true }); return; }
+    hent();
+  }
 
   async function gem(id: string, felter: Partial<Tekst>) {
     setBesked(null);
@@ -105,9 +145,15 @@ export default function Byline() {
     hent(); setPlGen((g) => g + 1);
   }
 
-  const vist = useMemo(() => (tekster ?? []).filter((t) =>
-    (!soeg || `${t.titel} ${t.kommentar}`.toLowerCase().includes(soeg.toLowerCase()))
-    && (!journalist || t.journalist_id === journalist) && (!status || t.status === status)), [tekster, soeg, journalist, status]);
+  const vist = useMemo(() => {
+    const l = tekster ?? [];
+    const rod = (t: Tekst) => (t.hoved_id ? l.find((x) => x.id === t.hoved_id) ?? t : t);
+    const noegle = (t: Tekst) => { const r = rod(t); return [r.nummer ?? 9999, r.oprettet, r.id, t.hoved_id ? t.bogstav ?? "Z" : "A"]; };
+    return l.filter((t) =>
+      (!soeg || `${t.titel} ${t.kommentar}`.toLowerCase().includes(soeg.toLowerCase()))
+      && (!journalist || t.journalist_id === journalist) && (!status || t.status === status))
+      .sort((a, b) => { const x = noegle(a), y = noegle(b); for (let i = 0; i < x.length; i++) { if (x[i] < y[i]) return -1; if (x[i] > y[i]) return 1; } return 0; });
+  }, [tekster, soeg, journalist, status]);
 
   // Tal øverst, som i arket
   const sum = (l: Tekst[], f: (t: Tekst) => number) => l.reduce((s, t) => s + f(t), 0);
@@ -130,6 +176,10 @@ export default function Byline() {
   );
 
   const kort = tekster?.find((t) => t.id === kortId);
+  const nyBogstav = (t: Tekst) => {
+    const max = alleKendte().filter((x) => x.hoved_id === t.id).map((x) => x.bogstav ?? "A").sort().pop() ?? "A";
+    return String.fromCharCode(max.charCodeAt(0) + 1);
+  };
   return (
     <>
       <div className="row wrap">
@@ -168,32 +218,34 @@ export default function Byline() {
         <div className="table-wrap scroll">
           <table className="table kort byline-tabel">
             <thead><tr>
-              <th>Nr.</th><th>Tekst</th><th>Journalist</th><th>Prio</th><th>Status</th><th>Avis</th><th>Side</th>
+              <th>Nr.</th><th>Tekst</th><th>Journalist</th><th>Kategori</th><th>Status</th><th>Avis</th><th>Side</th>
               <th className="r">Brødtekst</th><th className="r">Andet</th><th className="r">Est.</th><th className="r">Rigtig</th><th className="c">Vent</th><th>Kommentar</th><th />
             </tr></thead>
             <tbody>
               {vist.map((t) => {
                 const u = udgave(t.udgave_id);
                 const flyttet = t.saet_op_som && t.saet_op_udgave_id !== t.udgave_id;
+                const adv = advarsler(t, alleKendte(), detSkerFor(t.udgave_id));
                 return (
-                  <tr key={t.id} className={t.vent ? "vent" : ""} data-tekst={t.id}>
-                    <td data-label="Nr." className="nowrap">{u ? tekstnr(t.nummer, isoUge(u.udgivelsesdato)) : ""}
+                  <tr key={t.id} className={`${t.vent ? "vent" : ""} ${t.hoved_id ? "serie-barn" : ""}`} data-tekst={t.id}>
+                    <td data-label="Nr." className="nowrap">{u ? tekstnr(t.nummer, isoUge(u.udgivelsesdato), t.bogstav) : t.bogstav ?? ""}
+                      {adv.length > 0 && <span className="advarsel-ikon" title={adv.join("\n")} aria-label={`Advarsel: ${adv.join(". ")}`} data-advarsel={adv.join(" | ")}> ⚠</span>}
                       {flyttet && <div><span className="maerke" title="Teksten er sat op i en tidligere uge og findes som InDesign-fil">Sat op som {t.saet_op_som}</span></div>}</td>
                     <td className="kort-titel"><Felt vaerdi={t.titel} placeholder="Titel" fokus={nyId === t.id} bred klasse="titel" onGem={(v) => gem(t.id, { titel: v })} /></td>
                     <td data-label="Journalist">
                       <select value={t.journalist_id ?? ""} onChange={(e) => gem(t.id, { journalist_id: e.target.value || null })} aria-label="Journalist">
                         <option value="">–</option>{folk.map((f) => <option key={f.id} value={f.id}>{f.initialer || f.fulde_navn}</option>)}
                       </select></td>
-                    <td data-label="Prio">
-                      <select value={t.prioritet ?? ""} onChange={(e) => gem(t.id, { prioritet: (e.target.value || null) as Tekst["prioritet"] })} aria-label="Prioritet">
-                        <option value="">–</option><option>A</option><option>B</option><option>C</option>
+                    <td data-label="Kategori">
+                      <select value={t.kategori ?? ""} onChange={(e) => gem(t.id, { kategori: (e.target.value || null) as Tekst["kategori"] })} aria-label="Kategori">
+                        <option value="">–</option>{KATEGORIER.map((k) => <option key={k.kode} value={k.kode}>{k.navn}</option>)}
                       </select></td>
                     <td data-label="Status">
                       <select className="tekststatus" style={{ borderLeftColor: statusFarve(t.status) }} value={t.status} onChange={(e) => gem(t.id, { status: e.target.value as Tekst["status"] })} aria-label="Status">
                         {STATUSSER.map((s) => <option key={s.kode} value={s.kode}>{s.navn}</option>)}
                       </select></td>
                     <td data-label="Avis">
-                      <select value={t.udgave_id ?? ""} onChange={(e) => gem(t.id, { udgave_id: e.target.value || null })} aria-label="Avis">
+                      <select value={t.udgave_id ?? ""} onChange={(e) => skiftAvis(t, e.target.value || null)} aria-label="Avis">
                         <option value="">Tekstbanken</option>
                         {udgaver.filter((x) => x.udgivelsesdato >= iso(new Date()) || x.id === t.udgave_id).map((x) => <option key={x.id} value={x.id}>Uge {isoUge(x.udgivelsesdato)}</option>)}
                       </select></td>
@@ -209,6 +261,7 @@ export default function Byline() {
                     <td data-label="Kommentar"><Felt vaerdi={t.kommentar} navn="Kommentar" bred onGem={(v) => gem(t.id, { kommentar: v })} /></td>
                     <td className="kort-handling nowrap">
                       {t.cms_url && <a className="btn-link" href={t.cms_url} target="_blank" rel="noopener" title="Åbn teksten i CMS'et">CMS ↗</a>}
+                      {!t.hoved_id && <button type="button" className="btn-link" onClick={() => nySerietekst(t)} title="Ny B-, C- … tekst, der hører til denne" aria-label={`Ny tekst i serien til ${t.titel || "teksten"}`}>+ {nyBogstav(t)}</button>}
                       <button type="button" className="btn-link" onClick={() => setKortId(t.id)} aria-label={`Åbn ${t.titel || "teksten"}`}>Åbn</button>
                     </td>
                   </tr>
@@ -243,7 +296,24 @@ export default function Byline() {
       </div>
 
       {kort && (
-        <TekstKort tekst={kort} folk={folk} udgaver={udgaver} antalSider={antalSider} onGem={(f) => gem(kort.id, f)} onSlet={() => slet(kort.id)} onLuk={() => setKortId(null)} />
+        <TekstKort tekst={kort} folk={folk} udgaver={udgaver} antalSider={antalSider} serie={alleKendte().filter((x) => x.id === (kort.hoved_id ?? kort.id) || x.hoved_id === (kort.hoved_id ?? kort.id))}
+          advarsler={advarsler(kort, alleKendte(), detSkerFor(kort.udgave_id))}
+          onGem={(f) => gem(kort.id, f)} onAvis={(til) => skiftAvis(kort, til)} onNySerie={() => nySerietekst(kort)} onFjernSerie={() => fjernFraSerie(kort)}
+          onSlet={() => slet(kort.id)} onLuk={() => setKortId(null)} onAabn={(id) => setKortId(id)} />
+      )}
+      {flytSerie && (
+        <div className="dialog-baggrund">
+          <div className="dialog" role="dialog" aria-label="Flyt serien">
+            <h2>Flyt også resten af serien?</h2>
+            <p>"{flytSerie.t.titel || "Teksten"}" har {alleKendte().filter((x) => x.hoved_id === flytSerie.t.id).map((x) => `${x.bogstav}-tekst`).join(", ")}, der hører til.
+              Flyttes de ikke med, står serien i forskellige uger, og der kommer en advarsel.</p>
+            <div className="row">
+              <button type="button" className="btn btn-inline" onClick={() => flyt(flytSerie.t, flytSerie.til, true)}>Ja, flyt hele serien</button>
+              <button type="button" className="btn-link" onClick={() => flyt(flytSerie.t, flytSerie.til, false)}>Kun {flytSerie.t.bogstav ?? "A"}-teksten</button>
+              <button type="button" className="btn-link" onClick={() => setFlytSerie(null)}>Annullér</button>
+            </div>
+          </div>
+        </div>
       )}
       {afslut && valgt && (
         <div className="dialog-baggrund">

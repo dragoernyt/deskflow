@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../supabase";
 import { erIntern, useMe, SALG_ROLLER } from "../me";
-import { isoUge, sideFor, type Placering } from "../aftaler/typer";
+import { isoUge, medUdgaveSider, sideFor, type Placering, type UdgaveSide } from "../aftaler/typer";
 import { STATUSSER } from "../aftaler/status";
 import { hentOmsaetning, kr, sum } from "../omsaetning/data";
 import { foersteIMd, iso, mandag, plusDage, saldoTekst, sumFor, timer, type Aftale, type Fravaer, type Periode } from "../arbejdstid/beregn";
@@ -23,12 +23,14 @@ export function NaesteAvis() {
       const { data: u } = await supabase.from("udgaver").select("id, udgivelsesdato, deadline, antal_sider").eq("publikation_id", p.id).eq("aflyst", false).gte("udgivelsesdato", idag()).order("udgivelsesdato").limit(1).maybeSingle();
       if (!u) return;
       const ud = u as { id: string; udgivelsesdato: string; deadline: string | null; antal_sider: number | null };
-      const [{ data: plan }, { data: pl }] = await Promise.all([supabase.rpc("sideplan", { p_fra: ud.udgivelsesdato, p_til: ud.udgivelsesdato }),
-        supabase.from("placeringer").select("id, navn, type, foelger_id, raekkefoelge, aktiv, position_type, position")]);
+      const [{ data: plan }, { data: plRaa }, { data: us }] = await Promise.all([supabase.rpc("sideplan", { p_fra: ud.udgivelsesdato, p_til: ud.udgivelsesdato }),
+        supabase.from("placeringer").select("id, navn, type, foelger_id, raekkefoelge, aktiv, position_type, position"),
+        supabase.from("udgave_sider").select("udgave_id, placering_id, sidenummer").eq("udgave_id", ud.id)]);
+      const pl = medUdgaveSider((plRaa ?? []) as Placering[], (us ?? []) as UdgaveSide[], ud.id);
       const ann = ((plan ?? []) as SideplanRaekke[]).filter((r) => r.udgave_id === ud.id).map(fraSideplan);
       const antal = ud.antal_sider ?? p.standard_antal_sider, areal = p.spalter * p.sidehoejde_mm;
       const pr = new Map<number, typeof ann>();
-      for (const a of ann) { const n = sideNrFor(a, (pl ?? []) as Placering[], antal); if (n && n <= antal) pr.set(n, [...(pr.get(n) ?? []), a]); }
+      for (const a of ann) { const n = sideNrFor(a, pl, antal); if (n && n <= antal) pr.set(n, [...(pr.get(n) ?? []), a]); }
       const sider = Array.from({ length: antal }, (_, i) => { const l = layoutSide(i + 1, pr.get(i + 1) ?? [], p.spalter, p.sidehoejde_mm);
         return (l.blokke.reduce((t, b) => t + Math.min(b.spalter, p.spalter) * (b.hoejde_mm + b.luft), 0) / areal) * 100; });
       const betalt = ann.filter((a) => !a.aftaler.redaktionelt);

@@ -2,7 +2,7 @@
 // (og avishovedet på side 1). Samme regnestykke som "Ugens avis" i arket.
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../supabase";
-import type { Placering } from "../aftaler/typer";
+import { medUdgaveSider, type Placering, type UdgaveSide } from "../aftaler/typer";
 import { fraSideplan, layoutSide, sideNrFor, type SideplanRaekke } from "../sider/Sideoversigt";
 import { STANDARD_INDSTILLINGER, type BylineIndstillinger } from "./typer";
 
@@ -40,13 +40,14 @@ export function useAvisPlads(udgave: Udgave | null | undefined, genindlaes = 0) 
   const [sider, setSider] = useState<SidePlads[] | null>(null);
   const hent = useCallback(async () => {
     if (!udgave) { setSider(null); return; }
-    const [pub, ind, { data: plan, error }, { data: pl }] = await Promise.all([
+    const [pub, ind, { data: plan, error }, { data: pl }, { data: us }] = await Promise.all([
       hentPub(), hentIndstillinger(),
       supabase.rpc("sideplan", { p_fra: udgave.udgivelsesdato, p_til: udgave.udgivelsesdato }),
       supabase.from("placeringer").select("id, navn, type, foelger_id, raekkefoelge, aktiv, position_type, position"),
+      supabase.from("udgave_sider").select("udgave_id, placering_id, sidenummer").eq("udgave_id", udgave.id),
     ]);
     if (!pub || error) { setSider(null); return; }   // fx korrekturlæser, der ikke kan se annoncerne
-    setSider(pladsPrSide(pub, udgave, (plan ?? []) as SideplanRaekke[], (pl ?? []) as Placering[], ind.avishoved_cm));
+    setSider(pladsPrSide(pub, udgave, (plan ?? []) as SideplanRaekke[], medUdgaveSider((pl ?? []) as Placering[], (us ?? []) as UdgaveSide[], udgave.id), ind.avishoved_cm));
   }, [udgave]);
   useEffect(() => { hent(); }, [hent, genindlaes]);
   return sider;

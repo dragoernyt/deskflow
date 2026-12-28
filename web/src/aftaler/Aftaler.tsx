@@ -6,7 +6,8 @@ import Sideoversigt from "../sider/Sideoversigt";
 import { useVisning } from "../visning";
 import Datatabel, { type Kolonne } from "../Datatabel";
 import UgeMaerke, { isoUge, langDato } from "../UgeMaerke";
-import { MOENSTRE, STATUS_TEKST, TYPE_TEKST, annoncenr, kr, sideFor, sideListe, type Placering } from "./typer";
+import { MOENSTRE, STATUS_TEKST, TYPE_TEKST, annoncenr, kr, medUdgaveSider, sideFor, sideListe, type Placering } from "./typer";
+import { useUdgaveSider } from "../udgaveSider";
 import { NoteDialog, NoteIkoner, hentNoter, type Note } from "./Noter";
 import MailVindue from "./MailVindue";
 import { STATUSSER, deadlineTekst, materialeFlag, type Annoncetype, type Status } from "./status";
@@ -180,6 +181,7 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
     })();
   }, [start, seSalg, opdaterNoter, genindlaes]);
 
+  const udgSider = useUdgaveSider();
   if (!start) return <p className="muted">Indlæser …</p>;
   const vist = annoncer.filter((x) => matcher(x.aftaler.kunder, x.aftaler.ordrenummer, x.aftaler.titel));
   const aktive = vist.filter((x) => !x.aflyst);
@@ -190,7 +192,7 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
   // Sidenummer: ugens eget, ellers aftalens navngivne side regnet ud for avisens antal sider
   const sideNr = (x: Annonce) => {
     if (x.sidenummer) return x.sidenummer;
-    const pl = x.side_id ? plFuld.find((p) => p.id === x.side_id) : undefined;
+    const pl = x.side_id ? medUdgaveSider(plFuld, udgSider, x.udgaver.id).find((p) => p.id === x.side_id) : undefined;
     return pl ? sideFor(pl, x.udgaver.antal_sider ?? stdSider) : null;
   };
   const udgNr = (uid: string) => {
@@ -222,7 +224,7 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
       vis: (x) => <span className="nowrap">{sp(x.spalter, x.hoejde_mm)}{x.afvigende && <span className="maerke gul">Afv.</span>}</span> },
     { id: "koebt", navn: "Købt", standard: true, sort: (x) => placeringer.get(x.placering_id), vis: (x) => placeringer.get(x.placering_id) },
     { id: "side", navn: "Side", standard: true, sort: (x) => sideNr(x) ?? 999, vis: (x) => { const n = sideNr(x); const antal = x.udgaver.antal_sider ?? stdSider;
-        return n ? <span className={n > antal ? "error" : ""}>{n > antal ? `Side ${n} (findes ikke)` : sideListe(plFuld, antal)[n - 1]?.tekst}</span>
+        return n ? <span className={n > antal ? "error" : ""}>{n > antal ? `Side ${n} (findes ikke)` : sideListe(medUdgaveSider(plFuld, udgSider, x.udgaver.id), antal)[n - 1]?.tekst}</span>
           : x.side_id ? placeringer.get(x.side_id) : <span className="muted">Hvor der er plads</span>; } },
     { id: "tillaeg", navn: "Tillæg", sort: (x) => (x.tillaeg_id ? tillaeg.get(x.tillaeg_id) : ""), vis: (x) => (x.tillaeg_id ? tillaeg.get(x.tillaeg_id) : "") },
     { id: "status", navn: "Aftalestatus", sort: (x) => x.aftaler.status, eksport: (x) => STATUS_TEKST[x.aftaler.status], vis: (x) => STATUS_TEKST[x.aftaler.status] },

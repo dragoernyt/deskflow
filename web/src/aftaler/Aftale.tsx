@@ -11,7 +11,8 @@ import { NoteDialog, hentNoter, type Note } from "./Noter";
 import MailVindue from "./MailVindue";
 import { materialeFlag } from "./status";
 import StatusIkoner from "./StatusIkoner";
-import { sideFor, sideListe, tilladteSider } from "./typer";
+import { medUdgaveSider, sideFor, sideListe, tilladteSider } from "./typer";
+import { useUdgaveSider } from "../udgaveSider";
 import {
   FAKTURAPLANER, MOENSTRE, STATUSSER, TYPER, annoncenr, isoUge, kr, passerMoenster, typeFraPeriode,
   type Aftale as AftaleT, type Indrykning, type Oekonomi, type Placering, type Pris, type UdgaveMini,
@@ -40,6 +41,7 @@ export default function Aftale() {
 
   const [pub, setPub] = useState<{ id: string; spalter: number; sidehoejde_mm: number; standard_antal_sider: number } | null>(null);
   const [placeringer, setPlaceringer] = useState<Placering[]>([]);
+  const udgSider = useUdgaveSider();
   const [udgaver, setUdgaver] = useState<UdgaveMini[]>([]);
   const [kunde, setKunde] = useState<KundeMini | null>(null);
   const [orig, setOrig] = useState<{ a: AftaleT; o: Oekonomi; ind: Indrykning[] } | null>(null);
@@ -566,10 +568,11 @@ export default function Aftale() {
                           {x!.afvigende && kanRette && <button className="btn-link small" onClick={() => retRaekke(x!.id, { afvigende: false, spalter: a.spalter, hoejde_mm: a.hoejde_mm, placering_id: a.placering_id })}>Som aftalen</button>}</td>
                         <td data-label="Side">{(() => {
                           const antal = u.antal_sider ?? pub!.standard_antal_sider;
-                          const liste = sideListe(placeringer, antal);
-                          const koebt = placeringer.find((p) => p.id === v.placering_id);
+                          const plU = medUdgaveSider(placeringer, udgSider, u.id);
+                          const liste = sideListe(plU, antal);
+                          const koebt = plU.find((p) => p.id === v.placering_id);
                           const tilladt = new Set(friSide ? liste.map((l) => l.nr) : tilladteSider(koebt, antal));
-                          const ønsket = x!.side_id ? placeringer.find((p) => p.id === x!.side_id) : koebt && koebt.position_type !== "ingen" ? koebt : undefined;
+                          const ønsket = x!.side_id ? plU.find((p) => p.id === x!.side_id) : koebt && koebt.position_type !== "ingen" ? koebt : undefined;
                           const auto = ønsket ? sideFor(ønsket, antal) : null;
                           const forsvundet = x!.sidenummer !== null && x!.sidenummer > antal;
                           return <>

@@ -3,16 +3,17 @@ import { useState } from "react";
 import { isoUge } from "../aftaler/typer";
 import { tidspunkt } from "../format";
 import { BILLEDFORMATER, RUBRIKSTOERRELSER, billedeCm, rubrik, underrubrik } from "./beregnere";
-import { STATUSSER, cm, estimeret, tekstnr, type Tekst } from "./typer";
+import { KATEGORIER, STATUSSER, cm, estimeret, statusNavn, tekstnr, type Tekst } from "./typer";
 import type { Udgave } from "./plads";
 import { Felt } from "./Felt";
 
 type Person = { id: string; fulde_navn: string; initialer: string };
 const tal = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", ".")));
 
-export default function TekstKort({ tekst: t, folk, udgaver, antalSider, onGem, onSlet, onLuk }: {
-  tekst: Tekst; folk: Person[]; udgaver: Udgave[]; antalSider: (id: string | null) => number;
-  onGem: (f: Partial<Tekst>) => void; onSlet: () => void; onLuk: () => void;
+export default function TekstKort({ tekst: t, folk, udgaver, antalSider, serie, advarsler, onGem, onAvis, onNySerie, onFjernSerie, onSlet, onLuk, onAabn }: {
+  tekst: Tekst; folk: Person[]; udgaver: Udgave[]; antalSider: (id: string | null) => number; serie: Tekst[]; advarsler: string[];
+  onGem: (f: Partial<Tekst>) => void; onAvis: (til: string | null) => void; onNySerie: () => void; onFjernSerie: () => void;
+  onSlet: () => void; onLuk: () => void; onAabn: (id: string) => void;
 }) {
   const [billeder, setBilleder] = useState<{ format: string; spalter: number }[]>([{ format: BILLEDFORMATER[0].navn, spalter: 4 }]);
   const [rub, setRub] = useState({ spalter: 4, anslag: 0, pkt: 34, trompet: false, under: 0 });
@@ -28,9 +29,10 @@ export default function TekstKort({ tekst: t, folk, udgaver, antalSider, onGem, 
       <div className="dialog tekstkort" role="dialog" aria-label="Tekst" onClick={(e) => e.stopPropagation()}>
         <div className="row"><h2 style={{ margin: 0 }}>{t.titel || "Ny tekst"}</h2><div className="spacer" /><button type="button" className="btn-link" onClick={onLuk}>Luk</button></div>
         <p className="muted small">
-          {u ? <>Uge {isoUge(u.udgivelsesdato)} · nr. {tekstnr(t.nummer, isoUge(u.udgivelsesdato))}</> : "I tekstbanken uden avis"}
+          {u ? <>Uge {isoUge(u.udgivelsesdato)} · nr. {tekstnr(t.nummer, isoUge(u.udgivelsesdato), t.bogstav)}</> : "I tekstbanken uden avis"}
           {t.saet_op_som && <> · <span className="maerke">Sat op som {t.saet_op_som}</span></>} · ændret {tidspunkt(t.opdateret)}
         </p>
+        {advarsler.map((a) => <p key={a} className="advarsel-boks small">⚠ {a}</p>)}
         <div className="form-gitter">
           <label className="bred">Titel<Felt vaerdi={t.titel} navn="Titel" bred onGem={(v) => onGem({ titel: v })} /></label>
           <label>Journalist
@@ -41,12 +43,12 @@ export default function TekstKort({ tekst: t, folk, udgaver, antalSider, onGem, 
             <select value={t.status} onChange={(e) => onGem({ status: e.target.value as Tekst["status"] })}>
               {STATUSSER.map((s) => <option key={s.kode} value={s.kode}>{s.navn}</option>)}
             </select></label>
-          <label>Prioritet
-            <select value={t.prioritet ?? ""} onChange={(e) => onGem({ prioritet: (e.target.value || null) as Tekst["prioritet"] })}>
-              <option value="">–</option><option>A</option><option>B</option><option>C</option>
+          <label>Kategori
+            <select value={t.kategori ?? ""} onChange={(e) => onGem({ kategori: (e.target.value || null) as Tekst["kategori"] })}>
+              <option value="">–</option>{KATEGORIER.map((k) => <option key={k.kode} value={k.kode}>{k.navn}</option>)}
             </select></label>
           <label>Avis
-            <select value={t.udgave_id ?? ""} onChange={(e) => onGem({ udgave_id: e.target.value || null })}>
+            <select value={t.udgave_id ?? ""} onChange={(e) => onAvis(e.target.value || null)}>
               <option value="">Tekstbanken (uden avis)</option>
               {udgaver.map((x) => <option key={x.id} value={x.id}>Uge {isoUge(x.udgivelsesdato)} · {new Date(x.udgivelsesdato + "T12:00:00").toLocaleDateString("da-DK", { day: "numeric", month: "short" })}</option>)}
             </select></label>
@@ -60,6 +62,25 @@ export default function TekstKort({ tekst: t, folk, udgaver, antalSider, onGem, 
           <label>Estimeret (cm)<input value={cm(estimeret(t))} readOnly className="celle-felt tal" /></label>
           <label>Rigtig (cm)<Felt tal navn="Rigtig cm" vaerdi={t.rigtig_cm} onGem={(v) => onGem({ rigtig_cm: tal(v) })} /></label>
           <label className="bred">Kommentar<Felt vaerdi={t.kommentar} navn="Kommentar" bred onGem={(v) => onGem({ kommentar: v })} /></label>
+        </div>
+
+        <div className="beregner small" data-testid="serie">
+          <b>Serie</b>
+          {serie.length > 1 ? (
+            <ul className="serieliste">
+              {serie.sort((a, b) => (a.bogstav ?? "A").localeCompare(b.bogstav ?? "A")).map((x) => {
+                const xu = udgaver.find((y) => y.id === x.udgave_id);
+                return <li key={x.id} className={x.id === t.id ? "denne" : ""}>
+                  <b>{x.bogstav ?? "A"}</b> <button type="button" className="btn-link" disabled={x.id === t.id} onClick={() => onAabn(x.id)}>{x.titel || "Uden titel"}</button>
+                  <span className="muted"> · {xu ? `uge ${isoUge(xu.udgivelsesdato)}` : "tekstbanken"}{x.sidenummer ? `, side ${x.sidenummer}` : ""} · {statusNavn(x.status)}</span>
+                </li>;
+              })}
+            </ul>
+          ) : <span className="muted"> Teksten er ikke en del af en serie.</span>}
+          <div className="row">
+            {!t.hoved_id && <button type="button" className="btn-lille" onClick={onNySerie}>+ Ny B-, C- … tekst</button>}
+            {t.hoved_id && <button type="button" className="btn-lille" onClick={onFjernSerie}>Fjern fra serien</button>}
+          </div>
         </div>
 
         <details className="beregner" open>

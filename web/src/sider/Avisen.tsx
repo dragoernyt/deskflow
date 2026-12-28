@@ -5,6 +5,8 @@ import { supabase } from "../supabase";
 import { SALG_ROLLER, useMe } from "../me";
 import UgeMaerke from "../UgeMaerke";
 import { isoUge, type Placering } from "../aftaler/typer";
+import { useUdgaveSider } from "../udgaveSider";
+import { medUdgaveSider } from "../aftaler/typer";
 import Sideoversigt, { ANNONCE_TYPE, fraSideplan, layoutSide, sideNrFor, type SideAnnonce, type SideplanRaekke } from "./Sideoversigt";
 
 type Pub = { id: string; spalter: number; sidehoejde_mm: number; standard_antal_sider: number };
@@ -15,6 +17,8 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 export default function Avisen() {
   const [pub, setPub] = useState<Pub | null>(null);
   const [placeringer, setPlaceringer] = useState<Placering[]>([]);
+  const [sideGen, setSideGen] = useState(0);
+  const udgSider = useUdgaveSider(sideGen);
   const [udgaver, setUdgaver] = useState<Udgave[]>([]);
   const [annoncer, setAnnoncer] = useState<(SideAnnonce & { udgave_id: string })[]>([]);
   const [sp, setSp] = useSearchParams();
@@ -74,7 +78,8 @@ export default function Avisen() {
       const antal = u.antal_sider ?? pub.standard_antal_sider;
       const egne = annoncer.filter((a) => a.udgave_id === u.id);
       const pr = new Map<number, SideAnnonce[]>();
-      for (const a of egne) { const n = sideNrFor(a, placeringer, antal); if (n && n <= antal) pr.set(n, [...(pr.get(n) ?? []), a]); }
+      const pl = medUdgaveSider(placeringer, udgSider, u.id);
+      for (const a of egne) { const n = sideNrFor(a, pl, antal); if (n && n <= antal) pr.set(n, [...(pr.get(n) ?? []), a]); }
       const areal = pub.spalter * pub.sidehoejde_mm;
       const sider = Array.from({ length: antal }, (_, i) => {
         const l = layoutSide(i + 1, pr.get(i + 1) ?? [], pub.spalter, pub.sidehoejde_mm);
@@ -84,7 +89,7 @@ export default function Avisen() {
       m.set(u.id, { sider, annoncePct: (ann / (areal * antal)) * 100, antal: egne.filter((a) => !a.aftaler.redaktionelt).length });
     }
     return m;
-  }, [pub, udgaver, annoncer, placeringer]);
+  }, [pub, udgaver, annoncer, placeringer, udgSider]);
 
   return (
     <>
@@ -115,7 +120,7 @@ export default function Avisen() {
         <>
           <h2 className="avis-titel">Uge {isoUge(valgt.udgivelsesdato)} · {new Date(valgt.udgivelsesdato + "T12:00:00").toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
           <p className="muted small">Træk en annonce op på en anden avis i listen for at flytte den til den uge.</p>
-          <Sideoversigt key={valgt.id} udgaver={[valgt]} placeringer={placeringer} onAendret={hentPlan} genindlaes={genindlaes} />
+          <Sideoversigt key={valgt.id} udgaver={[valgt]} placeringer={placeringer} onAendret={() => { hentPlan(); setSideGen((n) => n + 1); }} genindlaes={genindlaes} />
         </>
       )}
     </>
