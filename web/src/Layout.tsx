@@ -51,7 +51,10 @@ export default function Layout() {
   return (
     <div className="app">
       <header className="topbar" ref={bar}>
-        <Link to="/" className="brand">Deskflow</Link>
+        <Link to="/" className="brand" aria-label="Deskflow – forsiden">
+          <span className="logo-plade"><img src="/logo-dragoer-nyt.svg" alt="Dragør Nyt" /></span>
+          <span className="brand-navn">Deskflow</span>
+        </Link>
         {deskflowEnv !== "prod" && <span className="env-badge">{deskflowEnv.toUpperCase()}</span>}
         <nav className="hovedmenu kun-stor" aria-label="Hovedmenu">
           {grupper.map((g) => g.til

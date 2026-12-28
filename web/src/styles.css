@@ -433,8 +433,14 @@ tr:hover .noteikon.tom, .noteikon.tom:focus { opacity: 0.6; }
 /* ── Design D: Studio online + kompakt ── */
 .topbar { background: var(--topbar); border-bottom: 1px solid var(--card-soft); padding: 0.55rem 1.2rem; }
 .brand { color: var(--strong); font-size: 1rem; letter-spacing: 0.01em; display: inline-flex; align-items: center; }
-.brand::before { content: "DN"; display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; margin-right: 0.55rem; border-radius: 7px;
-  background: #fff; color: #111; font-family: Georgia, serif; font-size: 0.72rem; font-weight: 700; box-shadow: inset 0 -3px 0 var(--accent); }
+/* Logo (A4): Dragør Nyt-logoet på en hvid plade i begge tilstande + "Deskflow" med lille skrift */
+.brand { gap: 0.55rem; }
+.logo-plade { display: inline-flex; align-items: center; background: #fff; border-radius: 6px; padding: 0.28rem 0.55rem; box-shadow: 0 0 0 1px rgba(0,0,0,0.08); }
+.logo-plade img { display: block; height: 1.35rem; width: auto; }
+.brand-navn { font-size: 0.78rem; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
+.login-logo { display: flex; justify-content: center; background: #fff; border-radius: 8px; padding: 0.9rem 1rem; margin: 0 0 1rem; box-shadow: 0 0 0 1px rgba(0,0,0,0.08); }
+.login-logo img { display: block; width: 100%; max-width: 16rem; height: auto; }
+@media (max-width: 599px) { .logo-plade img { height: 1rem; } }
 .nav a.active, .nav a:hover { color: var(--strong); }
 .topbar .btn-link { text-decoration: none; color: var(--muted); } .topbar .btn-link:hover { color: var(--strong); }
 .content { max-width: 1280px; padding: 1.2rem; }
@@ -541,7 +547,6 @@ html[data-tema="lys"] {
   --st-mangler: #c1272d; --st-rykket: #b54708; --st-modtaget: #1d5bd8; --st-egen: #7a3fd1; --st-sendt: #0f7d72; --st-godkendt: #27824f;
 }
 html[data-tema="lys"] .topbar { border-bottom-color: var(--line); }
-html[data-tema="lys"] .brand::before { background: #1c1c1e; color: #fff; }
 .tema-knap { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; width: 2rem; height: 2rem; cursor: pointer; font-size: 0.95rem; line-height: 1; }
 .tema-knap:hover { color: var(--strong); border-color: var(--muted); }
 

@@ -20,6 +20,7 @@ export default function Login() {
   return (
     <div className="center-page">
       <form className="card login" onSubmit={submit}>
+        <div className="login-logo"><img src="/logo-dragoer-nyt.svg" alt="Dragør Nyt" /></div>
         <h1>
           Deskflow
           {deskflowEnv !== "prod" && <span className="env-badge">{deskflowEnv.toUpperCase()}</span>}
