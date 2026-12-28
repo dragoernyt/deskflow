@@ -10,6 +10,7 @@ const PUNKTER = [
   { til: "/indstillinger/medier", navn: "Medier og onlineplaceringer", tekst: "Hjemmesider, SoMe-kanaler og bannerplaceringer med mål i pixel" },
   { til: "/indstillinger/mailtekster", navn: "Mailtekster", tekst: "Rykkere i tre toner og ordrebekræftelse" },
   { til: "/indstillinger/economic", navn: "e-conomic", tekst: "Varenumre, layout, betaling, nye kunder, fakturadato og gebyr" },
+  { til: "/indstillinger/byline", navn: "Byline", tekst: "Avishovedet på side 1 og links til Plan og CMS" },
   { til: "/indstillinger/arbejdstid", navn: "Arbejdstid", tekst: "Hvornår \"fra avis til avis\" skærer (fx tirsdag kl. 14)" },
 ];
 

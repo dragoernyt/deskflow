@@ -1,6 +1,6 @@
 // Forsiden: et dashboard, som hver bruger selv sætter op (bokse til og fra, rækkefølge, bred eller smal spalte).
 import { useState, type ReactNode } from "react";
-import { KUNDE_ROLLER, AVIS_ROLLER, SALG_ROLLER, useMe, type Rolle } from "../me";
+import { KUNDE_ROLLER, AVIS_ROLLER, SALG_ROLLER, STUDIO_ROLLER, useMe, type Rolle } from "../me";
 import { useVisning } from "../visning";
 import Flagboks from "./Flagboks";
 import ManglerBoks from "../arbejdstid/ManglerBoks";
@@ -8,6 +8,7 @@ import SomeFlag from "../online/SomeFlag";
 import VarslingsFlag from "../prisaendring/VarslingsFlag";
 import SovendeFlag from "../sovende/SovendeFlag";
 import { BackupBoks, BackupFlag } from "../dashboard/Backup";
+import { IkkeKlarFlag, MineTekster } from "../byline/Bokse";
 import { Genveje, MinArbejdstid, MinePaamindelser, NaesteAvis, OmsaetningBoks, OnlineSnart, UgensAnnoncer } from "../dashboard/Bokse";
 
 type Spalte = "bred" | "smal";
@@ -26,6 +27,7 @@ const BOKSE: BoksDef[] = [
   { id: "flag_sovende", navn: "Sovende kunder", roller: KUNDE_ROLLER, standard: "smal", indhold: () => <SovendeFlag />, egenRamme: true, beskrivelse: "Kunder, der er blevet sovende" },
   { id: "flag_varsling", navn: "Prisændring: mangler varsling", roller: ["administrator", "saelger", "redaktor"], standard: "smal", indhold: () => <VarslingsFlag />, egenRamme: true, beskrivelse: "Kunder, der skal varsles" },
   { id: "flag_some", navn: "SoMe-flag", roller: ["moderator", "administrator"], standard: "bred", indhold: () => <SomeFlag link />, egenRamme: true, beskrivelse: "Rettigheder, der udløber, og pakker, der er brugt" },
+  { id: "mine_tekster", navn: "Mine tekster", roller: STUDIO_ROLLER, standard: "smal", indhold: () => <MineTekster />, beskrivelse: "Dine tekster i Byline, der ikke er klar til tryk" },
   { id: "backup", navn: "Backup", roller: ["administrator"], standard: "smal", indhold: () => <BackupBoks />, beskrivelse: "Seneste backup og prøve-gendannelse" },
   { id: "online_snart", navn: "Onlineannoncer snart", roller: [...KUNDE_ROLLER, "ekstern_grafiker"], standard: "smal", indhold: () => <OnlineSnart />, beskrivelse: "Starter eller slutter de næste 14 dage" },
 ];
@@ -88,6 +90,7 @@ export default function Dashboard() {
       {error && <p className="error">{error}</p>}
       {profil && !profil.aktiv && <p className="notice">Din bruger er slået fra. Kontakt en administrator.</p>}
       {har("administrator") && <BackupFlag />}
+      {har(...STUDIO_ROLLER) && <IkkeKlarFlag />}
       {profil?.aktiv && roller.length === 0 && <p className="notice">Du har endnu ikke fået en rolle i Deskflow. Kontakt en administrator.</p>}
       {tilpas && (
         <div className="panel tilpasbjaelke">

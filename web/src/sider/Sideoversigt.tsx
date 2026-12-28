@@ -5,6 +5,8 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "../supabase";
 import { SALG_ROLLER, useMe } from "../me";
 import { annoncenr, sideFor, sideListe, tilladteSider, type Placering } from "../aftaler/typer";
+import { brugtCm } from "../byline/typer";
+import { hentIndstillinger } from "../byline/plads";
 
 type Pub = { id: string; navn: string; spalter: number; sidehoejde_mm: number; standard_antal_sider: number };
 type Udgave = { id: string; udgivelsesdato: string; antal_sider: number | null };
@@ -25,6 +27,9 @@ export function sideNrFor(a: SideAnnonce, placeringer: Placering[], antal: numbe
   const pl = a.side_id ? placeringer.find((p) => p.id === a.side_id) : undefined;
   return pl ? sideFor(pl, antal) : null;
 }
+/** Datatype, når en tekst fra Byline trækkes ud på en side */
+export const TEKST_TYPE = "application/x-deskflow-tekst";
+type SideTekst = { id: string; titel: string; sidenummer: number | null; broedtekst_cm: number | null; andet_cm: number | null; rigtig_cm: number | null; vent: boolean };
 /** Datatype, når en annonce trækkes (bruges af Avisen til at flytte til en anden uge) */
 export const ANNONCE_TYPE = "application/x-deskflow-annonce";
 
@@ -112,6 +117,9 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret, genindla
   const [traek, setTraek] = useState<string | null>(null);
   const [over, setOver] = useState<number | "kurv" | null>(null);
   const [fejl, setFejl] = useState<string | null>(null);
+  const [tekster, setTekster] = useState<SideTekst[]>([]);
+  const [avishoved, setAvishoved] = useState(0);
+  const [tekstTraek, setTekstTraek] = useState<string | null>(null);
 
   useEffect(() => { if (!udgaver.some((u) => u.id === udgId)) setUdgId(udgaver[0]?.id ?? ""); }, [udgaver, udgId]);
   useEffect(() => {
@@ -127,6 +135,20 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret, genindla
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [udgId]);
   useEffect(() => { hent(); }, [hent, genindlaes]);
+  // Byline: teksterne på avisen (ventetekster tæller ikke) og avishovedet på side 1
+  const hentTekster = useCallback(async () => {
+    if (!udgId) { setTekster([]); return; }
+    const { data } = await supabase.from("tekster").select("id, titel, sidenummer, broedtekst_cm, andet_cm, rigtig_cm, vent").eq("udgave_id", udgId).eq("vent", false);
+    setTekster((data ?? []) as SideTekst[]);
+  }, [udgId]);
+  useEffect(() => { hentTekster(); }, [hentTekster, genindlaes]);
+  useEffect(() => { hentIndstillinger().then((i) => setAvishoved(i.avishoved_cm)); }, []);
+  async function flytTekst(id: string, til: number) {
+    setTekstTraek(null); setOver(null);
+    setTekster((l) => l.map((t) => (t.id === id ? { ...t, sidenummer: til } : t)));
+    const { error } = await supabase.from("tekster").update({ sidenummer: til }).eq("id", id);
+    if (error) { setFejl("Kunne ikke flytte teksten."); hentTekster(); } else setFejl(null);
+  }
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setValgt(null); };
     window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc);
@@ -186,7 +208,12 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret, genindla
   const alle = [...[...layouts.values()].flatMap((l) => l.blokke), ...kurv.map((a) => ({ ...a, luft: luftFor(a, hoejde) }))];
   const total = optaget(alle);
   const annonceAndel = (total.ann / (sideAreal * antal)) * 100;
-  const fyldte = [...layouts.values()].filter((l) => { const o = optaget(l.blokke); return o.ann + o.red + o.luft > sideAreal + 0.001; }).length;
+  // Tekst og avishoved i spalte-mm (1 spalte-cm = 10)
+  const tekstPaa = (n: number) => tekster.filter((t) => t.sidenummer === n).reduce((s, t) => s + brugtCm(t) * 10, 0);
+  const hovedPaa = (n: number) => (n === 1 ? avishoved * 10 : 0);
+  const tekstUdenSide = tekster.filter((t) => !t.sidenummer || t.sidenummer > antal);
+  const tekstIAlt = tekster.reduce((s, t) => s + brugtCm(t) * 10, 0);
+  const fyldte = [...layouts.entries()].filter(([n, l]) => { const o = optaget(l.blokke); return o.ann + o.red + o.luft + tekstPaa(n) + hovedPaa(n) > sideAreal + 0.001; }).length;
 
   // Fyld side 2 holdes automatisk ajour (oprettes, ændres eller fjernes)
   const side2 = layouts.get(2);
@@ -245,9 +272,15 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret, genindla
   );
 
   const dropProps = (maal: number | "kurv") => ({
-    onDragOver: (e: React.DragEvent) => { if (aktiv && (maal === "kurv" || aktivTilladt?.has(maal))) { e.preventDefault(); setOver(maal); } },
+    onDragOver: (e: React.DragEvent) => {
+      if (tekstTraek && maal !== "kurv") { e.preventDefault(); setOver(maal); return; }
+      if (aktiv && (maal === "kurv" || aktivTilladt?.has(maal))) { e.preventDefault(); setOver(maal); } },
     onDragLeave: () => setOver((o) => (o === maal ? null : o)),
-    onDrop: (e: React.DragEvent) => { e.preventDefault(); const id = e.dataTransfer.getData("text/plain"); if (id) flyt(id, maal === "kurv" ? null : maal); },
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      const tid = e.dataTransfer.getData(TEKST_TYPE);
+      if (tid) { if (maal !== "kurv") flytTekst(tid, maal); return; }
+      const id = e.dataTransfer.getData("text/plain"); if (id) flyt(id, maal === "kurv" ? null : maal); },
     onClick: () => { if (valgt) flyt(valgt, maal === "kurv" ? null : maal); },
   });
 
@@ -264,8 +297,8 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret, genindla
             {udgaver.map((u) => <option key={u.id} value={u.id}>{new Date(u.udgivelsesdato + "T12:00:00").toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" })}</option>)}
           </select>
         )}
-        <span className="muted small">{antal} sider · annoncer fylder {pct(annonceAndel)} af avisen · annoncer {scm(total.ann)} · redaktionelt {scm(total.red)} · luft {scm(total.luft)} spalte-cm</span>
-        <span className="sideforklaring small"><i className="fa-annonce" /> Annonce <i className="fa-redaktionel" /> Redaktionelt <i className="fa-luft" /> Luft (2 mm) <i className="fa-fast" /> Fast side <i className="fa-hoejre" /> Højreside <i className="fa-ledig" /> Ledig plads</span>
+        <span className="muted small">{antal} sider · annoncer fylder {pct(annonceAndel)} af avisen · annoncer {scm(total.ann)} · redaktionelt {scm(total.red)} · luft {scm(total.luft)} · tekst {scm(tekstIAlt)} spalte-cm</span>
+        <span className="sideforklaring small"><i className="fa-annonce" /> Annonce <i className="fa-redaktionel" /> Redaktionelt <i className="fa-tekst" /> Tekst <i className="fa-luft" /> Luft (2 mm) <i className="fa-fast" /> Fast side <i className="fa-hoejre" /> Højreside <i className="fa-ledig" /> Ledig plads</span>
       </div>
       {annonceAndel > 50 && <div className="advarsel" role="alert">Annoncerne fylder {pct(annonceAndel)} af avisen. Det er over 50 %.</div>}
       {fyldte > 0 && <div className="fejl-boks" role="alert">{fyldte === 1 ? "Én side" : `${fyldte} sider`} har mere end 100 % optaget.</div>}
@@ -286,19 +319,36 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret, genindla
         </div>
       </div>
 
+      {tekstUdenSide.length > 0 && (
+        <div className="tekstkurv small" aria-label="Tekster uden side">
+          <b>Tekster uden side</b> <span className="muted">· træk ud på en side</span>
+          <div className="sidekurv-indhold">
+            {tekstUdenSide.map((t) => (
+              <span key={t.id} className="sidetekst-chip" draggable data-tekst={t.id}
+                onDragStart={(e) => { e.dataTransfer.setData(TEKST_TYPE, t.id); e.dataTransfer.effectAllowed = "move"; setTekstTraek(t.id); }}
+                onDragEnd={() => { setTekstTraek(null); setOver(null); }}>{t.titel || "Uden titel"} · {scm(brugtCm(t) * 10)}</span>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="sideopslag-liste">
         {opslag.map((o) => (
           <div key={o[0]} className={`sideopslag ${o.length === 1 && o[0] === 1 ? "opslag-side1" : ""}`}>
             {o.map((n) => {
               const lay = layouts.get(n)!;
               const o = optaget(lay.blokke);
-              const fyld = ((o.ann + o.red + o.luft) / sideAreal) * 100;
+              const tk = tekstPaa(n), hv = hovedPaa(n);
+              const fyld = ((o.ann + o.red + o.luft + tk + hv) / sideAreal) * 100;
+              const sideTekster = tekster.filter((t) => t.sidenummer === n);
               const navn = navne[n - 1]?.tekst.split(" · ")[1];
               const maaIkke = aktiv && !aktivTilladt?.has(n);
               return (
                 <div key={n} className="sideboks-ramme">
                   <div className={`sideboks ${fyld > 100.001 ? "overfyldt" : ""} ${lay.fejl.length ? "forkert" : ""} ${over === n ? "over" : ""} ${maaIkke ? "spaerret" : ""}`}
                     {...dropProps(n)} aria-label={`Side ${n}: ${pct(fyld)} optaget`} data-side={n}>
+                    {hv > 0 && <div className="sidehoved" style={{ height: `${Math.min(100, (hv / sideAreal) * 100)}%` }} title="Avishoved" />}
+                    {tk > 0 && <div className="sidetekst" style={{ top: `${Math.min(100, (hv / sideAreal) * 100)}%`, height: `${Math.min(100 - (hv / sideAreal) * 100, (tk / sideAreal) * 100)}%` }}
+                      data-tip={sideTekster.map((t) => `${t.titel || "Uden titel"} (${scm(brugtCm(t) * 10)})`).join(" · ")} aria-label={`Tekst på side ${n}: ${scm(tk)} spalte-cm`} />}
                     {lay.blokke.map((p) => (
                       <div key={p.id} className="sideblok" style={{ position: "absolute", left: `${(p.x / spalter) * 100}%`, width: `${(Math.min(p.spalter, spalter) / spalter) * 100}%`,
                         bottom: `${(p.y / hoejde) * 100}%`, height: `${((p.hoejde_mm + p.luft) / hoejde) * 100}%` }}>
@@ -309,6 +359,7 @@ export default function Sideoversigt({ udgaver, placeringer, onAendret, genindla
                   </div>
                   <div className="sideboks-tekst small"><b>{n}</b>{navn && <span className="muted"> · {navn}</span>}</div>
                   <div className={`sideboks-tekst small ${fyld > 100.001 ? "roed" : fyld > 50 ? "gul" : "muted"}`}>{pct(fyld)} · {scm(o.ann + o.red)} scm</div>
+                  {(tk > 0 || tekster.length > 0) && <div className="sideboks-tekst small muted" data-testid={`tekst-side-${n}`}>tekst {scm(tk)} · rest {scm(sideAreal - o.ann - o.red - o.luft - hv - tk)}</div>}
                   {lay.fejl.map((f) => <div key={f} className="sideboks-fejl small">{f}</div>)}
                 </div>
               );

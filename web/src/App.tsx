@@ -3,6 +3,8 @@ import { useAuth } from "./auth";
 import { AVIS_ROLLER, STUDIO_ROLLER, MeProvider, useMe, type Rolle } from "./me";
 import Avisen from "./sider/Avisen";
 import Studio from "./studio/Studio";
+import Byline from "./byline/Byline";
+import BylineIndstillinger from "./byline/BylineIndstillinger";
 import Arbejdstid from "./arbejdstid/Arbejdstid";
 import ArbejdstidOversigt from "./arbejdstid/Oversigt";
 import AvisSkaering from "./arbejdstid/AvisSkaering";
@@ -59,6 +61,8 @@ export default function App() {
           <Route index element={<Dashboard />} />
           <Route path="backbone/*" element={<Backbone />} />
           <Route path="avisen" element={<Kraever roller={AVIS_ROLLER}><Avisen /></Kraever>} />
+          <Route path="byline" element={<Kraever roller={STUDIO_ROLLER}><Byline /></Kraever>} />
+          <Route path="indstillinger/byline" element={<Kraever roller={["administrator"]}><BylineIndstillinger /></Kraever>} />
           <Route path="studio" element={<Kraever roller={STUDIO_ROLLER}><Studio /></Kraever>} />
           <Route path="arbejdstid" element={<Arbejdstid />} />
           <Route path="arbejdstid/oversigt" element={<Kraever roller={["chef", "loen"]}><ArbejdstidOversigt /></Kraever>} />

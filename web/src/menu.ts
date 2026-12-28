@@ -6,6 +6,7 @@ export type MenuGruppe = { id: string; navn: string; til?: string; roller?: Roll
 
 export const MENU: MenuGruppe[] = [
   { id: "avisen", navn: "Avisen", til: "/avisen", roller: AVIS_ROLLER },
+  { id: "byline", navn: "Byline", til: "/byline", roller: STUDIO_ROLLER },
   { id: "studio", navn: "Studio", til: "/studio", roller: STUDIO_ROLLER },
   { id: "salg", navn: "Salg", punkter: [
     { til: "/backbone/kunder", navn: "Kunder", roller: KUNDE_ROLLER },

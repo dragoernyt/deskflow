@@ -8,7 +8,7 @@ with sync_playwright() as p:
     t = ctx(b, THOMAS, "thomas@dragoernyt.dk").new_page(); t.on("dialog", lambda d: d.accept())
     t.goto(f"{U}/"); t.wait_for_timeout(2500)
     knapper = t.locator("nav[aria-label=Hovedmenu] > *").all_inner_texts()
-    tjek([k.replace("▾", "").strip() for k in knapper] == ["Avisen", "Studio", "Salg", "Annoncer", "Økonomi"], f"Topmenu: Avisen, Studio, Salg, Annoncer, Økonomi ({knapper})")
+    tjek([k.replace("▾", "").strip() for k in knapper] == ["Avisen", "Byline", "Studio", "Salg", "Annoncer", "Økonomi"], f"Topmenu: Avisen, Byline, Studio, Salg, Annoncer, Økonomi ({knapper})")
     tjek(t.locator(".undermenu").count() == 0, "Den gamle undermenu er væk")
     t.click("[data-menu=salg] .menuknap"); t.wait_for_timeout(200)
     tjek(t.locator("[data-menu=salg] .menuliste").is_visible() and t.locator("[data-menu=salg] .menuliste a").all_inner_texts() == ["Kunder", "Salgstavle", "Sovende kunder", "Prisændring"], "Salg ▾ åbner med fire punkter")
