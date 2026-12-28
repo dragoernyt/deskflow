@@ -530,7 +530,8 @@ export default function Aftale() {
       </div>
 
       {ny ? <section className="panel"><h2>Online og SoMe</h2><p className="muted small">Gem aftalen først. Så kan du tilføje perioder på hjemmesiderne og Facebook.</p></section>
-        : <OnlineLinjer aftaleId={id!} fra={a.fra_dato} til={a.til_dato} kanRette={kanRette} seSalg={seSalg} egenannonce={a.egenannonce} />}
+        : seSalg ? <OnlineLinjer aftaleId={id!} fra={a.fra_dato} til={a.til_dato} kanRette={kanRette} seSalg={seSalg} egenannonce={a.egenannonce} />
+        : <section className="panel"><h2>Online og SoMe</h2><p className="muted small">Onlineannoncerne står under Annoncer → Onlineannoncer.</p></section>}
 
       {a.print && <section className="panel">
         <div className="row wrap"><h2 style={{ margin: 0 }}>Uger</h2>
