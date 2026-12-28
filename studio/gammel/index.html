@@ -1,0 +1,2066 @@
+<!DOCTYPE html>
+<html lang="da" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Deskflow — Studio online</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+<link rel="icon" href="/favicon.ico" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root,
+  html[data-theme="dark"] {
+    --bg: #1b1b1d;
+    --card: #242426;
+    --card-soft: #2b2b2e;
+    --border: #3a3a3d;
+    --text: #f2f2f3;
+    --muted: #9a9a9e;
+    --muted-soft: #707074;
+    --accent: #cf3a3a;
+    --accent-hover: #b22f2f;
+    --accent-soft: rgba(207, 58, 58, 0.16);
+    --error: #e2574c;
+    --error-soft: rgba(226, 87, 76, 0.12);
+    --ok: #3ea565;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.22);
+  }
+  html[data-theme="light"] {
+    --bg: #f2f2f3;
+    --card: #ffffff;
+    --card-soft: #f6f6f7;
+    --border: #e1e1e3;
+    --text: #1c1c1e;
+    --muted: #68686c;
+    --muted-soft: #8c8c90;
+    --accent: #c1272d;
+    --accent-hover: #a51f24;
+    --accent-soft: rgba(193, 39, 45, 0.1);
+    --error: #c1272d;
+    --error-soft: rgba(193, 39, 45, 0.08);
+    --ok: #27824f;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 18px rgba(0, 0, 0, 0.06);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background 0.15s, color 0.15s;
+  }
+  body {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 28px 20px 40px;
+  }
+  .hidden { display: none !important; }
+
+  /* --- Login --- */
+  #login-wrap {
+    width: 100%;
+    max-width: 380px;
+    margin-top: 8vh;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 32px;
+  }
+  .logo {
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 2px;
+    margin-bottom: 26px;
+  }
+  label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--muted);
+    margin-bottom: 6px;
+    margin-top: 16px;
+  }
+  label:first-of-type { margin-top: 0; }
+  input[type="text"], input[type="email"], input[type="password"] {
+    width: 100%;
+    padding: 10px 13px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--card-soft);
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+    transition: border-color 0.15s;
+  }
+  input:focus { outline: none; border-color: var(--accent); }
+  button {
+    padding: 10px 16px;
+    border-radius: 10px;
+    border: none;
+    background: var(--accent);
+    color: white;
+    font-size: 13.5px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.05s;
+    white-space: nowrap;
+  }
+  button:hover { background: var(--accent-hover); }
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.55; cursor: default; transform: none; }
+  button.secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-weight: 500;
+  }
+  button.secondary:hover { background: var(--card-soft); }
+  button.danger {
+    background: transparent;
+    border: 1px solid var(--error);
+    color: var(--error);
+    font-weight: 500;
+  }
+  button.danger:hover { background: var(--error-soft); }
+  .pending-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    margin-left: 8px;
+    white-space: nowrap;
+  }
+  a.btn-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background 0.15s;
+  }
+  a.btn-link:hover { background: var(--card-soft); }
+  a.btn-link img { width: 18px; height: 18px; border-radius: 4px; }
+
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 20px;
+  }
+  .modal-overlay.hidden { display: none; }
+  .modal-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    padding: 24px;
+    max-width: 360px;
+    width: 100%;
+  }
+  .modal-box button { flex: 1; }
+  #login-form button[type="submit"] { width: 100%; margin-top: 22px; padding: 11px; }
+  .error {
+    color: var(--error);
+    font-size: 12.5px;
+    margin-top: 12px;
+    display: none;
+  }
+  .notice {
+    color: var(--ok);
+    font-size: 12.5px;
+    margin-top: 10px;
+    display: none;
+  }
+  .login-header { text-align: center; }
+  .login-logo-wrap {
+    background: #ffffff;
+    padding: 16px 20px;
+    border-radius: 12px;
+    display: inline-block;
+    margin-bottom: 18px;
+  }
+  .login-logo-wrap svg { display: block; width: 210px; height: auto; }
+  .login-header .subtitle { margin-bottom: 26px; }
+  .forgot-link {
+    display: block;
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--muted);
+    text-decoration: none;
+    margin-top: 14px;
+    cursor: pointer;
+    background: none;
+    border: none;
+    width: 100%;
+    font-family: inherit;
+  }
+  .forgot-link:hover { color: var(--text); text-decoration: underline; }
+
+  /* --- App shell --- */
+  #app-wrap { width: 100%; max-width: 1180px; display: none; }
+  .app-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .app-header .brand { display: flex; flex-direction: row; align-items: center; gap: 10px; }
+  .app-header .brand img {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: #ffffff;
+  }
+  .app-header .brand .brand-text { display: flex; flex-direction: column; }
+  .app-header .right-cluster {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .app-header .who { color: var(--muted); font-size: 13px; margin-right: 2px; }
+  .icon-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 10px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+  }
+  .icon-btn:hover { background: var(--card-soft); }
+
+  .sp-status-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    font-weight: 500;
+    font-size: 14px;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .sp-status-btn:hover { background: var(--card-soft); }
+
+  .hamburger-btn {
+    display: none;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 10px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 18px;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .hamburger-btn:hover { background: var(--card-soft); }
+
+  .mobile-menu-panel {
+    display: none;
+    flex-direction: column;
+    gap: 16px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  .mobile-menu-panel.open { display: flex; }
+
+  .top-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  .toolbar-actions { display: flex; gap: 10px; }
+  .toolbar-actions button { padding: 11px 18px; font-size: 13.5px; }
+
+  .tabbar {
+    display: inline-flex;
+    gap: 2px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 4px;
+    margin-left: auto;
+  }
+  .tabbar button {
+    background: transparent;
+    color: var(--muted);
+    font-weight: 500;
+    padding: 8px 16px;
+    border-radius: 8px;
+  }
+  .tabbar button:hover { background: var(--card-soft); }
+  .tabbar button.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .section-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 26px;
+    margin-bottom: 20px;
+  }
+  .section-card h2 {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0 0 16px;
+    letter-spacing: -0.01em;
+  }
+
+  /* --- Studio: metadata-felter --- */
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 0 16px;
+  }
+  .meta-grid label { margin-top: 0; }
+
+  /* --- Studio: hovedlayout (status til venstre, preview til højre) --- */
+  .studio-main {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+    margin-bottom: 20px;
+  }
+  .status-col {
+    width: 270px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .status-col .section-card { margin-bottom: 0; }
+  .status-item { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+  .status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted-soft); flex-shrink: 0; }
+  .status-dot.ok { background: var(--ok); }
+  .status-dot.fail { background: var(--error); }
+  .status-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 10px; }
+  .version-line { font-size: 13.5px; font-weight: 600; margin-top: 2px; }
+  .version-note { font-size: 12.5px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+  .version-history { margin-top: 10px; }
+  .version-history summary {
+    font-size: 12.5px; color: var(--muted); cursor: pointer; user-select: none;
+  }
+  .version-history summary:hover { color: var(--text); }
+  .version-history-list { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .version-history-item { font-size: 12px; color: var(--muted); }
+  .version-history-item b { color: var(--text); font-weight: 600; }
+
+  /* Stort preview-billede i midten — fungerer også som drop-zone */
+  .main-col { flex: 1; min-width: 0; }
+  .preview-card { display: flex; flex-direction: column; }
+  .preview-body {
+    flex: 1;
+    min-height: 420px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px dashed var(--border);
+    border-radius: 12px;
+    background: var(--card-soft);
+    overflow: hidden;
+    position: relative;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .preview-body.has-image { cursor: default; }
+  .preview-body:hover { border-color: var(--muted-soft); }
+  .preview-body.dragover { border-color: var(--accent); background: var(--accent-soft); }
+  .preview-body input[type="file"] { display: none; }
+  .preview-prompt { text-align: center; color: var(--muted); padding: 20px; }
+  .preview-prompt .icon { font-size: 40px; opacity: 0.6; margin-bottom: 10px; }
+  .preview-prompt .big { font-size: 15px; color: var(--text); font-weight: 500; margin-bottom: 4px; }
+  .preview-img { max-width: 100%; max-height: 560px; object-fit: contain; display: none; }
+  .preview-fallback { text-align: center; color: var(--muted); display: none; }
+  .preview-fallback .icon { font-size: 60px; opacity: 0.6; margin-bottom: 10px; }
+
+  /* Billedliste i bunden */
+  .thumblist-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .count-badge {
+    font-size: 12px; color: var(--muted); background: var(--card-soft);
+    border: 1px solid var(--border); padding: 3px 11px; border-radius: 999px;
+  }
+  .thumb-grid {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 12px;
+    padding-bottom: 4px;
+  }
+  .thumb-card {
+    position: relative;
+    width: 110px;
+    flex-shrink: 0;
+    background: var(--card-soft);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 7px;
+    font-size: 11px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .thumb-card.active { border-color: var(--accent); }
+  .thumb-image-wrap {
+    width: 96px; height: 96px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--card);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto;
+  }
+  .thumb-img { width: 100%; height: 100%; object-fit: cover; display: none; }
+  .thumb-icon { font-size: 28px; color: var(--muted); display: none; }
+  .thumb-filename { margin-top: 6px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .thumb-status { margin-top: 4px; font-size: 11px; font-weight: 500; }
+  .thumb-status.venter { color: var(--muted); }
+  .thumb-status.sender { color: var(--accent); }
+  .thumb-status.faerdig { color: var(--ok); }
+  .thumb-status.fejl { color: var(--error); }
+  .thumb-card .remove-btn {
+    position: absolute; top: -7px; right: -7px;
+    width: 20px; height: 20px; margin: 0; padding: 0;
+    border-radius: 50%; background: var(--error); color: white;
+    font-size: 13px; line-height: 20px;
+  }
+  .thumb-card .retry-btn {
+    width: 100%; margin-top: 5px; padding: 4px 0;
+    font-size: 11px; background: var(--card); color: var(--text);
+    display: none;
+  }
+
+  /* --- Tabeller (Log, Admin) --- */
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th {
+    text-align: left; color: var(--muted); font-weight: 500;
+    padding: 8px 10px; border-bottom: 1px solid var(--border);
+    font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.03em;
+  }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  td input[type="text"] { font-size: 13px; padding: 7px 10px; }
+  .muted { color: var(--muted); }
+  .status-ok { color: var(--ok); font-weight: 500; }
+  .status-fejl { color: var(--error); font-weight: 500; }
+  .empty { color: var(--muted); font-size: 13px; padding: 10px 2px; }
+
+  /* --- Log: undersider (Uploads/Fejl) --- */
+  .subtabs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .subtab-btn {
+    background: transparent; border: 1px solid var(--border);
+    color: var(--muted); padding: 7px 14px; border-radius: 9px; font-weight: 500;
+  }
+  .subtab-btn:hover { background: var(--card-soft); }
+  .subtab-btn.active { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }
+
+  /* --- Admin --- */
+  .row-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .row-status { font-size: 12px; color: var(--muted); }
+  .email-cell { color: var(--muted); max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .not-eligible { color: var(--muted); font-size: 14px; }
+
+  @media (max-width: 780px) {
+    .studio-main { flex-direction: column; }
+    .status-col { width: 100%; }
+  }
+
+  /* --- Mobilvisning: hamburgermenu --- */
+  @media (max-width: 680px) {
+    body { padding: 16px 14px 32px; }
+
+    .hamburger-btn { display: flex; }
+    .app-header .right-cluster { display: none; }
+    .top-row .tabbar { display: none; }
+    .studio-main .status-col { display: none; }
+
+    .mobile-menu-panel .tabbar {
+      flex-direction: column;
+      background: none;
+      border: none;
+      padding: 0;
+      margin-left: 0;
+      gap: 6px;
+    }
+    .mobile-menu-panel .tabbar button { width: 100%; text-align: left; padding: 10px 14px; }
+    .mobile-menu-panel .right-cluster { flex-direction: column; align-items: stretch; gap: 10px; }
+    .mobile-menu-panel .right-cluster .btn-link { justify-content: center; }
+    .mobile-menu-panel .sp-status-btn { width: 100%; justify-content: center; }
+    .mobile-menu-panel .status-col { width: 100%; display: flex; }
+
+    .toolbar-actions { width: 100%; }
+    .toolbar-actions button { flex: 1; }
+
+    .meta-grid { grid-template-columns: 1fr; }
+    .preview-body { min-height: 280px; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- ===== LOGIN ===== -->
+  <div id="login-wrap">
+    <div class="card" id="login-card">
+      <div class="login-header">
+      <div class="login-logo-wrap">
+        <svg viewBox="0 0 841.89 198.8" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <style>
+              .dnlogo-dark { fill: #1d1d1b; }
+              .dnlogo-red { fill: #e62c2c; }
+            </style>
+          </defs>
+          <g>
+            <path class="dnlogo-red" d="M0,163.11v15.47h258.62s-.87-9.4,1.74-15.47H0Z"/>
+            <path class="dnlogo-red" d="M382.79,163.11s.49,6.53-2.54,15.47h289.62c-.19,0,5.66-15.47,5.65-15.47h-292.73Z"/>
+          </g>
+          <polygon class="dnlogo-red" points="753.48 163.11 748.32 178.57 841.89 178.57 841.89 163.11 753.48 163.11"/>
+          <path class="dnlogo-dark" d="M822.57,141.66c5.23-2.62,13.88-7.65,19.32-11.07l-.4-1.21c-3.82,1.21-8.85,2.01-12.88,2.01-11.07,0-18.91-4.83-18.91-26.36v-48.49l25.35.2,1.81-7.65-26.96,1.01c0-9.05.4-16.7,1.41-23.54l-1.81-.4c-5.84,11.47-17.3,23.74-29.58,28.98l.4,1.41h11.67v48.29c0,29.78,6.24,37.02,30.58,36.82M698.02,198.8c16.3,0,24.75-26.36,26.96-32.8,12.48-36.22,25.55-70.43,35.21-94.57,6.44-16.1,9.86-20.52,17.3-20.93v-1.41c-6.24.4-10.26.4-16.7.4-7.44,0-10.46,0-17.51-.4v1.41c11.27.81,16.5,4.63,12.48,18.71-3.22,11.87-10.66,33.6-17.3,52.32-7.24-16.7-15.09-35.62-20.52-51.11-4.43-12.47-3.42-19.11,7.65-19.92v-1.41c-8.25.4-13.88.4-22.74.4-8.25,0-13.48,0-21.33-.4v1.41c6.64.81,10.06,3.82,17.51,22.13,9.46,22.13,21.73,51.11,30.18,73.85-8.25,24.75-18.31,36.02-30.99,36.82-5.03.4-8.65-.6-12.27-2.42l-1.01.81c-.2,10.67,5.63,17.1,13.08,17.1M670.86,142.66c-.2-7.04-.6-18.11-.6-39.24,0-14.69.8-63.79,1.41-80.69.6-14.89,3.42-20.72,17.91-21.33V0c-5.63.2-12.07.6-21.53.6-10.46,0-16.1-.4-21.73-.6v1.41c16.5.6,21.13,5.63,21.33,23.14.2,20.32.2,48.9-.2,78.07C644.3,71.23,618.74,35.01,595,0c-5.64.4-10.46.4-16.1.4-6.44,0-14.08-.2-20.32-.4v1.41c16.5,1.81,21.33,9.26,21.33,28.17.2,32.8,0,54.33-.6,83.1-.6,18.92-5.64,24.55-19.52,25.96v1.41c8.25-.4,12.88-.6,22.13-.6s13.68.2,22.54.6v-1.41c-16.3-.8-20.32-6.04-20.93-26.36-.81-29.98-.81-62.78-.81-93.16,27.57,37.23,59.76,83.3,86.73,122.94l1.41.6ZM454.55,58.15l10.46,3.02c2.01,3.22,3.22,9.06,3.22,22.34v31.99c0,17.51-3.02,22.13-13.88,23.14v1.41c8.65-.4,14.49-.6,23.14-.6s14.49.2,23.34.6v-1.41c-14.29-1.01-14.89-7.04-14.89-26.16v-40.65c4.43-5.63,9.46-9.46,15.09-10.26,5.43.4,11.47,3.62,16.9,7.04l1.21-1.01c.8-1.61,1.61-3.82,1.61-6.64,0-7.04-3.62-14.29-13.48-13.68-3.62,1.01-7.04,3.62-11.47,8.45-3.62,4.23-7.85,10.06-9.86,14.09,0-8.05-.2-16.5.8-22.34l-.8-.6c-5.03,1.81-26.36,9.05-31.59,10.46l.2.8ZM405.86,142.06c23.54,0,40.24-18.51,40.24-48.09,0-15.69-4.83-28.17-12.88-36.42l10.06-14.69-2.21-1.61-9.86,14.49c-6.64-6.04-15.49-9.26-25.35-9.26-23.54,0-40.24,17.91-40.24,47.49,0,16.5,5.23,29.58,13.88,37.83l-11.07,16.1,2.21,1.41,10.66-15.69c6.64,5.43,15.09,8.45,24.55,8.45M405.86,140.25c-8.65,0-14.08-6.44-17.1-17.51l35.62-52.11c1.21,6.64,1.81,14.49,1.81,23.34,0,27.37-5.63,46.28-20.32,46.28M385.74,93.97c0-27.37,5.23-45.68,20.12-45.68,9.05,0,14.69,7.04,17.71,18.71l-35.62,52.32c-1.61-7.04-2.21-15.69-2.21-25.35M317.93,196.79c-16.5,0-27.77-8.05-27.77-25.96,0-8.25,2.82-15.9,7.65-21.53,4.23,1.41,14.69,2.21,23.54,2.42,15.09.2,26.56,3.62,26.56,19.11s-12.68,25.96-29.98,25.96M316.52,198.6c20.93,0,44.07-9.66,45.07-34.81.4-13.68-5.23-21.33-14.29-25.35-6.24-2.41-13.08-3.22-26.56-3.22-11.47-.2-18.91-1.81-21.53-5.23-1.41-2.21-1.81-4.83-.8-8.85.6-2.41,1.41-4.83,1.81-6.44,3.02,1.81,9.66,4.23,17.51,4.03,20.12-.2,33.6-15.29,33.6-36.62,0-6.84-1.81-14.49-4.63-19.52,6.04-.8,12.68-5.23,15.49-11.87l.2-1.61c-4.63,3.42-9.86,5.03-14.69,5.23-2.82,0-5.23-.2-7.65-1.01-6.44-4.23-13.68-6.64-23.74-6.44-20.93.2-34.01,15.9-33.4,37.02.4,15.09,7.65,24.95,15.09,29.78-.4,2.21-1.21,5.23-2.82,9.05-3.02,7.65-6.64,10.26-6.64,16.5,0,4.23,3.02,8.05,7.65,9.46-7.85,6.84-16.5,14.89-16.5,25.96,0,18.11,19.11,23.94,36.82,23.94M318.13,116.91c-10.87-.2-16.1-14.09-16.5-33.6-.6-18.51,3.42-34.41,15.49-34.61,10.46,0,14.69,14.08,15.49,33.2,1.01,19.92-3.62,35.01-14.49,35.01M228.38,132.4c-6.44.2-11.07-4.43-11.67-13.28-.4-8.25,2.21-15.9,5.23-19.32,5.23-3.02,12.48-6.24,20.52-9.26,0,13.08,0,24.15-.4,30.18-.2,6.64-7.65,11.27-13.68,11.67M218.52,141.86c10.06-.2,17.71-4.63,23.94-16.1-.2,4.83,1.21,8.65,2.62,10.87,2.21,3.22,4.63,4.43,8.05,5.23l22.54-9.06-.2-1.01h-6.44c-7.04-.2-9.26-5.23-9.26-19.12,0-8.85.4-24.55.4-35.61,0-23.54-11.07-29.98-22.74-29.98-5.23,0-12.48,1.81-18.91,5.23-8.65,4.63-15.09,8.65-15.09,14.89,0,5.63,4.02,9.26,10.26,9.26,1.41,0,2.82-.2,3.82-.6l2.01-1.61c-.6-5.23-.8-14.29,0-19.52l1.01-1.41c1.61-.2,3.82-.4,5.43-.4,5.03.2,9.26,1.61,11.87,5.63,3.42,4.23,4.43,11.67,4.63,22.34v8.05c-11.87,3.22-24.55,7.04-33.6,10.26-5.63,4.83-10.06,12.27-9.66,23.34.4,11.87,8.45,19.32,19.32,19.32M130.79,58.15l10.46,3.02c2.01,3.22,3.22,9.06,3.22,22.34v31.99c0,17.51-3.02,22.13-13.88,23.14v1.41c8.65-.4,14.49-.6,23.14-.6s14.49.2,23.34.6v-1.41c-14.29-1.01-14.89-7.04-14.89-26.16v-40.65c4.43-5.63,9.46-9.46,15.09-10.26,5.43.4,11.47,3.62,16.9,7.04l1.21-1.01c.81-1.61,1.61-3.82,1.61-6.64,0-7.04-3.62-14.29-13.48-13.68-3.62,1.01-7.04,3.62-11.47,8.45-3.62,4.23-7.85,10.06-9.86,14.09,0-8.05-.2-16.5.81-22.34l-.81-.6c-5.03,1.81-26.36,9.05-31.59,10.46l.2.8ZM58.35,137.84c-15.29,0-18.51-5.03-18.51-26.16V30.59c0-9.66.2-22.94.2-28.57,18.71,0,28.77,2.62,37.83,8.45,14.08,9.66,19.92,31.99,19.92,60.57,0,38.63-14.69,66.4-39.44,66.81M0,140.05h51.91c12.28,0,24.15-2.01,33.4-6.24,19.52-8.85,36.02-28.77,36.02-63.99S105.24,12.68,79.08,4.23C70.03,1.21,57.95,0,47.89,0H0v1.41c15.9,1.01,19.32,5.23,19.32,27.57v81.49c0,21.93-3.42,27.37-19.32,28.17v1.41Z"/>
+        </svg>
+      </div>
+      <div class="subtitle">Deskflow · Studio online — log ind</div>
+      </div>
+      <form id="login-form">
+        <label for="email">E-mail</label>
+        <input type="email" id="email" required autocomplete="username" />
+        <label for="password">Adgangskode</label>
+        <input type="password" id="password" required autocomplete="current-password" />
+        <button type="submit" id="login-btn">Log ind</button>
+        <button type="button" class="forgot-link" id="forgot-link">Glemt adgangskode?</button>
+        <div class="error" id="error-msg"></div>
+        <div class="notice" id="forgot-notice"></div>
+      </form>
+    </div>
+
+    <div class="card hidden" id="reset-card">
+      <div class="login-header">
+        <div class="logo" id="reset-heading">Ny adgangskode</div>
+        <div class="subtitle" id="reset-subheading">Vælg en ny adgangskode til din konto.</div>
+      </div>
+      <form id="reset-form">
+        <label for="reset-password">Adgangskode (mindst 8 tegn)</label>
+        <input type="password" id="reset-password" required autocomplete="new-password" minlength="8" />
+        <label for="reset-password-confirm">Gentag adgangskode</label>
+        <input type="password" id="reset-password-confirm" required autocomplete="new-password" minlength="8" />
+        <button type="submit" id="reset-btn">Gem adgangskode</button>
+        <div class="error" id="reset-error"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== APP ===== -->
+  <div id="app-wrap">
+    <div class="app-header">
+      <div class="brand">
+        <img src="/dn-icon.png" alt="DN" />
+        <div class="brand-text">
+          <div class="logo">Deskflow</div>
+          <div class="subtitle" style="margin-bottom:0;">Studio online</div>
+        </div>
+      </div>
+      <div class="right-cluster">
+        <a class="btn-link" href="https://www.dragoernyt.dk" target="_blank" rel="noopener"><img src="/dn-icon.png" alt="" /> dragoernyt.dk ↗</a>
+        <a class="btn-link" href="https://www.dragoernyt.dk/admin/media" target="_blank" rel="noopener"><img src="/dn-icon.png" alt="" /> Mediearkiv ↗</a>
+        <button class="sp-status-btn" id="sp-status-btn" type="button" title="Åbn SharePoint">
+          <span class="status-dot" id="sp-status-dot"></span>
+          <span id="sp-status-label">SharePoint</span>
+        </button>
+        <button class="icon-btn" id="theme-toggle" type="button" title="Skift mellem lys og mørk">🌙</button>
+        <span class="who" id="welcome-email"></span>
+        <button class="secondary" id="logout-btn">Log ud</button>
+      </div>
+      <button class="hamburger-btn" id="hamburger-btn" type="button" title="Menu" aria-label="Menu">☰</button>
+    </div>
+
+    <div class="mobile-menu-panel" id="mobile-menu-panel"></div>
+
+    <div class="top-row">
+      <div class="toolbar-actions" id="toolbar-actions">
+        <button id="sp-upload-btn">Send til SharePoint</button>
+        <button class="secondary" id="sp-clear-btn" type="button">Ryd listen</button>
+      </div>
+      <div class="tabbar">
+        <button class="tab-btn active" data-tab="studio">Studio</button>
+        <button class="tab-btn" data-tab="log">Log</button>
+        <button class="tab-btn hidden" data-tab="admin" id="admin-tab-btn">Administration</button>
+      </div>
+    </div>
+
+    <!-- --- Panel: Studio --- -->
+    <div class="panel active" id="panel-studio">
+      <div class="section-card">
+        <div class="meta-grid">
+          <div>
+            <label for="sp-title">Titel</label>
+            <input type="text" id="sp-title" placeholder="fx Julekoncert" />
+          </div>
+          <div>
+            <label for="sp-initials">Initialer</label>
+            <input type="text" id="sp-initials" placeholder="fx TM" />
+          </div>
+          <div>
+            <label for="sp-keywords">Nøgleord</label>
+            <input type="text" id="sp-keywords" placeholder="fx havnefest, musik" />
+          </div>
+          <div>
+            <label for="sp-person">Person</label>
+            <input type="text" id="sp-person" placeholder="fx Jens Hansen" />
+          </div>
+          <div>
+            <label for="sp-location">Sted</label>
+            <input type="text" id="sp-location" placeholder="fx Dragør Havn" />
+          </div>
+          <div>
+            <label for="sp-copyright">Copyright</label>
+            <input type="text" id="sp-copyright" placeholder="fx Thomas Mose" />
+          </div>
+        </div>
+        <button class="secondary" id="sp-clear-fields-btn" type="button" style="margin-top:16px;">Ryd titel, nøgleord, person og sted</button>
+        <div class="error" id="sp-error"></div>
+        <div class="notice" id="sp-success-notice">✓ Alle billeder er sendt til SharePoint</div>
+      </div>
+
+      <div class="studio-main">
+        <div class="status-col">
+          <div class="section-card">
+            <div class="status-label">Status</div>
+            <div class="status-item">
+              <span class="status-dot ok" id="dot-login"></span>
+              <span id="status-login">Logget ind</span>
+            </div>
+            <div class="status-item" style="margin-top:8px;">
+              <span class="status-dot" id="dot-server"></span>
+              <span id="status-server">Tjekker forbindelse …</span>
+            </div>
+          </div>
+          <div class="section-card">
+            <div class="status-label">Version</div>
+            <div class="version-line" id="version-current"></div>
+            <div class="version-note" id="version-note"></div>
+            <details class="version-history">
+              <summary>Tidligere versioner</summary>
+              <div class="version-history-list" id="version-history-list"></div>
+            </details>
+          </div>
+        </div>
+
+        <div class="main-col">
+          <div class="section-card preview-card">
+            <div class="preview-body" id="sp-dropzone">
+              <input type="file" id="sp-file-input" multiple accept="image/*,.nef,.cr2,.cr3,.arw,.dng,.raf,.orf,.rw2,.heic,.heif" />
+              <div class="preview-prompt" id="preview-prompt">
+                <div class="icon">📷</div>
+                <div class="big">Træk billeder hertil</div>
+                <div>eller klik for at vælge filer</div>
+              </div>
+              <img class="preview-img" id="preview-img" alt="Forhåndsvisning" />
+              <div class="preview-fallback" id="preview-fallback">
+                <div class="icon">📷</div>
+                <div>Kan ikke vise en forhåndsvisning af denne filtype</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-card">
+        <div class="thumblist-header">
+          <h2 style="margin:0;">Billeder</h2>
+          <span class="count-badge" id="sp-count-badge">0 billeder</span>
+        </div>
+        <div class="thumb-grid" id="sp-thumb-grid"></div>
+        <div class="empty" id="sp-thumb-empty">Ingen billeder endnu — træk filer ind ovenfor.</div>
+      </div>
+    </div>
+
+    <!-- --- Panel: Log --- -->
+    <div class="panel" id="panel-log">
+      <div class="subtabs">
+        <button class="subtab-btn active" id="logsub-batches">Uploads</button>
+        <button class="subtab-btn" id="logsub-errors">Fejl</button>
+      </div>
+
+      <div class="section-card" id="batches-card">
+        <div class="row-actions hidden" id="batches-bulk-actions" style="margin-bottom:12px;">
+          <button class="danger" id="batches-delete-btn">Slet valgte</button>
+          <span class="row-status" id="batches-delete-status"></span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th class="hidden" id="batches-select-all-th"><input type="checkbox" id="batches-select-all" /></th>
+              <th>Titel</th><th>Antal billeder</th><th>Tidspunkt</th><th>Bruger</th><th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="batches-tbody"></tbody>
+        </table>
+        <div class="empty hidden" id="batches-empty">Ingen uploads endnu.</div>
+        <div class="error" id="batches-error"></div>
+      </div>
+
+      <div class="section-card hidden" id="errors-card">
+        <div class="row-actions hidden" id="errors-bulk-actions" style="margin-bottom:12px;">
+          <button class="danger" id="errors-delete-btn">Slet valgte</button>
+          <span class="row-status" id="errors-delete-status"></span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th class="hidden" id="errors-select-all-th"><input type="checkbox" id="errors-select-all" /></th>
+              <th>Titel</th><th>Filnavn</th><th>Tidspunkt</th><th>Bruger</th><th>Fejl</th>
+            </tr>
+          </thead>
+          <tbody id="errors-tbody"></tbody>
+        </table>
+        <div class="empty hidden" id="errors-empty">Ingen uløste fejl lige nu.</div>
+        <div class="error" id="errors-error"></div>
+      </div>
+    </div>
+
+    <!-- --- Panel: Administration --- -->
+    <div class="panel" id="panel-admin">
+      <div class="section-card">
+        <h2>Invitér en kollega</h2>
+        <label for="inv-email">E-mail</label>
+        <input type="email" id="inv-email" placeholder="fx navn@dragoer-nyt.dk" />
+        <label for="inv-name">Fulde navn</label>
+        <input type="text" id="inv-name" placeholder="fx Tim Panduro" />
+        <label for="inv-initials">Initialer</label>
+        <input type="text" id="inv-initials" placeholder="fx TP" />
+        <button id="invite-btn" style="margin-top:16px;">Send invitation</button>
+        <div class="error" id="invite-error"></div>
+        <div class="notice" id="invite-notice"></div>
+      </div>
+
+      <div class="section-card">
+        <h2>Brugere</h2>
+        <table>
+          <thead>
+            <tr><th>E-mail</th><th>Fulde navn</th><th>Initialer</th><th>Admin</th><th></th></tr>
+          </thead>
+          <tbody id="users-tbody"></tbody>
+        </table>
+        <div class="error" id="users-error"></div>
+      </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="delete-log-modal">
+      <div class="modal-box">
+        <div class="status-label">Slet fra loggen?</div>
+        <p style="margin:8px 0 18px; font-size:14px; line-height:1.5;">
+          <strong id="delete-log-count"></strong> slettes permanent fra loggen. Det kan ikke fortrydes.
+        </p>
+        <div style="display:flex; gap:10px;">
+          <button class="danger" id="confirm-delete-log-btn">Slet</button>
+          <button class="secondary" id="cancel-delete-log-btn">Annullér</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="delete-user-modal">
+      <div class="modal-box">
+        <div class="status-label">Slet bruger?</div>
+        <p style="margin:8px 0 18px; font-size:14px; line-height:1.5;">
+          <strong id="delete-user-email"></strong> mister adgang til Studio online med det samme. Det kan ikke fortrydes.
+        </p>
+        <div style="display:flex; gap:10px;">
+          <button class="danger" id="confirm-delete-user-btn">Slet bruger</button>
+          <button class="secondary" id="cancel-delete-user-btn">Annullér</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="continue-series-modal">
+      <div class="modal-box">
+        <div class="status-label">Ny serie?</div>
+        <p style="margin:8px 0 18px; font-size:14px; line-height:1.5;">
+          Vil du fortsætte i samme serie (titel, nøgleord, person, sted og billederne bevares), eller er det en ny serie (titlen, nøgleord, person, sted og billederne ryddes, og initialer/copyright sættes tilbage til din standard)?
+        </p>
+        <div style="display:flex; gap:10px;">
+          <button id="continue-series-btn">Fortsæt samme serie</button>
+          <button class="secondary" id="new-series-btn">Ny serie</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="sp-disconnected-modal">
+      <div class="modal-box">
+        <div class="status-label">Ingen forbindelse til SharePoint</div>
+        <p style="margin:8px 0 18px; font-size:14px; line-height:1.5;">
+          Serveren kan lige nu ikke få forbindelse til SharePoint. Hvis du uploader nu, vil billederne sandsynligvis fejle.
+        </p>
+        <div style="display:flex; gap:10px;">
+          <button class="danger" id="sp-disconnected-proceed-btn">Prøv alligevel</button>
+          <button class="secondary" id="sp-disconnected-cancel-btn">Annullér</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const SUPABASE_URL = "https://drfzsfyjqwfvsacfpqoc.supabase.co";
+  const SUPABASE_KEY = "%SUPABASE_PUBLISHABLE_KEY%"; // indsættes ved udrulning, står ikke i arkivet
+  const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  async function getAccessToken() {
+    const { data } = await supabaseClient.auth.getSession();
+    return data.session ? data.session.access_token : "";
+  }
+
+  // Sætter tekst ind som ren tekst (ikke HTML), så fx et titel-felt, der tilfældigt
+  // indeholder tegn som "<" eller "&", ikke kan forveksles med rigtig HTML på siden.
+  function addCell(row, text, className) {
+    const td = document.createElement("td");
+    if (className) td.className = className;
+    td.textContent = text;
+    row.appendChild(td);
+  }
+
+  function formatTime(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    return d.toLocaleString("da-DK", { dateStyle: "short", timeStyle: "short" });
+  }
+
+  // ===== Lys/mørk tema =====
+  const THEME_KEY = "deskflow-theme";
+  const themeToggleBtn = document.getElementById("theme-toggle");
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    themeToggleBtn.textContent = theme === "dark" ? "🌙" : "☀️";
+  }
+  function initTheme() {
+    const saved = localStorage.getItem(THEME_KEY);
+    applyTheme(saved === "light" ? "light" : "dark");
+  }
+  themeToggleBtn.addEventListener("click", () => {
+    const current = document.documentElement.getAttribute("data-theme");
+    const next = current === "dark" ? "light" : "dark";
+    localStorage.setItem(THEME_KEY, next);
+    applyTheme(next);
+  });
+  initTheme();
+
+  // ===== SharePoint-status + åbn SharePoint =====
+  // sp-status-btn (rød/grøn): trykker du på den, åbnes selve SharePoint-sitet i et nyt
+  // browservindue, med normalt Microsoft-login. Derfra kan du bruge SharePoints egen
+  // "Åbn i Stifinder/Finder"-funktion. Prikkens farve viser kun, om SERVERENS egen
+  // forbindelse til SharePoint virker lige nu (se checkSpConnection nedenfor).
+  const statusBtn = document.getElementById("sp-status-btn");
+  const spStatusLabel = document.getElementById("sp-status-label");
+
+  statusBtn.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    const originalLabel = spStatusLabel.textContent;
+    try {
+      const token = await getAccessToken();
+      const response = await fetch("/api/sharepoint/site-url", {
+        headers: { Authorization: "Bearer " + token },
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body.webUrl) throw new Error();
+      window.open(body.webUrl, "_blank", "noopener");
+    } catch (err) {
+      spStatusLabel.textContent = "Kunne ikke åbne SharePoint";
+      setTimeout(() => { spStatusLabel.textContent = originalLabel; }, 4000);
+    }
+  });
+
+  // Tjekker, om SERVERENS egen forbindelse til SharePoint virker lige nu (ikke om DU har
+  // gemt et personligt mappe-link - det er to forskellige ting, se forklaring i chatten).
+  // Bruges både til prikken ved siden af "SharePoint" i toppen, og til advarslen før upload.
+  let spConnected = null; // null = endnu ikke tjekket
+  let spLastChecked = 0;
+
+  async function checkSpConnection(force) {
+    const now = Date.now();
+    if (!force && spLastChecked && now - spLastChecked < 30000) {
+      return spConnected; // undgå at spørge serveren igen og igen inden for 30 sekunder
+    }
+    const dot = document.getElementById("sp-status-dot");
+    const label = document.getElementById("sp-status-label");
+    try {
+      const token = await getAccessToken();
+      const response = await fetch("/api/sharepoint/health", { headers: { Authorization: "Bearer " + token } });
+      if (!response.ok) throw new Error();
+      spConnected = true;
+      dot.classList.remove("fail");
+      dot.classList.add("ok");
+      label.textContent = "SharePoint";
+    } catch {
+      spConnected = false;
+      dot.classList.remove("ok");
+      dot.classList.add("fail");
+      label.textContent = "SharePoint (ingen forbindelse)";
+    }
+    spLastChecked = now;
+    return spConnected;
+  }
+
+  function confirmUploadWithoutConnection() {
+    const modal = document.getElementById("sp-disconnected-modal");
+    const proceedBtn = document.getElementById("sp-disconnected-proceed-btn");
+    const cancelBtn = document.getElementById("sp-disconnected-cancel-btn");
+    return new Promise((resolve) => {
+      modal.classList.remove("hidden");
+      function cleanup(result) {
+        modal.classList.add("hidden");
+        proceedBtn.removeEventListener("click", onProceed);
+        cancelBtn.removeEventListener("click", onCancel);
+        resolve(result);
+      }
+      function onProceed() { cleanup(true); }
+      function onCancel() { cleanup(false); }
+      proceedBtn.addEventListener("click", onProceed);
+      cancelBtn.addEventListener("click", onCancel);
+    });
+  }
+
+  // ===== Hamburgermenu (mobil) =====
+  const hamburgerBtn = document.getElementById("hamburger-btn");
+  const mobileMenuPanel = document.getElementById("mobile-menu-panel");
+  hamburgerBtn.addEventListener("click", () => {
+    mobileMenuPanel.classList.toggle("open");
+  });
+
+  // Flytter tabbar, højre-knapperne og status/version ind i hamburgermenuen på
+  // smalle skærme, og tilbage til deres normale plads på brede skærme.
+  const mobileLayoutQuery = window.matchMedia("(max-width: 680px)");
+  const relocatable = ["tabbar", "right-cluster", "status-col"].map((cls) => {
+    const el = document.querySelector("." + cls);
+    return { el, parent: el ? el.parentNode : null, next: el ? el.nextSibling : null };
+  });
+
+  function updateLayoutMode() {
+    const mobile = mobileLayoutQuery.matches;
+    relocatable.forEach(({ el, parent, next }) => {
+      if (!el) return;
+      if (mobile) {
+        if (el.parentNode !== mobileMenuPanel) mobileMenuPanel.appendChild(el);
+      } else if (el.parentNode === mobileMenuPanel) {
+        if (next && next.parentNode === parent) parent.insertBefore(el, next);
+        else parent.appendChild(el);
+      }
+    });
+    if (!mobile) mobileMenuPanel.classList.remove("open");
+  }
+  updateLayoutMode();
+  mobileLayoutQuery.addEventListener("change", updateLayoutMode);
+
+  const LAST_METADATA_KEY = "deskflow-last-metadata";
+
+  // ===== Version / ændringslog =====
+  // Opdateres manuelt ved hver udgivelse. "type: patch" viser kun "Bugfix/patch" uden detaljer.
+  const CHANGELOG = [
+    { version: "1.18.1", date: "2026-12-17", type: "feature", note: "'Ny serie' (efter en upload) rydder nu også previewbillederne, og sætter Initialer/Copyright tilbage til din standard i stedet for at beholde dem fra forrige serie." },
+    { version: "1.18.0", date: "2026-12-17", type: "feature", note: "Ugenummer og årstal i mappenavnet regnes nu ud fra avisugen (onsdag-tirsdag, tryktid tirsdag kl. 14), ikke den rå kalenderuge. Et billede uploadet tirsdag efter kl. 14 lander nu rigtigt i ugen efter - og billeder omkring nytår lander i det rigtige års mappe." },
+    { version: "1.17.1", date: "2026-12-15", type: "feature", note: "Rettet: SharePoint-knappen åbnede sitets forside (og dermed tilfældigt den mappe, du sidst havde besøgt der). Den åbner nu direkte 'Studio online'-mappen hver gang." },
+    { version: "1.17.0", date: "2026-12-15", type: "feature", note: "SharePoint-knappen er lavet om: den åbner nu selve SharePoint i et nyt browservindue med almindeligt Microsoft-login, i stedet for en gemt mappe. Tandhjulet og den gamle mappe-opsætning er fjernet." },
+    { version: "1.16.2", date: "2026-12-15", type: "feature", note: "Rettet: tandhjulet ved siden af SharePoint-knappen stod forkert (faldt ned under knappen i stedet for at sidde ved siden af)." },
+    { version: "1.16.1", date: "2026-12-15", type: "feature", note: "SharePoint-statusknappen åbner nu din gemte mappe direkte, når du trykker på den. Et lille tandhjul ved siden af bruges til at skifte/fjerne mappen." },
+    { version: "1.16.0", date: "2026-12-15", type: "feature", note: "Tandhjulet er erstattet af en SharePoint-statusknap (rød/grøn, viser om serverens forbindelse virker lige nu), og der advares, før man uploader uden forbindelse." },
+    { version: "1.15.0", date: "2026-12-15", type: "feature", note: "Ny knap i toppen, der åbner din gemte SharePoint-mappe direkte i browseren." },
+    { version: "1.14.0", date: "2026-12-15", type: "feature", note: "Log: administratorer kan nu markere flere rækker og slette dem samlet, både i Uploads-oversigten og på Fejl-fanen. 'Ryd'-knappen rydder nu også titlen (altid først)." },
+    { version: "1.13.0", date: "2026-12-14", type: "feature", note: "Administration: slet en bruger (lukker øjeblikkeligt for adgang) og gensend invitation til brugere, der endnu ikke har oprettet deres adgangskode." },
+    { version: "1.12.0", date: "2026-12-14", type: "feature", note: "Nye kolleger bliver mødt af en 'opret adgangskode'-skærm, når de klikker invitationslinket, i stedet for den almindelige loginside." },
+    { version: "1.11.0", date: "2026-12-14", type: "feature", note: "Spørgsmål om 'samme serie eller ny serie' efter en vellykket upload, og fast rækkefølge nøgleord/person/sted overalt." },
+    { version: "1.10.1", date: "2026-12-14", type: "feature", note: "Ny knap til at rydde nøgleord, person og sted uden at røre titel/initialer/copyright." },
+    { version: "1.10.0", date: "2026-12-14", type: "feature", note: "Gennemse SharePoint-mapper direkte i appen i stedet for selv at skulle finde og indsætte linket." },
+    { version: "1.9.0", date: "2026-12-13", type: "feature", note: "Tandhjulsknap til SharePoint-opsætning, og en mobilvenlig udgave med hamburgermenu." },
+    { version: "1.8.0", date: "2026-12-11", type: "feature", note: "Eget SharePoint-link pr. bruger, genbrug af titel/nøgleord fra sidste batch, kvittering ved fuld succes, og advarsel før man forlader siden med usendte billeder." },
+    { version: "1.7.0", date: "2026-12-11", type: "feature", note: "Glemt adgangskode på loginsiden, større centreret logo, DN-ikon og direkte link til mediearkivet." },
+    { version: "1.6.0", date: "2026-12-11", type: "feature", note: "Send/Ryd-knapper og faner i samme linje, billedliste i fuld bredde, træk-og-slip direkte i det store billede, og nyt favicon." },
+    { version: "1.5.0", date: "2026-12-11", type: "feature", note: "Stort forhåndsvisningsbillede i midten og billedliste i bunden, som i den gamle Studio-app." },
+    { version: "1.4.0", date: "2026-12-11", type: "feature", note: "Nyt design: samlet side med faner, lys/mørk tema og direkte link til hjemmesiden." },
+    { version: "1.3.0", date: "2026-12-11", type: "feature", note: "Logside: overblik over alle uploads og en fane med uløste fejl." },
+    { version: "1.2.0", date: "2026-12-11", type: "feature", note: "Adminside: invitér kolleger, administrér brugere og nulstil adgangskoder." },
+    { version: "1.1.0", date: "2026-12-11", type: "feature", note: "Flere billeder ad gangen, med træk-og-slip og miniaturebilleder." },
+    { version: "1.0.0", date: "2026-11-01", type: "feature", note: "Første version: login, konvertering og upload til SharePoint." },
+  ];
+
+  function renderVersionInfo() {
+    const current = CHANGELOG[0];
+    document.getElementById("version-current").textContent = `Version ${current.version}`;
+    document.getElementById("version-note").textContent =
+      current.type === "feature" ? current.note : "Bugfix / patch.";
+
+    const listEl = document.getElementById("version-history-list");
+    CHANGELOG.slice(1).forEach((entry) => {
+      const div = document.createElement("div");
+      div.className = "version-history-item";
+      const label = entry.type === "feature" ? entry.note : "Bugfix / patch.";
+      const b = document.createElement("b");
+      b.textContent = `${entry.version} — ${entry.date}: `;
+      div.appendChild(b);
+      div.appendChild(document.createTextNode(label));
+      listEl.appendChild(div);
+    });
+  }
+  renderVersionInfo();
+
+  // ===== Status: server/forbindelse =====
+  async function checkServerStatus() {
+    const dot = document.getElementById("dot-server");
+    const label = document.getElementById("status-server");
+    try {
+      const response = await fetch("/api/health");
+      if (!response.ok) throw new Error();
+      dot.classList.add("ok");
+      label.textContent = "Forbundet";
+    } catch {
+      dot.classList.add("fail");
+      label.textContent = "Ingen forbindelse";
+    }
+  }
+
+  // ===== Login / app-skal =====
+  const loginWrap = document.getElementById("login-wrap");
+  const appWrap = document.getElementById("app-wrap");
+  const loginForm = document.getElementById("login-form");
+  const loginBtn = document.getElementById("login-btn");
+  const errorMsg = document.getElementById("error-msg");
+  const welcomeEmail = document.getElementById("welcome-email");
+  const logoutBtn = document.getElementById("logout-btn");
+  const adminTabBtn = document.getElementById("admin-tab-btn");
+
+  let logLoaded = false;
+  let adminLoaded = false;
+  let isAdmin = false;
+  let defaultInitials = "";
+  let defaultCopyright = "";
+
+  function showLoggedIn(session) {
+    loginWrap.classList.add("hidden");
+    appWrap.style.display = "block";
+    welcomeEmail.textContent = session.user.email;
+    checkServerStatus();
+    checkSpConnection(true);
+    if (!window._spConnectionInterval) {
+      window._spConnectionInterval = setInterval(() => checkSpConnection(false), 60000);
+    }
+
+    const meta = session.user.user_metadata || {};
+    defaultInitials = meta.initials || "";
+    defaultCopyright = meta.full_name || "";
+    const spInitialsEl = document.getElementById("sp-initials");
+    const spCopyrightEl = document.getElementById("sp-copyright");
+    if (defaultInitials && spInitialsEl && !spInitialsEl.value) spInitialsEl.value = defaultInitials;
+    if (defaultCopyright && spCopyrightEl && !spCopyrightEl.value) spCopyrightEl.value = defaultCopyright;
+
+    // Genbrug titel/nøgleord/person/sted fra sidste batch, så man ikke skal skrive det hele igen
+    try {
+      const last = JSON.parse(localStorage.getItem(LAST_METADATA_KEY) || "{}");
+      ["sp-title", "sp-keywords", "sp-person", "sp-location"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el && !el.value && last[id]) el.value = last[id];
+      });
+    } catch {}
+
+    const appMeta = session.user.app_metadata || {};
+    isAdmin = !!appMeta.is_admin;
+    if (isAdmin) adminTabBtn.classList.remove("hidden");
+  }
+
+  function showLoggedOut() {
+    appWrap.style.display = "none";
+    loginWrap.classList.remove("hidden");
+    document.getElementById("login-card").classList.remove("hidden");
+    document.getElementById("reset-card").classList.add("hidden");
+  }
+
+  loginForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errorMsg.style.display = "none";
+    loginBtn.disabled = true;
+    loginBtn.textContent = "Logger ind ...";
+
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+    loginBtn.disabled = false;
+    loginBtn.textContent = "Log ind";
+
+    if (error) {
+      errorMsg.textContent = "Forkert e-mail eller adgangskode.";
+      errorMsg.style.display = "block";
+      return;
+    }
+    showLoggedIn(data.session);
+  });
+
+  logoutBtn.addEventListener("click", async () => {
+    await supabaseClient.auth.signOut();
+    showLoggedOut();
+  });
+
+  // ===== Glemt adgangskode =====
+  const forgotLink = document.getElementById("forgot-link");
+  const forgotNotice = document.getElementById("forgot-notice");
+  const resetCard = document.getElementById("reset-card");
+  const loginCard = document.getElementById("login-card");
+  const resetForm = document.getElementById("reset-form");
+  const resetError = document.getElementById("reset-error");
+  const resetBtn = document.getElementById("reset-btn");
+
+  function showResetCard(mode) {
+    const heading = document.getElementById("reset-heading");
+    const subheading = document.getElementById("reset-subheading");
+    if (mode === "invite") {
+      heading.textContent = "Velkommen til Deskflow";
+      subheading.textContent = "Opret din adgangskode for at komme i gang.";
+    } else {
+      heading.textContent = "Ny adgangskode";
+      subheading.textContent = "Vælg en ny adgangskode til din konto.";
+    }
+    loginCard.classList.add("hidden");
+    resetCard.classList.remove("hidden");
+  }
+
+  // ===== Håndter invitations- og nulstillings-links fra mails =====
+  // Når man klikker et invitations- eller nulstillingslink i en mail, lander man her med
+  // tokens enten i URL'ens hash (#access_token=...&type=invite) eller som en "code"-parameter
+  // (?code=...). Vi tjekker begge dele selv, så brugeren altid bliver mødt af "opret
+  // adgangskode"-skærmen i stedet for den almindelige loginside, uanset hvilken af de to
+  // metoder Supabase-projektet bruger.
+  async function handleAuthLanding() {
+    const searchParams = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+
+    const authError = hashParams.get("error_description") || searchParams.get("error_description");
+    if (authError) {
+      window.history.replaceState(null, "", window.location.pathname);
+      errorMsg.textContent = "Linket er desværre udløbet eller allerede brugt. Bed om at få sendt et nyt.";
+      errorMsg.style.display = "block";
+      return true;
+    }
+
+    const code = searchParams.get("code");
+    if (code) {
+      try {
+        await supabaseClient.auth.exchangeCodeForSession(window.location.href);
+      } catch {}
+    }
+
+    const accessToken = hashParams.get("access_token");
+    const refreshToken = hashParams.get("refresh_token");
+    if (accessToken && refreshToken) {
+      try {
+        await supabaseClient.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+      } catch {}
+    }
+
+    if (accessToken || code) {
+      const { data } = await supabaseClient.auth.getSession();
+      if (data.session) {
+        window.history.replaceState(null, "", window.location.pathname);
+        const type = hashParams.get("type") || searchParams.get("type");
+        showResetCard(type === "recovery" ? "recovery" : "invite");
+        return true;
+      }
+    }
+    return false;
+  }
+
+  handleAuthLanding().then((handled) => {
+    if (!handled) {
+      supabaseClient.auth.getSession().then(({ data }) => {
+        if (data.session) showLoggedIn(data.session);
+      });
+    }
+  });
+
+  forgotLink.addEventListener("click", async () => {
+    errorMsg.style.display = "none";
+    forgotNotice.style.display = "none";
+    const email = document.getElementById("email").value.trim();
+    if (!email) {
+      errorMsg.textContent = "Skriv din e-mail i feltet ovenfor først.";
+      errorMsg.style.display = "block";
+      return;
+    }
+    forgotLink.disabled = true;
+    await supabaseClient.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + "/",
+    });
+    forgotLink.disabled = false;
+    forgotNotice.textContent = "Hvis e-mailen findes, er der sendt et link til at nulstille adgangskoden.";
+    forgotNotice.style.display = "block";
+  });
+
+  // Når man klikker linket i nulstillings-mailen, lander man her med en midlertidig session.
+  supabaseClient.auth.onAuthStateChange((event) => {
+    if (event === "PASSWORD_RECOVERY") {
+      showResetCard("recovery");
+    }
+  });
+
+  resetForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    resetError.style.display = "none";
+
+    const pw1 = document.getElementById("reset-password").value;
+    const pw2 = document.getElementById("reset-password-confirm").value;
+    if (pw1 !== pw2) {
+      resetError.textContent = "De to adgangskoder er ikke ens.";
+      resetError.style.display = "block";
+      return;
+    }
+
+    resetBtn.disabled = true;
+    resetBtn.textContent = "Gemmer ...";
+    const { data, error } = await supabaseClient.auth.updateUser({ password: pw1 });
+    resetBtn.disabled = false;
+    resetBtn.textContent = "Gem adgangskode";
+
+    if (error) {
+      resetError.textContent = "Kunne ikke gemme adgangskoden: " + error.message;
+      resetError.style.display = "block";
+      return;
+    }
+
+    resetCard.classList.add("hidden");
+    if (data.user) {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      if (sessionData.session) showLoggedIn(sessionData.session);
+    }
+  });
+
+  // ===== Fanelayout =====
+  const tabButtons = document.querySelectorAll(".tabbar .tab-btn");
+  const toolbarActions = document.getElementById("toolbar-actions");
+  const panels = {
+    studio: document.getElementById("panel-studio"),
+    log: document.getElementById("panel-log"),
+    admin: document.getElementById("panel-admin"),
+  };
+
+  tabButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tab = btn.dataset.tab;
+      tabButtons.forEach((b) => b.classList.toggle("active", b === btn));
+      Object.keys(panels).forEach((key) => panels[key].classList.toggle("active", key === tab));
+      toolbarActions.classList.toggle("hidden", tab !== "studio");
+
+      if (tab === "log" && !logLoaded) {
+        logLoaded = true;
+        loadBatches();
+      }
+      if (tab === "admin" && !adminLoaded) {
+        adminLoaded = true;
+        loadUsers();
+      }
+    });
+  });
+
+  // ===== Studio: send til SharePoint (træk-ind, stort preview, liste i bunden) =====
+  const spDropzone = document.getElementById("sp-dropzone");
+  const spFileInput = document.getElementById("sp-file-input");
+  const spThumbGrid = document.getElementById("sp-thumb-grid");
+  const spThumbEmpty = document.getElementById("sp-thumb-empty");
+  const spCountBadge = document.getElementById("sp-count-badge");
+  const spTitle = document.getElementById("sp-title");
+  const spInitials = document.getElementById("sp-initials");
+  const spUploadBtn = document.getElementById("sp-upload-btn");
+  const spClearBtn = document.getElementById("sp-clear-btn");
+  const spError = document.getElementById("sp-error");
+
+  function clearSeriesFields() {
+    document.getElementById("sp-title").value = "";
+    document.getElementById("sp-keywords").value = "";
+    document.getElementById("sp-person").value = "";
+    document.getElementById("sp-location").value = "";
+  }
+  document.getElementById("sp-clear-fields-btn").addEventListener("click", clearSeriesFields);
+
+  const previewPrompt = document.getElementById("preview-prompt");
+  const previewImg = document.getElementById("preview-img");
+  const previewFallback = document.getElementById("preview-fallback");
+  previewImg.onerror = () => {
+    previewImg.classList.add("hidden");
+    previewFallback.classList.remove("hidden");
+  };
+
+  let spQueue = [];
+  let spNextId = 1;
+  let currentBatchTime = null;
+  let activeItemId = null;
+
+  function updateThumbListVisibility() {
+    const hasItems = spQueue.length > 0;
+    spThumbGrid.classList.toggle("hidden", !hasItems);
+    spThumbEmpty.classList.toggle("hidden", hasItems);
+    spCountBadge.textContent = spQueue.length === 1 ? "1 billede" : `${spQueue.length} billeder`;
+  }
+
+  function showPreview(item) {
+    activeItemId = item.id;
+    spQueue.forEach((it) => it.cardEl.classList.toggle("active", it.id === item.id));
+
+    previewPrompt.classList.add("hidden");
+    previewFallback.classList.add("hidden");
+    previewImg.classList.add("hidden");
+    previewImg.src = item.previewUrl;
+    previewImg.classList.remove("hidden");
+    spDropzone.classList.add("has-image");
+  }
+
+  function clearPreview() {
+    activeItemId = null;
+    previewImg.classList.add("hidden");
+    previewFallback.classList.add("hidden");
+    previewPrompt.classList.remove("hidden");
+    spDropzone.classList.remove("has-image");
+  }
+
+  function sharedFormFields(index, isRetry) {
+    const fd = new FormData();
+    fd.append("title", spTitle.value.trim());
+    fd.append("initials", spInitials.value.trim());
+    fd.append("keywords", document.getElementById("sp-keywords").value.trim());
+    fd.append("person", document.getElementById("sp-person").value.trim());
+    fd.append("location", document.getElementById("sp-location").value.trim());
+    fd.append("copyright_notice", document.getElementById("sp-copyright").value.trim());
+    fd.append("batch_time", currentBatchTime);
+    fd.append("index", String(index));
+    fd.append("retry", isRetry ? "true" : "false");
+    return fd;
+  }
+
+  function createThumbCard(item) {
+    const card = document.createElement("div");
+    card.className = "thumb-card";
+
+    const removeBtn = document.createElement("button");
+    removeBtn.className = "remove-btn";
+    removeBtn.type = "button";
+    removeBtn.textContent = "×";
+    removeBtn.title = "Fjern billedet";
+    removeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      removeFromQueue(item.id);
+    });
+
+    const imgWrap = document.createElement("div");
+    imgWrap.className = "thumb-image-wrap";
+    const img = document.createElement("img");
+    img.className = "thumb-img";
+    const icon = document.createElement("div");
+    icon.className = "thumb-icon";
+    icon.textContent = "📷";
+    img.onload = () => { img.style.display = "block"; };
+    img.onerror = () => { icon.style.display = "block"; };
+    img.src = item.previewUrl;
+    imgWrap.appendChild(img);
+    imgWrap.appendChild(icon);
+
+    const filenameEl = document.createElement("div");
+    filenameEl.className = "thumb-filename";
+    filenameEl.textContent = item.file.name;
+    filenameEl.title = item.file.name;
+
+    const statusEl = document.createElement("div");
+    statusEl.className = "thumb-status venter";
+    statusEl.textContent = "Venter";
+
+    const retryBtn = document.createElement("button");
+    retryBtn.className = "retry-btn";
+    retryBtn.type = "button";
+    retryBtn.textContent = "Prøv igen";
+    retryBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      uploadQueueItem(item);
+    });
+
+    card.addEventListener("click", (e) => {
+      e.stopPropagation();
+      showPreview(item);
+    });
+
+    card.appendChild(removeBtn);
+    card.appendChild(imgWrap);
+    card.appendChild(filenameEl);
+    card.appendChild(statusEl);
+    card.appendChild(retryBtn);
+
+    item.cardEl = card;
+    item.statusEl = statusEl;
+    item.retryBtn = retryBtn;
+    item.removeBtn = removeBtn;
+    return card;
+  }
+
+  function addFilesToQueue(fileList) {
+    let firstNew = null;
+    for (const file of Array.from(fileList)) {
+      const item = { id: spNextId++, file, status: "venter", attempted: false, previewUrl: URL.createObjectURL(file) };
+      spQueue.push(item);
+      spThumbGrid.appendChild(createThumbCard(item));
+      if (!firstNew) firstNew = item;
+    }
+    updateThumbListVisibility();
+    if (activeItemId === null && firstNew) showPreview(firstNew);
+  }
+
+  function removeFromQueue(id) {
+    const idx = spQueue.findIndex((it) => it.id === id);
+    if (idx === -1) return;
+    const item = spQueue[idx];
+    if (item.status === "sender") return;
+    item.cardEl.remove();
+    spQueue.splice(idx, 1);
+    updateThumbListVisibility();
+    if (activeItemId === id) {
+      if (spQueue.length > 0) showPreview(spQueue[0]);
+      else clearPreview();
+    }
+  }
+
+  spDropzone.addEventListener("click", () => {
+    if (!spDropzone.classList.contains("has-image")) spFileInput.click();
+  });
+  spFileInput.addEventListener("change", () => {
+    addFilesToQueue(spFileInput.files);
+    spFileInput.value = "";
+  });
+  spDropzone.addEventListener("dragover", (e) => { e.preventDefault(); spDropzone.classList.add("dragover"); });
+  spDropzone.addEventListener("dragleave", () => spDropzone.classList.remove("dragover"));
+  spDropzone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    spDropzone.classList.remove("dragover");
+    if (e.dataTransfer && e.dataTransfer.files) addFilesToQueue(e.dataTransfer.files);
+  });
+
+  function clearQueue() {
+    for (const item of spQueue) if (item.status === "sender") return false;
+    spQueue.forEach((item) => item.cardEl.remove());
+    spQueue = [];
+    updateThumbListVisibility();
+    clearPreview();
+    return true;
+  }
+  spClearBtn.addEventListener("click", clearQueue);
+
+  async function uploadQueueItem(item) {
+    item.status = "sender";
+    item.statusEl.textContent = "Sender ...";
+    item.statusEl.className = "thumb-status sender";
+    item.retryBtn.style.display = "none";
+    item.removeBtn.style.display = "none";
+
+    try {
+      const formData = sharedFormFields(item.index, item.attempted);
+      formData.append("file", item.file);
+      const token = await getAccessToken();
+
+      const response = await fetch("/api/upload-to-sharepoint", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token },
+        body: formData,
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.detail || "Noget gik galt.");
+
+      item.attempted = true;
+      item.status = "faerdig";
+      item.statusEl.textContent = "Færdig";
+      item.statusEl.className = "thumb-status faerdig";
+      item.cardEl.title = `Mappe: ${body.mappe}`;
+    } catch (err) {
+      item.attempted = true;
+      item.status = "fejl";
+      item.statusEl.textContent = "Fejl: " + err.message;
+      item.statusEl.className = "thumb-status fejl";
+      item.retryBtn.style.display = "inline-block";
+    }
+  }
+
+  const spSuccessNotice = document.getElementById("sp-success-notice");
+
+  spUploadBtn.addEventListener("click", async () => {
+    spError.style.display = "none";
+    spSuccessNotice.style.display = "none";
+    const toSend = spQueue.filter((it) => it.status === "venter");
+
+    if (toSend.length === 0) {
+      spError.textContent = "Vælg mindst ét billede, der ikke allerede er sendt.";
+      spError.style.display = "block";
+      return;
+    }
+    if (!spTitle.value.trim() || !spInitials.value.trim()) {
+      spError.textContent = "Udfyld både titel og initialer.";
+      spError.style.display = "block";
+      return;
+    }
+
+    const connected = await checkSpConnection(true);
+    if (!connected) {
+      const proceedAnyway = await confirmUploadWithoutConnection();
+      if (!proceedAnyway) return;
+    }
+
+    currentBatchTime = new Date().toISOString();
+    spUploadBtn.disabled = true;
+    spUploadBtn.textContent = "Sender til SharePoint ...";
+
+    toSend.forEach((item, i) => {
+      item.index = i + 1;
+      item.removeBtn.style.display = "none";
+    });
+
+    for (const item of toSend) await uploadQueueItem(item);
+
+    spUploadBtn.disabled = false;
+    spUploadBtn.textContent = "Send til SharePoint";
+
+    if (toSend.every((it) => it.status === "faerdig")) {
+      try {
+        localStorage.setItem(
+          LAST_METADATA_KEY,
+          JSON.stringify({
+            "sp-title": spTitle.value.trim(),
+            "sp-keywords": document.getElementById("sp-keywords").value.trim(),
+            "sp-person": document.getElementById("sp-person").value.trim(),
+            "sp-location": document.getElementById("sp-location").value.trim(),
+          })
+        );
+      } catch {}
+      spSuccessNotice.style.display = "block";
+      setTimeout(() => { spSuccessNotice.style.display = "none"; }, 6000);
+      document.getElementById("continue-series-modal").classList.remove("hidden");
+    }
+  });
+
+  document.getElementById("continue-series-btn").addEventListener("click", () => {
+    document.getElementById("continue-series-modal").classList.add("hidden");
+  });
+  document.getElementById("new-series-btn").addEventListener("click", () => {
+    clearSeriesFields();
+    clearQueue();
+    spInitials.value = defaultInitials;
+    document.getElementById("sp-copyright").value = defaultCopyright;
+    document.getElementById("continue-series-modal").classList.add("hidden");
+  });
+
+  window.addEventListener("beforeunload", (e) => {
+    const hasPending = spQueue.some((it) => it.status === "venter");
+    if (hasPending) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+
+  // ===== Log: uploads + fejl =====
+  const logsubBatchesBtn = document.getElementById("logsub-batches");
+  const logsubErrorsBtn = document.getElementById("logsub-errors");
+  const batchesCard = document.getElementById("batches-card");
+  const errorsCard = document.getElementById("errors-card");
+  const batchesTbody = document.getElementById("batches-tbody");
+  const batchesEmpty = document.getElementById("batches-empty");
+  const batchesError = document.getElementById("batches-error");
+  const errorsTbody = document.getElementById("errors-tbody");
+  const errorsEmpty = document.getElementById("errors-empty");
+  const errorsError = document.getElementById("errors-error");
+  let errorsLoaded = false;
+
+  logsubBatchesBtn.addEventListener("click", () => {
+    logsubBatchesBtn.classList.add("active");
+    logsubErrorsBtn.classList.remove("active");
+    batchesCard.classList.remove("hidden");
+    errorsCard.classList.add("hidden");
+  });
+  logsubErrorsBtn.addEventListener("click", () => {
+    logsubErrorsBtn.classList.add("active");
+    logsubBatchesBtn.classList.remove("active");
+    errorsCard.classList.remove("hidden");
+    batchesCard.classList.add("hidden");
+    loadErrors();
+  });
+
+  async function loadBatches() {
+    batchesError.style.display = "none";
+    batchesEmpty.classList.add("hidden");
+    batchesTbody.innerHTML = "";
+    document.getElementById("batches-select-all-th").classList.toggle("hidden", !isAdmin);
+    document.getElementById("batches-bulk-actions").classList.toggle("hidden", !isAdmin);
+    document.getElementById("batches-select-all").checked = false;
+
+    try {
+      const token = await getAccessToken();
+      const response = await fetch("/api/log/batches", { headers: { Authorization: "Bearer " + token } });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.detail || "Kunne ikke hente loggen.");
+
+      if (body.batches.length === 0) {
+        batchesEmpty.classList.remove("hidden");
+        return;
+      }
+
+      body.batches.forEach((b) => {
+        const tr = document.createElement("tr");
+        if (isAdmin) {
+          const checkTd = document.createElement("td");
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.className = "batch-select-cb";
+          cb.dataset.batchTime = b.batch_time || "";
+          cb.dataset.userId = b.user_id || "";
+          checkTd.appendChild(cb);
+          tr.appendChild(checkTd);
+        }
+        const statusText = b.antal_fejl > 0 ? `${b.antal_fejl} fejlet` : "OK";
+        const statusClass = b.antal_fejl > 0 ? "status-fejl" : "status-ok";
+        addCell(tr, b.title || "");
+        addCell(tr, String(b.antal));
+        addCell(tr, formatTime(b.batch_time), "muted");
+        addCell(tr, b.user_email || "", "muted");
+        addCell(tr, statusText, statusClass);
+        batchesTbody.appendChild(tr);
+      });
+    } catch (err) {
+      batchesError.textContent = err.message;
+      batchesError.style.display = "block";
+    }
+  }
+
+  async function loadErrors() {
+    if (errorsLoaded) return;
+    errorsLoaded = true;
+
+    errorsError.style.display = "none";
+    errorsEmpty.classList.add("hidden");
+    errorsTbody.innerHTML = "";
+    document.getElementById("errors-select-all-th").classList.toggle("hidden", !isAdmin);
+    document.getElementById("errors-bulk-actions").classList.toggle("hidden", !isAdmin);
+    document.getElementById("errors-select-all").checked = false;
+
+    try {
+      const token = await getAccessToken();
+      const response = await fetch("/api/log/errors", { headers: { Authorization: "Bearer " + token } });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.detail || "Kunne ikke hente fejllisten.");
+
+      if (body.errors.length === 0) {
+        errorsEmpty.classList.remove("hidden");
+        return;
+      }
+
+      body.errors.forEach((e) => {
+        const tr = document.createElement("tr");
+        if (isAdmin) {
+          const checkTd = document.createElement("td");
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.className = "error-select-cb";
+          cb.dataset.batchTime = e.batch_time || "";
+          cb.dataset.userId = e.user_id || "";
+          cb.dataset.fileIndex = e.file_index;
+          checkTd.appendChild(cb);
+          tr.appendChild(checkTd);
+        }
+        addCell(tr, e.title || "");
+        addCell(tr, e.original_filename || "");
+        addCell(tr, formatTime(e.created_at), "muted");
+        addCell(tr, e.user_email || "", "muted");
+        addCell(tr, e.error_message || "", "status-fejl");
+        errorsTbody.appendChild(tr);
+      });
+    } catch (err) {
+      errorsError.textContent = err.message;
+      errorsError.style.display = "block";
+    }
+  }
+
+  // ===== Slet fra loggen (kun administratorer, markér flere, slet samlet) =====
+  const deleteLogModal = document.getElementById("delete-log-modal");
+  const deleteLogCountEl = document.getElementById("delete-log-count");
+  const confirmDeleteLogBtn = document.getElementById("confirm-delete-log-btn");
+  const cancelDeleteLogBtn = document.getElementById("cancel-delete-log-btn");
+  let pendingLogDelete = null; // { items: [{batchTime, userId, fileIndex, tr}], statusEl }
+
+  function openDeleteLogModal(items, statusEl) {
+    if (items.length === 0) return;
+    pendingLogDelete = { items, statusEl };
+    deleteLogCountEl.textContent = items.length === 1 ? "1 række" : `${items.length} rækker`;
+    deleteLogModal.classList.remove("hidden");
+  }
+
+  function closeDeleteLogModal() {
+    pendingLogDelete = null;
+    deleteLogModal.classList.add("hidden");
+  }
+
+  cancelDeleteLogBtn.addEventListener("click", closeDeleteLogModal);
+
+  confirmDeleteLogBtn.addEventListener("click", async () => {
+    if (!pendingLogDelete) return;
+    const { items, statusEl } = pendingLogDelete;
+    confirmDeleteLogBtn.disabled = true;
+    confirmDeleteLogBtn.textContent = "Sletter ...";
+    statusEl.textContent = "";
+
+    const token = await getAccessToken();
+    let failed = 0;
+
+    for (const item of items) {
+      try {
+        const formData = new FormData();
+        formData.append("batch_time", item.batchTime);
+        formData.append("user_id", item.userId);
+        formData.append("file_index", item.fileIndex != null ? String(item.fileIndex) : "");
+        const response = await fetch("/api/log/delete", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + token },
+          body: formData,
+        });
+        if (!response.ok) throw new Error();
+        item.tr.remove();
+      } catch {
+        failed++;
+      }
+    }
+
+    confirmDeleteLogBtn.disabled = false;
+    confirmDeleteLogBtn.textContent = "Slet";
+    closeDeleteLogModal();
+    statusEl.textContent = failed > 0 ? `${failed} kunne ikke slettes` : "";
+  });
+
+  const batchesSelectAll = document.getElementById("batches-select-all");
+  batchesSelectAll.addEventListener("change", () => {
+    document.querySelectorAll(".batch-select-cb").forEach((cb) => { cb.checked = batchesSelectAll.checked; });
+  });
+  document.getElementById("batches-delete-btn").addEventListener("click", () => {
+    const items = Array.from(document.querySelectorAll(".batch-select-cb:checked")).map((cb) => ({
+      batchTime: cb.dataset.batchTime,
+      userId: cb.dataset.userId,
+      fileIndex: null,
+      tr: cb.closest("tr"),
+    }));
+    openDeleteLogModal(items, document.getElementById("batches-delete-status"));
+  });
+
+  const errorsSelectAll = document.getElementById("errors-select-all");
+  errorsSelectAll.addEventListener("change", () => {
+    document.querySelectorAll(".error-select-cb").forEach((cb) => { cb.checked = errorsSelectAll.checked; });
+  });
+  document.getElementById("errors-delete-btn").addEventListener("click", () => {
+    const items = Array.from(document.querySelectorAll(".error-select-cb:checked")).map((cb) => ({
+      batchTime: cb.dataset.batchTime,
+      userId: cb.dataset.userId,
+      fileIndex: cb.dataset.fileIndex,
+      tr: cb.closest("tr"),
+    }));
+    openDeleteLogModal(items, document.getElementById("errors-delete-status"));
+  });
+
+  // ===== Administration =====
+  const inviteBtn = document.getElementById("invite-btn");
+  const inviteError = document.getElementById("invite-error");
+  const inviteNotice = document.getElementById("invite-notice");
+  const usersTbody = document.getElementById("users-tbody");
+  const usersError = document.getElementById("users-error");
+
+  inviteBtn.addEventListener("click", async () => {
+    inviteError.style.display = "none";
+    inviteNotice.style.display = "none";
+
+    const email = document.getElementById("inv-email").value.trim();
+    const fullName = document.getElementById("inv-name").value.trim();
+    const initials = document.getElementById("inv-initials").value.trim();
+
+    if (!email) {
+      inviteError.textContent = "Udfyld e-mail.";
+      inviteError.style.display = "block";
+      return;
+    }
+
+    inviteBtn.disabled = true;
+    inviteBtn.textContent = "Sender ...";
+
+    try {
+      const formData = new FormData();
+      formData.append("email", email);
+      formData.append("full_name", fullName);
+      formData.append("initials", initials);
+      const token = await getAccessToken();
+
+      const response = await fetch("/api/admin/invite", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token },
+        body: formData,
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.detail || "Noget gik galt.");
+
+      inviteNotice.textContent = `Invitation sendt til ${email}.`;
+      inviteNotice.style.display = "block";
+      document.getElementById("inv-email").value = "";
+      document.getElementById("inv-name").value = "";
+      document.getElementById("inv-initials").value = "";
+      loadUsers();
+    } catch (err) {
+      inviteError.textContent = err.message;
+      inviteError.style.display = "block";
+    } finally {
+      inviteBtn.disabled = false;
+      inviteBtn.textContent = "Send invitation";
+    }
+  });
+
+  async function loadUsers() {
+    usersError.style.display = "none";
+    usersTbody.innerHTML = "";
+
+    try {
+      const token = await getAccessToken();
+      const response = await fetch("/api/admin/users", { headers: { Authorization: "Bearer " + token } });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.detail || "Kunne ikke hente brugerlisten.");
+
+      body.users.forEach((u) => usersTbody.appendChild(createUserRow(u)));
+    } catch (err) {
+      usersError.textContent = err.message;
+      usersError.style.display = "block";
+    }
+  }
+
+  function createUserRow(u) {
+    const tr = document.createElement("tr");
+
+    const emailTd = document.createElement("td");
+    emailTd.className = "email-cell";
+    emailTd.title = u.email;
+    emailTd.appendChild(document.createTextNode(u.email));
+    if (!u.confirmed_at) {
+      const badge = document.createElement("span");
+      badge.className = "pending-badge";
+      badge.textContent = "Afventer invitation";
+      emailTd.appendChild(badge);
+    }
+
+    const nameTd = document.createElement("td");
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.value = u.full_name || "";
+
+    const initialsTd = document.createElement("td");
+    const initialsInput = document.createElement("input");
+    initialsInput.type = "text";
+    initialsInput.value = u.initials || "";
+    initialsInput.style.width = "70px";
+
+    const adminTd = document.createElement("td");
+    const adminCheckbox = document.createElement("input");
+    adminCheckbox.type = "checkbox";
+    adminCheckbox.checked = !!u.is_admin;
+
+    const actionsTd = document.createElement("td");
+    const actionsWrap = document.createElement("div");
+    actionsWrap.className = "row-actions";
+
+    const saveBtn = document.createElement("button");
+    saveBtn.className = "secondary";
+    saveBtn.textContent = "Gem";
+
+    const resetBtn = document.createElement("button");
+    resetBtn.className = "secondary";
+    resetBtn.textContent = "Nulstil adgangskode";
+
+    const resendBtn = document.createElement("button");
+    resendBtn.className = "secondary";
+    resendBtn.textContent = "Gensend invitation";
+    if (u.confirmed_at) resendBtn.classList.add("hidden");
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.className = "danger";
+    deleteBtn.textContent = "Slet";
+    if (u.email === welcomeEmail.textContent) deleteBtn.classList.add("hidden");
+
+    const statusEl = document.createElement("span");
+    statusEl.className = "row-status";
+
+    saveBtn.addEventListener("click", async () => {
+      statusEl.textContent = "Gemmer ...";
+      try {
+        const formData = new FormData();
+        formData.append("full_name", nameInput.value.trim());
+        formData.append("initials", initialsInput.value.trim());
+        formData.append("is_admin", adminCheckbox.checked ? "true" : "false");
+        const token = await getAccessToken();
+
+        const response = await fetch(`/api/admin/users/${u.id}/update`, {
+          method: "POST",
+          headers: { Authorization: "Bearer " + token },
+          body: formData,
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.detail || "Kunne ikke gemme.");
+        statusEl.textContent = "Gemt";
+      } catch (err) {
+        statusEl.textContent = "Fejl: " + err.message;
+      }
+    });
+
+    resetBtn.addEventListener("click", async () => {
+      statusEl.textContent = "Sender ...";
+      try {
+        const formData = new FormData();
+        formData.append("email", u.email);
+        const token = await getAccessToken();
+
+        const response = await fetch(`/api/admin/users/${u.id}/send-password-reset`, {
+          method: "POST",
+          headers: { Authorization: "Bearer " + token },
+          body: formData,
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.detail || "Kunne ikke sende mailen.");
+        statusEl.textContent = "Mail sendt";
+      } catch (err) {
+        statusEl.textContent = "Fejl: " + err.message;
+      }
+    });
+
+    resendBtn.addEventListener("click", async () => {
+      statusEl.textContent = "Gensender ...";
+      try {
+        const token = await getAccessToken();
+        const response = await fetch(`/api/admin/users/${u.id}/resend-invite`, {
+          method: "POST",
+          headers: { Authorization: "Bearer " + token },
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.detail || "Kunne ikke gensende invitationen.");
+        statusEl.textContent = "Invitation gensendt";
+      } catch (err) {
+        statusEl.textContent = "Fejl: " + err.message;
+      }
+    });
+
+    deleteBtn.addEventListener("click", () => {
+      openDeleteUserModal(u, tr, statusEl);
+    });
+
+    actionsWrap.appendChild(saveBtn);
+    actionsWrap.appendChild(resetBtn);
+    actionsWrap.appendChild(resendBtn);
+    actionsWrap.appendChild(deleteBtn);
+    actionsWrap.appendChild(statusEl);
+
+    nameTd.appendChild(nameInput);
+    initialsTd.appendChild(initialsInput);
+    adminTd.appendChild(adminCheckbox);
+    actionsTd.appendChild(actionsWrap);
+
+    tr.appendChild(emailTd);
+    tr.appendChild(nameTd);
+    tr.appendChild(initialsTd);
+    tr.appendChild(adminTd);
+    tr.appendChild(actionsTd);
+    return tr;
+  }
+
+  // ===== Slet bruger (med bekræftelse) =====
+  const deleteUserModal = document.getElementById("delete-user-modal");
+  const deleteUserEmailEl = document.getElementById("delete-user-email");
+  const confirmDeleteUserBtn = document.getElementById("confirm-delete-user-btn");
+  const cancelDeleteUserBtn = document.getElementById("cancel-delete-user-btn");
+  let pendingDeleteUser = null;
+
+  function openDeleteUserModal(u, tr, statusEl) {
+    pendingDeleteUser = { u, tr, statusEl };
+    deleteUserEmailEl.textContent = u.email;
+    deleteUserModal.classList.remove("hidden");
+  }
+
+  function closeDeleteUserModal() {
+    pendingDeleteUser = null;
+    deleteUserModal.classList.add("hidden");
+  }
+
+  cancelDeleteUserBtn.addEventListener("click", closeDeleteUserModal);
+
+  confirmDeleteUserBtn.addEventListener("click", async () => {
+    if (!pendingDeleteUser) return;
+    const { u, tr, statusEl } = pendingDeleteUser;
+    confirmDeleteUserBtn.disabled = true;
+    confirmDeleteUserBtn.textContent = "Sletter ...";
+    try {
+      const token = await getAccessToken();
+      const response = await fetch(`/api/admin/users/${u.id}`, {
+        method: "DELETE",
+        headers: { Authorization: "Bearer " + token },
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.detail || "Kunne ikke slette brugeren.");
+      tr.remove();
+      closeDeleteUserModal();
+    } catch (err) {
+      statusEl.textContent = "Fejl: " + err.message;
+      closeDeleteUserModal();
+    } finally {
+      confirmDeleteUserBtn.disabled = false;
+      confirmDeleteUserBtn.textContent = "Slet bruger";
+    }
+  });
+</script>
+</body>
+</html>

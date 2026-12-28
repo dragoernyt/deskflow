@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pillow
+pillow-heif
+rawpy
+requests
+python-dotenv
