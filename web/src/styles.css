@@ -773,7 +773,7 @@ button.btn-lille { background: none; font: inherit; font-size: 0.85rem; font-wei
 .beregner { margin-top: 0.9rem; border-top: 1px solid var(--line); padding-top: 0.6rem; }
 .beregner summary { cursor: pointer; font-weight: 600; margin-bottom: 0.4rem; }
 .beregner .row { gap: 0.5rem; margin: 0.25rem 0; }
-.content:has(.byline-layout) { max-width: 1720px; }
+.content:has(.byline-layout), .content:has(.avis-tospalter) { max-width: 1720px; }
 @media (max-width: 1599px) { .byline-layout.med-sider { grid-template-columns: 1fr; } .byline-sider { position: static; max-width: 34rem; } }
 @media (max-width: 599px) { .celle-felt.bred { min-width: 0; } .byline-tabel select { max-width: none; } }
 .sidehoved { position: absolute; left: 0; right: 0; top: 0; background: repeating-linear-gradient(45deg, var(--line) 0 4px, transparent 4px 8px); }
@@ -796,3 +796,36 @@ button.btn-lille { background: none; font: inherit; font-size: 0.85rem; font-wei
 .sidetekst.advarsel, .sidetekst-chip.advarsel { background: rgba(217, 119, 6, 0.28); border-color: #d97706; }
 .sidetekst-navn { display: block; font-size: 0.62rem; line-height: 1.15; padding: 0.1rem 0.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .tekstkurv.over { background: rgba(46, 160, 120, 0.12); }
+
+/* Avisen: siderne ⅔ og annoncer/tekster uden side ⅓. ⇄ bytter om. */
+.ikon-knap { min-width: 2rem; font-size: 1rem; line-height: 1; padding: 0.3rem 0.5rem; }
+.ikon-knap.aktiv { border-color: var(--accent); background: var(--soft-accent); }
+.avis-tospalter { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+.avis-tospalter.byttet { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.avis-tospalter.byttet .avis-panel { order: -1; }
+.avis-panel { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; }
+.avis-panel .sidekurv, .avis-panel .tekstkurv { margin-bottom: 0.9rem; }
+.avis-tospalter .sideopslag-liste { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
+@media (max-width: 899px) {
+  .avis-tospalter, .avis-tospalter.byttet { grid-template-columns: 1fr; }
+  .avis-panel { position: static; max-height: none; order: -1; }
+}
+/* Detaljer om en side, når musen holdes over den */
+.sideboks-ramme { position: relative; }
+.side-detaljer { display: none; position: absolute; left: 0; top: calc(100% + 0.2rem); z-index: 30; min-width: 14rem; max-width: 20rem;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.25); padding: 0.55rem 0.7rem; white-space: normal; }
+.sideboks-ramme:hover .side-detaljer, .sideboks-ramme:focus-within .side-detaljer { display: block; }
+.sideoversigt.traekker .side-detaljer { display: none !important; }
+.side-detaljer dl { display: grid; grid-template-columns: auto auto; gap: 0.05rem 1rem; margin: 0.35rem 0 0; }
+.side-detaljer dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.side-detaljer ul { margin: 0.15rem 0 0; padding-left: 1rem; }
+.side-detaljer .detalje-titel { font-weight: 600; margin-top: 0.45rem; }
+@media (hover: none) { .side-detaljer { display: none !important; } }
+/* Tekst over et opslag: én klods hen over begge sider */
+.sidetekst.opslag-venstre { right: -1px; border-right: 0; }
+.sidetekst.opslag-hoejre { left: -1px; border-left: 0; }
+.opslag-valg { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; align-items: center; }
+.sidetal { display: flex; gap: 0.45rem; }
+.sidetal span { display: inline-flex; align-items: center; gap: 0.2rem; }
+.sidetal i { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 2px; border: 1px solid var(--line); }
+@media (max-width: 899px) { .byt-knap { display: none; } }

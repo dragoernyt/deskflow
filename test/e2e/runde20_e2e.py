@@ -54,6 +54,7 @@ with sync_playwright() as p:
     t.keyboard.press("Escape")
     # Avisen: sider i udgaven
     t.goto(f"{U}/avisen?uge=2027-01-06"); t.wait_for_timeout(2500)
+    t.click("button[aria-label='Opsætning af udgaven']"); t.wait_for_timeout(300)
     tjek(t.locator("[data-testid=udgave-sider]").count() == 1, "Avisen: valg af antal sider og navngivne sider")
     t.select_option("select[aria-label='Antal sider i udgaven']", "16"); t.wait_for_timeout(1500)
     tjek(sql(f"select antal_sider from udgaver where id = '{uge1}'") == "16" and t.locator(".sideboks[data-side='16']").count() == 1, "Antal sider ændret til 16")
@@ -79,10 +80,11 @@ with sync_playwright() as p:
     # Mikael (sælger) kan ikke ændre siderne
     m = ctx(b, MIKAEL, "mikael@dragoernyt.dk").new_page()
     m.goto(f"{U}/avisen?uge=2027-01-06"); m.wait_for_timeout(2500)
-    tjek(m.locator("[data-testid=udgave-sider]").count() == 0, "Sælger ser ikke valgene for sider")
+    tjek(m.locator("button[aria-label='Opsætning af udgaven']").count() == 0 and m.locator("[data-testid=udgave-sider]").count() == 0, "Sælger ser ikke valgene for sider")
     # Layouter kan
     l = ctx(b, LISE, "lise@dragoernyt.dk").new_page()
     l.goto(f"{U}/avisen?uge=2027-01-06"); l.wait_for_timeout(2500)
+    l.click("button[aria-label='Opsætning af udgaven']"); l.wait_for_timeout(300)
     l.select_option("select[aria-label='Antal sider i udgaven']", ""); l.wait_for_timeout(1500)
     tjek(sql(f"select coalesce(antal_sider::text, 'standard') from udgaver where id = '{uge1}'") == "standard", "Layouter kan sætte antal sider tilbage til standard")
     b.close()

@@ -27,13 +27,13 @@ export const kategoriNavn = (k: string | null) => KATEGORIER.find((x) => x.kode 
 export type Tekst = {
   id: string; publikation_id: string; titel: string; journalist_id: string | null; kategori: Kategori | null; status: Status;
   hoved_id: string | null; bogstav: string | null;
-  udgave_id: string | null; sidenummer: number | null; nummer: number | null;
+  udgave_id: string | null; sidenummer: number | null; til_side: number | null; cm_til_side: number | null; nummer: number | null;
   broedtekst_cm: number | null; andet_cm: number | null; rigtig_cm: number | null; vent: boolean; kommentar: string;
   saet_op_som: string | null; saet_op_udgave_id: string | null;
   cms_id: string | null; cms_url: string | null; cms_status: string | null; cms_planlagt: string | null; cms_udgivet: string | null; cms_visninger: number | null;
   oprettet: string; opdateret: string;
 };
-export const TEKST_FELTER = "id, publikation_id, titel, journalist_id, kategori, status, hoved_id, bogstav, udgave_id, sidenummer, nummer, broedtekst_cm, andet_cm, rigtig_cm, vent, kommentar, saet_op_som, saet_op_udgave_id, cms_id, cms_url, cms_status, cms_planlagt, cms_udgivet, cms_visninger, oprettet, opdateret";
+export const TEKST_FELTER = "id, publikation_id, titel, journalist_id, kategori, status, hoved_id, bogstav, udgave_id, sidenummer, til_side, cm_til_side, nummer, broedtekst_cm, andet_cm, rigtig_cm, vent, kommentar, saet_op_som, saet_op_udgave_id, cms_id, cms_url, cms_status, cms_planlagt, cms_udgivet, cms_visninger, oprettet, opdateret";
 
 const n = (v: number | string | null | undefined) => (v == null || v === "" ? null : Number(v));
 /** Estimeret = brødtekst + andet */
@@ -44,6 +44,15 @@ export const estimeret = (t: Pick<Tekst, "broedtekst_cm" | "andet_cm">) => {
 /** Den størrelse, der regnes med: rigtig, ellers estimeret */
 export const brugtCm = (t: Pick<Tekst, "broedtekst_cm" | "andet_cm" | "rigtig_cm">) => n(t.rigtig_cm) ?? estimeret(t) ?? 0;
 export const cm = (v: number | null | undefined) => (v == null ? "" : v.toLocaleString("da-DK", { maximumFractionDigits: 1 }));
+/** Hvor mange cm af teksten der står på side n. En tekst over et opslag (fx 4–5) deles: højre side får det, man har skrevet, ellers halvdelen. */
+export function cmPaaSide(t: Pick<Tekst, "broedtekst_cm" | "andet_cm" | "rigtig_cm" | "sidenummer" | "til_side" | "cm_til_side">, side: number) {
+  const alt = brugtCm(t);
+  if (!t.til_side) return t.sidenummer === side ? alt : 0;
+  const hoejre = Math.min(alt, n(t.cm_til_side) ?? alt / 2);
+  return t.sidenummer === side ? alt - hoejre : t.til_side === side ? hoejre : 0;
+}
+/** Siden som tekst: "4" eller "4–5" */
+export const sideTekst = (t: Pick<Tekst, "sidenummer" | "til_side">) => (t.sidenummer ? (t.til_side ? `${t.sidenummer}–${t.til_side}` : String(t.sidenummer)) : "");
 /** Tekstnummeret som i arket: nr. 10 i uge 37 = 1037. I en serie med bogstav: 1037A, 1037B … */
 export const tekstnr = (nr: number | null, uge: number | null, bogstav?: string | null) => (nr == null || uge == null ? "" : `${String(nr).padStart(2, "0")}${String(uge).padStart(2, "0")}${bogstav ?? ""}`);
 

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { isoUge } from "../aftaler/typer";
 import { tidspunkt } from "../format";
 import { BILLEDFORMATER, RUBRIKSTOERRELSER, billedeCm, rubrik, underrubrik } from "./beregnere";
-import { KATEGORIER, STATUSSER, cm, estimeret, statusNavn, tekstnr, type Tekst } from "./typer";
+import { KATEGORIER, STATUSSER, brugtCm, cm, estimeret, statusNavn, tekstnr, type Tekst } from "./typer";
 import type { Udgave } from "./plads";
 import { Felt } from "./Felt";
 
@@ -56,6 +56,17 @@ export default function TekstKort({ tekst: t, folk, udgaver, antalSider, serie, 
             <select value={t.sidenummer ?? ""} disabled={!t.udgave_id} onChange={(e) => onGem({ sidenummer: e.target.value ? Number(e.target.value) : null })}>
               <option value="">–</option>{Array.from({ length: antalSider(t.udgave_id) }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
             </select></label>
+          {t.sidenummer != null && t.sidenummer % 2 === 0 && t.sidenummer + 1 <= antalSider(t.udgave_id) && (
+            <div className="bred opslag-valg" data-testid="opslag">
+              <label className="inline"><input type="checkbox" checked={!!t.til_side} onChange={(e) => onGem({ til_side: e.target.checked ? t.sidenummer! + 1 : null })} /> Over opslaget side {t.sidenummer}–{t.sidenummer + 1}</label>
+              {t.til_side && (
+                <label className="inline">Heraf på side {t.til_side} (cm)
+                  <Felt tal navn="Cm på højre side" vaerdi={t.cm_til_side} onGem={(v) => onGem({ cm_til_side: tal(v) })} />
+                  <span className="muted">{t.cm_til_side == null ? `tom = halvdelen (${cm(brugtCm(t) / 2)})` : `side ${t.sidenummer}: ${cm(Math.max(0, brugtCm(t) - Number(t.cm_til_side)))} cm`}</span>
+                </label>
+              )}
+            </div>
+          )}
           <label className="inline"><input type="checkbox" checked={t.vent} onChange={(e) => onGem({ vent: e.target.checked })} /> Vent (tæller ikke med, og sendes tilbage til tekstbanken, når ugen afsluttes)</label>
           <label>Brødtekst (cm)<Felt tal navn="Brødtekst cm" vaerdi={t.broedtekst_cm} onGem={(v) => onGem({ broedtekst_cm: tal(v) })} /></label>
           <label>Andet (cm)<Felt tal navn="Andet cm" vaerdi={t.andet_cm} onGem={(v) => onGem({ andet_cm: tal(v) })} /></label>

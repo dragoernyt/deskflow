@@ -74,7 +74,7 @@ with sync_playwright() as p:
     t.goto(f"{U}/avisen?uge=2027-01-06"); t.wait_for_timeout(2500)
     tjek(t.locator(".tekstkurv", has_text="Ugens pletskud").count() == 1, "Avisen: tekster uden side vises over siderne")
     t.drag_and_drop(".sidetekst-chip:has-text('Ugens pletskud')", "[data-side='5']"); t.wait_for_timeout(1200)
-    tjek(sql("select sidenummer from tekster where titel='Ugens pletskud'") == "5" and "tekst 25" in t.locator("[data-testid=tekst-side-5]").inner_text(), "Træk en tekst ud på side 5")
+    tjek(sql("select sidenummer from tekster where titel='Ugens pletskud'") == "5" and "tekst 25" in (t.locator("[data-testid=tekst-side-5]").get_attribute("aria-label") or ""), "Træk en tekst ud på side 5")
     tjek(t.locator("[data-side='5'] .sidetekst").count() == 1 and t.locator("[data-side='1'] .sidehoved").count() == 1, "Tekst vises grøn på siden, avishovedet på side 1")
     t.screenshot(path="/tmp/shots/r19-avisen.png", full_page=True)
     # Indstillinger → Byline

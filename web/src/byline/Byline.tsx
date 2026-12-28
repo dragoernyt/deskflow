@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { supabase } from "../supabase";
 import { detSkerSide, isoUge, medUdgaveSider, type Placering, type UdgaveSide } from "../aftaler/typer";
 import { tidspunkt } from "../format";
-import { KATEGORIER, STATUSSER, TEKST_FELTER, advarsler, brugtCm, cm, estimeret, statusFarve, tekstnr, type BylineIndstillinger, type Tekst } from "./typer";
+import { KATEGORIER, STATUSSER, TEKST_FELTER, advarsler, brugtCm, cm, cmPaaSide, estimeret, statusFarve, tekstnr, type BylineIndstillinger, type Tekst } from "./typer";
 import { hentIndstillinger, hentPub, useAvisPlads, type Pub, type Udgave } from "./plads";
 import TekstKort from "./TekstKort";
 import { Felt } from "./Felt";
@@ -162,7 +162,7 @@ export default function Byline() {
   const iAlt = sum(alle, (t) => brugtCm(t));
   const udenVente = sum(alle.filter((t) => !t.vent), (t) => brugtCm(t));
   const noedvendig = plads ? plads.reduce((s, p) => s + p.plads, 0) : null;
-  const tekstPaaSide = (nr: number) => sum(alle.filter((t) => !t.vent && t.sidenummer === nr), (t) => brugtCm(t));
+  const tekstPaaSide = (nr: number) => sum(alle.filter((t) => !t.vent), (t) => cmPaaSide(t, nr));
 
   const valg = (
     <select value={visning} onChange={(e) => setSp((p) => { const n = new URLSearchParams(p); n.set("avis", e.target.value); return n; })} aria-label="Avis">
@@ -251,7 +251,7 @@ export default function Byline() {
                       </select></td>
                     <td data-label="Side">
                       <select value={t.sidenummer ?? ""} disabled={!t.udgave_id} onChange={(e) => gem(t.id, { sidenummer: e.target.value ? Number(e.target.value) : null })} aria-label="Side">
-                        <option value="">–</option>{Array.from({ length: antalSider(t.udgave_id) }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+                        <option value="">–</option>{Array.from({ length: antalSider(t.udgave_id) }, (_, i) => <option key={i} value={i + 1}>{i + 1}{t.til_side && t.sidenummer === i + 1 ? `–${i + 2}` : ""}</option>)}
                       </select></td>
                     <td data-label="Brødtekst" className="r"><Felt tal navn="Brødtekst cm" vaerdi={t.broedtekst_cm} onGem={(v) => gem(t.id, { broedtekst_cm: tal(v) })} /></td>
                     <td data-label="Andet" className="r"><Felt tal navn="Andet cm" vaerdi={t.andet_cm} onGem={(v) => gem(t.id, { andet_cm: tal(v) })} /></td>
