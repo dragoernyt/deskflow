@@ -1,0 +1,10 @@
+# Den 1. i hver måned kl. 4 (efter nattens backup)
+[Unit]
+Description=Deskflow prøve-gendannelse den 1. i måneden
+
+[Timer]
+OnCalendar=*-*-01 04:00:00 Europe/Copenhagen
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+# Hver nat kl. 3 (dansk tid). Kører også, hvis serveren var slukket kl. 3.
+[Unit]
+Description=Deskflow backup hver nat kl. 3
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 Europe/Copenhagen
+Persistent=true
+
+[Install]
+WantedBy=timers.target

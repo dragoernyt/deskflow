@@ -1,0 +1,9 @@
+# Månedlig prøve-gendannelse: den nyeste kopi lægges ind i testprojektet deskflow-test.
+[Unit]
+Description=Deskflow prøve-gendannelse i test
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/deskflow-backup gendan test

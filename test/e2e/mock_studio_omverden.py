@@ -18,6 +18,7 @@ def jwt(claims):
     return f"{h}.{p}.{b64(hmac.new(SECRET, f'{h}.{p}'.encode(), hashlib.sha256).digest())}"
 SERVICE = jwt({"role": "service_role", "exp": 4102444800})
 def sql(q): return subprocess.run(["psql", "-h", "/tmp/pg", "-p", "5433", "-U", "postgres", "-d", "e2e", "-Atc", q], capture_output=True, text=True).stdout.strip()
+SP_FILER = {}   # sti -> bytes (efterlignet SharePoint)
 def log(**k):
     with open(LOG, "a") as f: f.write(json.dumps(k) + "\n")
 def sub_af(auth):
@@ -88,8 +89,21 @@ class H(BaseHTTPRequestHandler):
             if os.path.exists(FEJL) and open(FEJL).read().strip() in sti: return self.svar(500, {"error": "SharePoint testfejl"})
             return self.svar(200, {"uploadUrl": f"http://localhost:8790/upload/{sti}"})
         if s.startswith("/upload/"):
-            data = self.krop(); log(type="sharepoint", sti=s[len("/upload/"):], bytes=len(data))
+            data = self.krop(); sti = s[len("/upload/"):]; log(type="sharepoint", sti=sti, bytes=len(data))
+            from urllib.parse import unquote
+            SP_FILER[unquote(sti)] = data
             return self.svar(201, {"id": "x"})
+        if s.endswith(":/children"):
+            from urllib.parse import unquote
+            mappe = unquote(s.split("/drive/root:/", 1)[1].rsplit(":/children", 1)[0])
+            filer = [{"id": base64.urlsafe_b64encode(k.encode()).decode(), "name": k.rsplit("/", 1)[1], "size": len(v)} for k, v in SP_FILER.items() if k.rsplit("/", 1)[0] == mappe]
+            return self.svar(200 if filer else 404, {"value": filer})
+        if "/drive/items/" in s:
+            del_ = s.split("/drive/items/", 1)[1]; iid, _, rest = del_.partition("/")
+            sti = base64.urlsafe_b64decode(iid.encode()).decode()
+            if m == "DELETE": SP_FILER.pop(sti, None); log(type="sp-slet", sti=sti); return self.svar(204, {})
+            if rest == "content":
+                b = SP_FILER.get(sti, b""); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
         if s.endswith("/drive/root"):
             return self.svar(503 if os.path.exists(NEDE) else 200, {})
         if "/drive/root:/" in s:

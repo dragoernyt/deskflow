@@ -1,0 +1,9 @@
+# Natlig backup af den rigtige database til SharePoint. Installeres i /etc/systemd/system/
+[Unit]
+Description=Deskflow backup til SharePoint
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/deskflow-backup koer
