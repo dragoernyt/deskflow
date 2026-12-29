@@ -7,6 +7,7 @@
 #   deskflow-deploy status test     Viser hvilken version der kører, og de gemte versioner
 #   deskflow-deploy migrate test    Kører nye databaseændringer (supabase/migrations) mod test
 #   deskflow-deploy migrate-status test   Viser hvilke databaseændringer der mangler
+#   deskflow-deploy import test FIL.sql   Lægger en importfil ind (fx kunder fra annoncesystem.dk). Alt eller intet.
 #
 # Hver version gemmes i sin egen mappe. Den aktive version er et link, der skiftes på én gang,
 # så siden aldrig er halvt opdateret. De seneste 5 versioner gemmes.
@@ -159,7 +160,24 @@ migrate() {
   echo "OK: databasen ($env) er opdateret."
 }
 
+# ── Import af data (fx deploy/import/annoncesystem_import.py) ──
+import_fil() {
+  local env="$1" fil="${2:-}"; check_env_name "$env"
+  [[ -n "$fil" && -f "$fil" ]] || die "Angiv importfilen, fx: deskflow-deploy import $env /root/annoncesystem_2026.sql"
+  command -v psql >/dev/null || die "psql mangler. Kør: apt-get install -y postgresql-client"
+  DB="$(db_url "$env")"
+  head -n 2 "$fil"
+  if [[ "$env" == "prod" ]]; then
+    read -r -p "Dette lægger data ind i den RIGTIGE database. Skriv RIGTIGE KUNDER for at fortsætte: " svar
+    [[ "$svar" == "RIGTIGE KUNDER" ]] || die "Afbrudt. Intet er ændret."
+  fi
+  echo "Lægger $(basename "$fil") ind i $env …"
+  psql_db --single-transaction -f "$fil" || die "Importen fejlede. Den er rullet helt tilbage, så databasen er uændret."
+  echo "OK: importen er lagt ind i $env."
+}
+
 case "${1:-}" in
+  import)   import_fil "${2:-}" "${3:-}" ;;
   migrate)  migrate "${2:-}" ;;
   migrate-status) migrate "${2:-}" status ;;
   rollback) rollback "${2:-}" ;;

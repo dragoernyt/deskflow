@@ -7,6 +7,7 @@ import ManglerBoks from "../arbejdstid/ManglerBoks";
 import SomeFlag from "../online/SomeFlag";
 import VarslingsFlag from "../prisaendring/VarslingsFlag";
 import SovendeFlag from "../sovende/SovendeFlag";
+import GamleSaelgereFlag from "../sovende/GamleSaelgereFlag";
 import { BackupBoks, BackupFlag } from "../dashboard/Backup";
 import { IkkeKlarFlag, MineFlag, MineTekster, TeksterNaesteAvis } from "../byline/Bokse";
 import { Genveje, MinArbejdstid, MinePaamindelser, NaesteAvis, OmsaetningBoks, OnlineSnart, UgensAnnoncer } from "../dashboard/Bokse";
@@ -98,6 +99,7 @@ export default function Dashboard() {
       {har("administrator") && <BackupFlag />}
       {har(...STUDIO_ROLLER) && <MineFlag />}
       {har(...STUDIO_ROLLER) && <IkkeKlarFlag />}
+      {har(...KUNDE_ROLLER) && <GamleSaelgereFlag />}
       {profil?.aktiv && roller.length === 0 && <p className="notice">Du har endnu ikke fået en rolle i Deskflow. Kontakt en administrator.</p>}
       {tilpas && (
         <div className="panel tilpasbjaelke">

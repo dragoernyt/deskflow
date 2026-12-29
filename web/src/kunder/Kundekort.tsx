@@ -71,6 +71,7 @@ export default function Kundekort() {
   const [saelgere, setSaelgere] = useState<Saelger[]>([]);
   const [journal, setJournal] = useState<Journal[]>([]);
   const [navne, setNavne] = useState(new Map<string, string>());
+  const [gamle, setGamle] = useState(new Set<string>());   // sælgere fra det gamle annoncesystem (uden login)
   const [dubletter, setDubletter] = useState<{ id: string; kundenummer: number; navn: string; grund: string }[]>([]);
   const [gemmer, setGemmer] = useState(false);
   const [besked, setBesked] = useState<{ tekst: string; fejl: boolean } | null>(null);
@@ -80,7 +81,7 @@ export default function Kundekort() {
     const [v, s, p, tr, sd] = await Promise.all([
       supabase.from("valgliste").select("*").order("raekkefoelge"),
       supabase.rpc("saelgere"),
-      supabase.from("profiler").select("id, fulde_navn, initialer"),
+      supabase.from("profiler").select("id, fulde_navn, initialer, gammel_saelger"),
       seSalg ? supabase.from("rabattrin").select("*, satser:rabattrin_satser(procent, gyldig_fra)").order("raekkefoelge") : Promise.resolve({ data: [] }),
       supabase.from("placeringer").select("id, navn, type, aktiv").order("raekkefoelge"),
     ]);
@@ -90,6 +91,7 @@ export default function Kundekort() {
     setValg((v.data ?? []) as Valg[]);
     setSaelgere((s.data ?? []) as Saelger[]);
     setNavne(new Map(((p.data ?? []) as { id: string; fulde_navn: string; initialer: string }[]).map((x) => [x.id, x.fulde_navn || x.initialer])));
+    setGamle(new Set(((p.data ?? []) as { id: string; gammel_saelger: boolean }[]).filter((x) => x.gammel_saelger).map((x) => x.id)));
 
     if (ny) {
       const start: Tilstand = {
@@ -680,6 +682,14 @@ export default function Kundekort() {
         )}
       </div>
 
+      {!ny && seSalg && (() => {
+        const g = [k.saelger_id, k.ansvarlig_id].filter((x): x is string => !!x && gamle.has(x));
+        return g.length > 0 ? (
+          <div className="advarsel" role="alert" data-testid="gammel-saelger">
+            ⚠ {[...new Set(g)].map((x) => navne.get(x)).join(" og ")} er sælger fra det gamle annoncesystem og har ikke login. Skift sælger og ansvarlig under Salg, når kunden er aktiv igen.
+          </div>
+        ) : null;
+      })()}
       {dubletter.length > 0 && (
         <div className="notice">
           <strong>Mulig dublet:</strong>{" "}
