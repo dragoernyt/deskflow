@@ -31,7 +31,9 @@ do $$ declare r record; n int; begin
   if r.navn <> 'Årskunde' or r.antal is null or r.antal < 50 then raise exception 'hver uge: % %', r.navn, r.antal; end if;
   select * into r from public.foreslaa_rabattrin((select id from t22 where navn = 'ulige'));
   if r.procent <> 30 or r.antal not between 26 and 27 then raise exception 'hver anden uge skal give 30 %%: % % %', r.navn, r.procent, r.antal; end if;
-  if exists (select 1 from public.foreslaa_rabattrin((select id from t22 where navn = 'import'))) then raise exception 'forslag på importeret aftale'; end if;
+  -- Aftaler fra annoncesystemet får også forslag (ændret 30/12), tidligst fra i dag
+  select * into r from public.foreslaa_rabattrin((select id from t22 where navn = 'import'));
+  if r.procent <> 30 or r.gyldig_fra < current_date then raise exception 'importeret aftale: % %', r.procent, r.gyldig_fra; end if;
 
   -- Ny rabat vises på listen over nye rabatter
   insert into public.kunde_rabatter (kunde_id, trin_id, gyldig_fra, betegnelse)

@@ -4,6 +4,7 @@ import { supabase } from "../supabase";
 import { SALG_ROLLER, useMe } from "../me";
 import Sideoversigt from "../sider/Sideoversigt";
 import { useVisning } from "../visning";
+import { KundeLink } from "../kunder/KundeLink";
 import Datatabel, { type Kolonne } from "../Datatabel";
 import UgeMaerke, { isoUge, langDato } from "../UgeMaerke";
 import { MOENSTRE, STATUS_TEKST, TYPE_TEKST, annoncenr, kr, medUdgaveSider, sideFor, sideListe, type Placering } from "./typer";
@@ -214,11 +215,11 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
 
   const kolonner: Kolonne<Annonce>[] = [
     { id: "annoncenr", navn: "Annonce", titel: true, standard: true, sort: (x) => `${x.aftaler.ordrenummer}-${String(x.loebenummer).padStart(3, "0")}`,
-      vis: (x) => <>{annoncenr(x.aftaler.ordrenummer, x.loebenummer)} <span className="kun-mobil-blok kundenavn">{x.aftaler.kunder?.navn}</span>
+      vis: (x) => <>{annoncenr(x.aftaler.ordrenummer, x.loebenummer)} <span className="kun-mobil-blok kundenavn"><KundeLink id={x.aftaler.kunder?.id} navn={x.aftaler.kunder?.navn} /></span>
         {x.aflyst && <span className="maerke">Aflyst</span>}{x.aftaler.status === "tilbud" && <span className="maerke gul">Tilbud</span>}</> },
     ...(udgaver.filter((u) => !u.aflyst).length > 1 ? [{ id: "udgave", navn: "Udgave", standard: true, sort: (x: Annonce) => x.udgaver.udgivelsesdato,
       vis: (x: Annonce) => <UgeMaerke dato={x.udgaver.udgivelsesdato} nr={udgNr(x.udgaver.id)} /> }] : []),
-    { id: "kunde", navn: "Kunde", standard: true, klasse: "kun-stor-celle", sort: (x) => x.aftaler.kunder?.navn, vis: (x) => x.aftaler.kunder?.navn },
+    { id: "kunde", navn: "Kunde", standard: true, klasse: "kun-stor-celle", sort: (x) => x.aftaler.kunder?.navn, eksport: (x) => x.aftaler.kunder?.navn ?? "", vis: (x) => <KundeLink id={x.aftaler.kunder?.id} navn={x.aftaler.kunder?.navn} /> },
     { id: "titel", navn: "Titel", sort: (x) => x.aftaler.titel, vis: (x) => x.aftaler.titel },
     { id: "stoerrelse", navn: "Størrelse", standard: true, sort: (x) => x.spalter * x.hoejde_mm, eksport: (x) => `${x.spalter} × ${String(x.hoejde_mm).replace(".", ",")} mm`,
       vis: (x) => <span className="nowrap">{sp(x.spalter, x.hoejde_mm)}{x.afvigende && <span className="maerke gul">Afv.</span>}</span> },
@@ -374,7 +375,7 @@ function AarVisning({ placeringer, matcher, opdaterNoter, navigate, seSalg }: Fa
             <tbody>
               {raekker.map(({ a, uger: m }) => (
                 <tr key={a.id} onClick={() => navigate(`/backbone/aftaler/${a.id}`)}>
-                  <td className="fast"><strong>{a.kunder?.navn}</strong><span className="muted small"> {a.ordrenummer}{a.titel && ` · ${a.titel}`}</span></td>
+                  <td className="fast"><strong><KundeLink id={a.kunder?.id} navn={a.kunder?.navn} /></strong><span className="muted small"> {a.ordrenummer}{a.titel && ` · ${a.titel}`}</span></td>
                   {uger.map((u) => {
                     const l = m.get(u);
                     const noegle = `${a.id}-${u}`;
@@ -447,8 +448,8 @@ function ListeVisning({ seSalg, status, placeringer, saelgere, matcher, ikoner, 
 
   const kolonner: Kolonne<AftaleRaekke>[] = [
     { id: "ordre", navn: "Ordre", titel: true, standard: true, sort: (r) => r.ordrenummer,
-      vis: (r) => <>{r.ordrenummer} <span className="kun-mobil-blok kundenavn">{r.kunder?.navn}</span></> },
-    { id: "kunde", navn: "Kunde", standard: true, klasse: "kun-stor-celle", sort: (r) => r.kunder?.navn, vis: (r) => r.kunder?.navn },
+      vis: (r) => <>{r.ordrenummer} <span className="kun-mobil-blok kundenavn"><KundeLink id={r.kunder?.id} navn={r.kunder?.navn} /></span></> },
+    { id: "kunde", navn: "Kunde", standard: true, klasse: "kun-stor-celle", sort: (r) => r.kunder?.navn, eksport: (r) => r.kunder?.navn ?? "", vis: (r) => <KundeLink id={r.kunder?.id} navn={r.kunder?.navn} /> },
     { id: "titel", navn: "Titel", standard: true, sort: (r) => r.titel, vis: (r) => <>{r.titel}{r.egenannonce && <span className="maerke">{r.redaktionelt ? "Redaktionelt" : "Egen"}</span>}</> },
     { id: "type", navn: "Type", sort: (r) => r.type, eksport: (r) => TYPE_TEKST[r.type], vis: (r) => TYPE_TEKST[r.type] },
     { id: "status", navn: "Status", standard: true, sort: (r) => r.status, eksport: (r) => STATUS_TEKST[r.status],

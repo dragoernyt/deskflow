@@ -41,7 +41,7 @@ export default function Layout() {
   const personlig: { til: string; navn: string }[] = [
     { til: "/profil", navn: "Min profil" }, { til: "/arbejdstid", navn: "Min arbejdstid" }, { til: "/profil#ferie", navn: "Ferie og fridage" },
   ];
-  const aktivGruppe = (punkter: { til: string }[]) => punkter.some((p) => pathname === p.til || pathname.startsWith(p.til + "/"));
+  const aktivGruppe = (punkter: { til: string; genvej?: boolean }[]) => punkter.some((p) => !p.genvej && (pathname === p.til || pathname.startsWith(p.til + "/")));
 
   const Dropdown = ({ id, titel, punkter, klasse = "", hoejre = false, aria }: { id: string; titel: React.ReactNode; punkter: { til: string; navn: string }[]; klasse?: string; hoejre?: boolean; aria?: string }) => (
     <div className={`menugruppe ${klasse} ${aaben === id ? "aaben" : ""} ${aktivGruppe(punkter) ? "aktiv" : ""}`} data-menu={id}>

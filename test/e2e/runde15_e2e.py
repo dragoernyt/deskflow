@@ -11,7 +11,7 @@ with sync_playwright() as p:
     tjek([k.replace("▾", "").strip() for k in knapper] == ["Dashboard", "Avisen", "Byline", "Studio", "Salg", "Annoncer", "Økonomi"], f"Topmenu: Dashboard, Avisen, Byline, Studio, Salg, Annoncer, Økonomi ({knapper})")
     tjek(t.locator(".undermenu").count() == 0, "Den gamle undermenu er væk")
     t.click("[data-menu=salg] .menuknap"); t.wait_for_timeout(200)
-    tjek(t.locator("[data-menu=salg] .menuliste").is_visible() and t.locator("[data-menu=salg] .menuliste a").all_inner_texts() == ["Kunder", "Salgstavle", "Sovende kunder", "Prisændring"], "Salg ▾ åbner med fire punkter")
+    tjek(t.locator("[data-menu=salg] .menuliste").is_visible() and t.locator("[data-menu=salg] .menuliste a").all_inner_texts() == ["Kunder", "Salgstavle", "Sovende kunder", "Prisændring", "Aftaler"], "Salg ▾ åbner med fem punkter (Aftaler som genvej)")
     t.click("[data-menu=salg] .menuliste a:has-text('Kunder')"); t.wait_for_timeout(1200)
     tjek("/backbone/kunder" in t.url and not t.locator("[data-menu=salg] .menuliste").is_visible(), "Menuen fører til siden og lukker")
     tjek("aktiv" in t.locator("[data-menu=salg]").get_attribute("class"), "Salg er markeret som aktiv")

@@ -8,7 +8,8 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
     pg = ctx(b, THOMAS, "thomas@dragoernyt.dk").new_page()
     ugemt_advarsler = []
-    pg.on("dialog", lambda d: (ugemt_advarsler.append(d.message) if "ikke er gemt" in d.message else None, d.accept()))
+    # Rabatforslag afvises her (sætter et flag), så priserne i testen ikke ændres af en ny rabat
+    pg.on("dialog", lambda d: (ugemt_advarsler.append(d.message) if "ikke er gemt" in d.message else None, d.dismiss() if "rabat" in d.message.lower() and "Vil du" in d.message else d.accept()))
     kid = sql("select id from kunder where kundenummer=10001")
     pg.goto(f"{U}/backbone/kunder/{kid}?fane=aftaler"); pg.wait_for_timeout(1200)
     tjek("Ingen aftaler endnu" in pg.inner_text(".faneindhold"), "Aftaler-fanen på kundekortet")

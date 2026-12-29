@@ -102,6 +102,11 @@ label.inline { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9re
   padding: 0.6rem 0.9rem; margin: 0.6rem 0; border: 1px solid var(--accent); border-radius: 10px; background: var(--card); }
 .markeringsbjaelke .btn-inline { margin: 0; }
 .sammen-panel { border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 0.9rem 1.1rem; margin: 0.6rem 0; }
+.kundelink { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.kundelink:hover { text-decoration: underline; }
+.deleditor .deletabel { margin-bottom: 0.4rem; }
+.deleditor .deletabel td { padding: 0.35rem 0.5rem; vertical-align: middle; }
+.deleditor .pct-celle input { width: 5.5rem; text-align: right; }
 .sammen-panel ul { margin: 0.5rem 0 0.8rem; padding-left: 1.2rem; }
 .table tr.afviger td { background: var(--soft-warn); }
 .table td input:not([type=checkbox]) { padding: 0.3rem 0.4rem; }

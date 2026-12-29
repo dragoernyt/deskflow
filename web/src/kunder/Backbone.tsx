@@ -3,6 +3,7 @@ import { AVIS_ROLLER, KUNDE_ROLLER, SALG_ROLLER, useMe } from "../me";
 import Avisen from "../sider/Avisen";
 import Kundeliste from "./Kundeliste";
 import Kundekort from "./Kundekort";
+import { KundeForAftale } from "./KundeLink";
 import Salg from "./Salg";
 import Aftaler from "../aftaler/Aftaler";
 import Aftale from "../aftaler/Aftale";
@@ -39,6 +40,7 @@ export default function Backbone() {
         {avis && <Route path="avisen" element={<Avisen />} />}
         {kunder && <Route path="kunder" element={<Kundeliste />} />}
         {kunder && <Route path="kunder/:id" element={<Kundekort />} />}
+        {kunder && <Route path="kunde-for-aftale/:id" element={<KundeForAftale />} />}
         {salg && <Route path="salg" element={<Salg />} />}
         {kunder && <Route path="sovende" element={<Sovende />} />}
         {kunder && <Route path="aftaler" element={<Aftaler />} />}

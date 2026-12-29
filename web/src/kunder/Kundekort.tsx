@@ -7,7 +7,8 @@ import { SALG_ROLLER, useMe } from "../me";
 import { tidspunkt } from "../format";
 import GemBar from "../GemBar";
 import UgeMaerke from "../UgeMaerke";
-import { DelSkyder, hentDeling, delingTilLinjer, type Deling } from "../Fordeling";
+import HurtigBooking from "./HurtigBooking";
+import { DelEditor, hentDeling, delingTilLinjer, delingFejl, nyDeling, type Deling } from "../Fordeling";
 import {
   KATEGORIER, KUNDE_FELTER, MEDIER, SALGSSTATUS, SALGSSTATUS_TEKST, gaeldendeRabat, tomKontakt, tomKunde, trinProcent,
   type Betaler, type Journal, type Kontakt, type Kunde, type Rabat, type Saelger, type Trin, type Valg,
@@ -66,6 +67,7 @@ export default function Kundekort() {
   const [valg, setValg] = useState<Valg[]>([]);
   const [trin, setTrin] = useState<Trin[]>([]);
   const [sider, setSider] = useState<{ id: string; navn: string }[]>([]);
+  const [bookNr, setBookNr] = useState(0);
   const [aftaler, setAftaler] = useState<{ id: string; ordrenummer: number; titel: string; type: string; status: string; fra_dato: string; til_dato: string | null; antal: number }[]>([]);
   const [rabatStatus, setRabatStatus] = useState<{ trin_navn: string; krav: number; booket: number; periode_fra: string; periode_til: string; mangler: number } | null>(null);
   const [saelgere, setSaelgere] = useState<Saelger[]>([]);
@@ -218,7 +220,7 @@ export default function Kundekort() {
     if (t.kontakter.some((c) => !slet.has(c.id) && !c.navn.trim())) { setBesked({ tekst: "Alle kontaktpersoner skal have et navn.", fejl: true }); return; }
     if (t.rabatter.some((r) => !slet.has(r.id) && !r.trin_id && r.procent === null)) { setBesked({ tekst: "Vælg et trin for rabataftalen.", fejl: true }); return; }
     if (t.betaler && !t.betaler.navn.trim()) { setBesked({ tekst: "Den anden betaler skal have et navn.", fejl: true }); return; }
-    if (t.deling && !t.deling.anden) { setBesked({ tekst: "Vælg den kunde, regningen skal deles med.", fejl: true }); return; }
+    if (t.deling && delingFejl(t.deling)) { setBesked({ tekst: delingFejl(t.deling)!, fejl: true }); return; }
     if (ny && manueltNr && !/^\d{1,9}$/.test(manueltNr)) { setBesked({ tekst: "Kundenummeret må kun bestå af tal.", fejl: true }); return; }
     if (ny && dubletter.length && !window.confirm(
       `Der findes måske allerede en kunde:\n\n${dubletter.map((d) => `${d.kundenummer} ${d.navn} (${d.grund})`).join("\n")}\n\nVil du oprette kunden alligevel?`)) return;
@@ -260,7 +262,7 @@ export default function Kundekort() {
     }
 
     // 2b. Ny deling, når kunden er gemt
-    if (!fejl && kundeId && seSalg && delingAendret && t.deling?.anden) {
+    if (!fejl && kundeId && seSalg && delingAendret && t.deling && t.deling.betalere.length >= 2) {
       const { error } = await supabase.rpc("gem_fordeling", { p_kunde_id: kundeId, p_aftale_id: null, p_linjer: delingTilLinjer(t.deling, kundeId) }); tjek(error);
     }
     if (!fejl && kundeId) {
@@ -629,17 +631,17 @@ export default function Kundekort() {
           const v = e.target.value;
           if (v === "selv") setT({ ...t, betaler: null, deling: null });
           else if (v === "anden") setT({ ...t, deling: null, betaler: orig.betaler ?? { id: "", navn: "", adresse: "", postnr: "", by: "", faktura_email: "", cvr: "", ean: "", economic_kundenummer: null, ny: true } });
-          else setT({ ...t, betaler: null, deling: orig.deling ?? { anden: null, egen: 50 } });
+          else setT({ ...t, betaler: null, deling: orig.deling ?? nyDeling() });
         }}>
           <option value="selv">{k.navn || "Kunden"} selv</option>
           <option value="anden">En anden betaler</option>
-          {(seSalg && k.status !== "emne") || t.deling ? <option value="del">Del regningen mellem to kunder</option> : null}
+          {(seSalg && k.status !== "emne") || t.deling ? <option value="del">Del regningen mellem flere kunder</option> : null}
         </select>
       </label>
       {t.deling && (
         <div className="bred indrykket">
-          <DelSkyder ejer={{ id: k.id, navn: k.navn || "Kunden", kundenummer: k.kundenummer }} vaerdi={t.deling} onChange={(d) => { setBesked(null); setT({ ...t, deling: d }); }} />
-          <p className="muted small">Hver af de to kunder får sin egen faktura med sin andel. Rabatten er {k.navn || "kunden"}s.</p>
+          <DelEditor ejer={{ id: k.id, navn: k.navn || "Kunden", kundenummer: k.kundenummer }} vaerdi={t.deling} onChange={(d) => { setBesked(null); setT({ ...t, deling: d }); }} />
+          <p className="muted small">Hver betaler får sin egen faktura med sin andel. {k.navn || "Kunden"} behøver ikke selv at betale noget (fjern rækken med ×). Rabatten er {k.navn || "kunden"}s.</p>
         </div>
       )}
       {t.betaler && (
@@ -720,11 +722,14 @@ export default function Kundekort() {
           ))}
         </nav>
         <div className="faneindhold" role="tabpanel">
+          {(fane === "overblik" || fane === "aftaler") && !ny && id && seSalg && orig.kunde.status !== "lukket" && (
+            <div style={{ marginBottom: "0.8rem" }}><HurtigBooking kundeId={id} kundeNavn={orig.kunde.navn} onBooket={() => { setBookNr((n) => n + 1); if (!aendringer.antal) hent(); }} /></div>
+          )}
           {indhold[fane]}
           {fane === "stamdata" && !ny && erAdmin && (
             <p className="small" style={{ textAlign: "right" }}><button className="btn-link danger" onClick={sletKunde}>Slet kunden</button></p>
           )}
-          {fane === "overblik" && !ny && id && <NaesteAnnoncer kundeId={id} />}
+          {fane === "overblik" && !ny && id && <NaesteAnnoncer key={bookNr} kundeId={id} />}
           {fane === "overblik" && orig.kunde.oprettet && (
             <p className="muted small" style={{ textAlign: "right" }}>Oprettet {tidspunkt(orig.kunde.oprettet)}{orig.kunde.oprettet_af && navne.get(orig.kunde.oprettet_af) ? ` af ${navne.get(orig.kunde.oprettet_af)}` : ""}</p>
           )}

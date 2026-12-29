@@ -118,6 +118,7 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
   const navigate = useNavigate();
   const seSalg = har(...SALG_ROLLER);
   const kanFlytte = har("administrator", "saelger", "redaktor", "layouter");
+  const seKunder = kanFlytte;
   const [pub, setPub] = useState<Pub | null>(null);
   const [udgId, setUdgId] = useState(udgaver[0]?.id ?? "");
   const [annoncer, setAnnoncer] = useState<SideAnnonce[]>([]);
@@ -532,7 +533,8 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
                     {lay.blokke.length === 0 ? <span className="muted">Ingen</span> : <ul>{lay.blokke.map((b) => {
                       const navnA = erFyld(b) ? "Fyld side 2" : b.aftaler.kunder?.navn ?? b.aftaler.titel;
                       return (
-                        <li key={b.id}>{kanFlytte && !erFyld(b) ? <a href={`/backbone/aftaler/${b.aftaler.id}`} target="_blank" rel="noopener">{navnA}</a> : navnA} <span className="muted">{b.spalter} × {b.hoejde_mm.toLocaleString("da-DK")} mm</span></li>
+                        <li key={b.id}>{kanFlytte && !erFyld(b) ? <a href={`/backbone/aftaler/${b.aftaler.id}`} target="_blank" rel="noopener" title="Åbn aftalen">{navnA}</a> : navnA} <span className="muted">{b.spalter} × {b.hoejde_mm.toLocaleString("da-DK")} mm</span>
+                          {seKunder && !erFyld(b) && b.aftaler.kunder && <> · <a className="small" href={`/backbone/kunde-for-aftale/${b.aftaler.id}`} target="_blank" rel="noopener" data-testid="oversigt-kunde">kunde</a></>}</li>
                       );
                     })}</ul>}
                   </div>

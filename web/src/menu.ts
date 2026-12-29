@@ -1,7 +1,8 @@
 // Topmenuen: grupper og punkter. Hver bruger ser kun det, han har adgang til.
 import { AVIS_ROLLER, KUNDE_ROLLER, SALG_ROLLER, STUDIO_ROLLER, type Rolle } from "./me";
 
-export type MenuPunkt = { til: string; navn: string; roller: Rolle[] };
+/** genvej: samme side findes også i en anden gruppe (gruppen markeres ikke som aktiv for den) */
+export type MenuPunkt = { til: string; navn: string; roller: Rolle[]; genvej?: boolean };
 export type MenuGruppe = { id: string; navn: string; til?: string; roller?: Rolle[]; punkter?: MenuPunkt[] };
 
 export const MENU: MenuGruppe[] = [
@@ -13,11 +14,13 @@ export const MENU: MenuGruppe[] = [
     { til: "/backbone/salg", navn: "Salgstavle", roller: SALG_ROLLER },
     { til: "/backbone/sovende", navn: "Sovende kunder", roller: KUNDE_ROLLER },
     { til: "/backbone/prisaendring", navn: "Prisændring", roller: SALG_ROLLER },
+    { til: "/backbone/aftaler", navn: "Aftaler", roller: KUNDE_ROLLER, genvej: true },
   ] },
   { id: "annoncer", navn: "Annoncer", punkter: [
     { til: "/backbone/aftaler", navn: "Aftaler", roller: KUNDE_ROLLER },
     { til: "/backbone/onlineannoncer", navn: "Onlineannoncer", roller: [...KUNDE_ROLLER, "ekstern_grafiker"] },
     { til: "/backbone/some-annoncer", navn: "SoMe-annoncer", roller: ["moderator", "administrator"] },
+    { til: "/backbone/kunder", navn: "Kunder", roller: KUNDE_ROLLER, genvej: true },
   ] },
   { id: "oekonomi", navn: "Økonomi", punkter: [
     { til: "/backbone/omsaetning", navn: "Omsætning", roller: ["administrator", "chef", "saelger"] },

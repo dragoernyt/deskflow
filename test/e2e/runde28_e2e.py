@@ -32,7 +32,7 @@ with sync_playwright() as p:
     t.goto(f"{U}/backbone/aftaler/{B}"); t.wait_for_timeout(2000)
     t.locator("section textarea").first.fill("Rettet note"); dialoger.clear()
     t.click("button:has-text('Gem')"); t.wait_for_timeout(2500)
-    tjek(not any("ingen rabataftale" in x for x in dialoger), "Aftale fra annoncesystemet giver intet rabatspørgsmål")
+    tjek(any("ingen rabataftale" in x and "30 %" in x for x in dialoger), "Aftale fra annoncesystemet giver også rabatspørgsmål (ændret 30/12)")
     # Listen over nye rabatter
     t.goto(f"{U}/indstillinger/rabatter"); t.wait_for_timeout(2000)
     tekst = t.inner_text("[data-testid=nye-rabatter]")

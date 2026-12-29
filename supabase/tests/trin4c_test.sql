@@ -30,13 +30,10 @@ do $$ begin
     assert false, 'sum 90 tilladt'; exception when raise_exception then null; end;
   begin perform public.gem_fordeling(pg_temp.k('Uden Rabat ApS'), null, pg_temp.lj('Uden Rabat ApS', 50, 'Emne Betaler', 50));
     assert false, 'emne som betaler tilladt'; exception when raise_exception then null; end;
-  begin perform public.gem_fordeling(pg_temp.k('Uden Rabat ApS'), null, pg_temp.lj('Betaler Et ApS', 50, 'Betaler To ApS', 50));
-    assert false, 'kunden selv mangler tilladt'; exception when raise_exception then null; end;
+  -- (Siden 30/12 må kunden selv godt mangle: to andre kan dele hele regningen. Testet i trin23.)
   begin perform public.gem_fordeling(pg_temp.k('Uden Rabat ApS'), null, pg_temp.lj('Uden Rabat ApS', 50, 'Uden Rabat ApS', 50));
     assert false, 'samme kunde to gange tilladt'; exception when raise_exception then null; end;
-  begin perform public.gem_fordeling(pg_temp.k('Uden Rabat ApS'), null,
-    pg_temp.lj('Uden Rabat ApS', 50, 'Betaler Et ApS', 25) || jsonb_build_array(jsonb_build_object('betaler_kunde_id', pg_temp.k('Betaler To ApS'), 'procent', 25)));
-    assert false, 'tre betalere tilladt'; exception when raise_exception then null; end;
+  -- (Siden 30/12 må der være flere end to betalere. Testet i trin23.)
   begin perform public.gem_fordeling(pg_temp.k('Uden Rabat ApS'), null, jsonb_build_array(jsonb_build_object('betaler_kunde_id', pg_temp.k('Uden Rabat ApS'), 'procent', 100)));
     assert false, 'én betaler tilladt'; exception when raise_exception then null; end;
 end $$;

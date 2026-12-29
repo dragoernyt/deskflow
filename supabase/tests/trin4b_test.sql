@@ -49,10 +49,15 @@ do $$ declare r record; begin
   select * into r from public.foreslaa_rabattrin((select id from public.aftaler where titel='Kampagne 7'));
   assert r.navn = '6 indrykninger' and r.antal >= 6, 'forslag 6-trin: ' || coalesce(r.navn, 'intet') || ' ' || coalesce(r.antal::text, '');
 end $$;
--- Har kunden rabat, foreslås intet
-insert into public.kunde_rabatter (kunde_id, procent) select id, 5 from public.kunder where navn = 'Uden Rabat ApS';
+-- Har kunden en lavere rabat, foreslås en opgradering; har den samme eller højere, foreslås intet
+insert into public.kunde_rabatter (kunde_id, procent, gyldig_fra) select id, 5, '2027-01-01' from public.kunder where navn = 'Uden Rabat ApS';
+do $$ declare r record; begin
+  select * into r from public.foreslaa_rabattrin((select id from public.aftaler where titel='Kampagne 7'));
+  assert r.navn = '6 indrykninger' and r.nuvaerende_procent = 5, 'opgradering fra 5 %: ' || coalesce(r.navn, 'intet');
+end $$;
+update public.kunde_rabatter set procent = 15 where kunde_id = (select id from public.kunder where navn = 'Uden Rabat ApS');
 do $$ begin
-  assert (select count(*) from public.foreslaa_rabattrin((select id from public.aftaler where titel='Kampagne 7'))) = 0, 'intet forslag når kunden har rabat';
+  assert (select count(*) from public.foreslaa_rabattrin((select id from public.aftaler where titel='Kampagne 7'))) = 0, 'intet forslag når kunden har højere rabat';
 end $$;
 -- Næste annonce pr. kunde
 do $$ begin

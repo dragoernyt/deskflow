@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { supabase } from "../supabase";
 import { SALG_ROLLER, useMe } from "../me";
 import { datoKort } from "../format";
+import { tjekRabat as tjekRabatFaelles } from "./rabatTjek";
 import GemBar from "../GemBar";
 import UgeMaerke, { langDato } from "../UgeMaerke";
 import OnlineLinjer from "../online/OnlineLinjer";
@@ -21,7 +22,6 @@ import {
 type KundeMini = { id: string; navn: string; kundenummer: number | null; status: string; fast_side_id: string | null };
 type KundeBoks = { telefon: string; email: string; materialenoter: string; saelger_id: string | null;
   kontaktpersoner: { navn: string; telefon: string; email: string; hovedkontakt: boolean }[] };
-type Forslag = { trin_id: string; navn: string; procent: number; antal: number; gyldig_fra: string };
 type Beregning = { netto: number; brutto: number; samlet_rabat: number; andel_af_side: number; kvantum_navn: string | null; kunde_rabat: number };
 
 const idag = () => new Date().toISOString().slice(0, 10);
@@ -170,23 +170,10 @@ export default function Aftale() {
       setNavne(new Map(((data ?? []) as { id: string; fulde_navn: string; initialer: string }[]).map((x) => [x.id, x.fulde_navn || x.initialer]))));
   }, [hentNoterNu]);
 
-  // Efter gem: har kunden en rabataftale? Ellers spørg, eller sæt et flag.
+  // Efter gem: giver aftalerne kunden en (højere) rabat? Spørg, eller sæt et flag.
   async function tjekRabat(aid: string) {
-    if (!seSalg) return;
-    const { data } = await supabase.rpc("foreslaa_rabattrin", { p_aftale_id: aid });
-    const f = ((data ?? []) as Forslag[])[0];
-    if (!f) return;
-    const { data: aabne } = await supabase.from("aftale_noter").select("id").eq("aftale_id", aid).eq("type", "flag").eq("loest", false).eq("overskrift", "Kunden har ingen rabataftale");
-    if ((aabne ?? []).length) return;
-    const grundlag = f.antal == null ? "Aftalen er løbende hver uge" : `Aftalen giver ${f.antal} ${f.antal === 1 ? "annonce" : "annoncer"} i perioden`;
-    const ja = window.confirm(`Kunden har ingen rabataftale.\n\n${grundlag}, så kunden kan få "${f.navn}" (${String(f.procent).replace(".", ",")} %) fra ${datoKort(f.gyldig_fra).replace(/\.$/, "")}.\n\nVil du give kunden den rabat nu?\n\nTryk Annuller for at sætte et flag i stedet.`);
-    if (ja) {
-      await supabase.from("kunde_rabatter").insert({ kunde_id: kunde!.id, trin_id: f.trin_id, gyldig_fra: f.gyldig_fra, betegnelse: f.navn });
-      setBoksNr((n) => n + 1);
-    } else {
-      await supabase.from("aftale_noter").insert({ aftale_id: aid, type: "flag", overskrift: "Kunden har ingen rabataftale",
-        tekst: `${grundlag}. Forslag: ${f.navn} (${String(f.procent).replace(".", ",")} %).` });
-    }
+    if (!seSalg || !kunde) return;
+    if (await tjekRabatFaelles(aid, kunde.id)) setBoksNr((n) => n + 1);
   }
 
   async function sletAftale() {
