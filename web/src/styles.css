@@ -854,3 +854,48 @@ button.btn-lille { background: none; font: inherit; font-size: 0.85rem; font-wei
 .sidetal span { display: inline-flex; align-items: center; gap: 0.2rem; }
 .sidetal i { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 2px; border: 1px solid var(--line); }
 @media (max-width: 899px) { .byt-knap { display: none; } }
+
+/* Alle sider foldet sammen: en smal stribe, siderne ¾ og kurvene ¼ */
+.avis-oversigt summary { display: flex; align-items: center; gap: 0.4rem; }
+.avis-oversigt .fold-knap { margin-left: auto; font-size: 1rem; padding: 0 0.3rem; }
+.avis-spalter.oversigt-sammen { grid-template-columns: 2.2rem minmax(0, 3fr) minmax(0, 1fr); }
+.avis-spalter.oversigt-sammen.byttet { grid-template-columns: 2.2rem minmax(0, 1fr) minmax(0, 3fr); }
+.oversigt-stribe { width: 2.2rem; min-height: 12rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: inherit; cursor: pointer; font: inherit; font-size: 0.85rem; padding: 0.5rem 0; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+.oversigt-stribe span { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 600; }
+.oversigt-stribe:hover { background: var(--soft-accent); }
+@media (max-width: 1299px) {
+  .avis-spalter.oversigt-sammen { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .avis-spalter.oversigt-sammen.byttet { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .oversigt-stribe { width: 100%; min-height: 0; flex-direction: row; justify-content: center; }
+  .oversigt-stribe span { writing-mode: horizontal-tb; transform: none; }
+}
+@media (max-width: 899px) { .avis-spalter.oversigt-sammen, .avis-spalter.oversigt-sammen.byttet { grid-template-columns: 1fr; } }
+
+/* Faner i tekstens kort */
+.faner button { background: none; border: 0; padding: 0.4rem 0; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.faner button.aktiv { color: var(--ink); border-bottom: 2px solid var(--accent); }
+/* Flag, kommentarer og advarsler */
+.flagkommentarer { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.8rem; }
+.flagkommentarer textarea { width: 100%; font: inherit; padding: 0.4rem 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: inherit; }
+.advarsel-liste, .flagliste, .kommentarliste { list-style: none; margin: 0; padding: 0; }
+.flagliste li { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: baseline; padding: 0.3rem 0.45rem; border-left: 3px solid var(--accent); background: var(--soft-accent); border-radius: 4px; margin-bottom: 0.25rem; }
+.flagliste li .btn-lille { margin-left: auto; }
+.flag-ikon { color: var(--accent); }
+.kommentarliste li { padding: 0.3rem 0; border-bottom: 1px solid var(--line); }
+.kommentarliste li:last-child { border-bottom: 0; }
+.direkte-valg { display: flex; flex-direction: column; gap: 0.3rem; }
+.tekstlog { width: 100%; border-collapse: collapse; }
+.tekstlog th, .tekstlog td { text-align: left; padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tekstlog .nowrap { white-space: nowrap; }
+.status-taelling { list-style: none; margin: 0.4rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; }
+.status-prik { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; }
+/* Til hjemmesiden (CMS) i topbjælken */
+.cms-knap { display: inline-flex; align-items: center; gap: 0.4rem; color: inherit; text-decoration: none; font-size: 0.9rem; font-weight: 600; margin-right: 0.6rem; padding: 0.2rem 0.4rem; border-radius: 6px; }
+.cms-knap:hover { background: var(--soft-accent); }
+.logo-plade.lille { padding: 0.15rem 0.35rem; }
+.logo-plade.lille img { height: 0.95rem; }
+/* Den store advarsel dagen før avisen */
+.tirsdagsbjaelke { background: #b42318; color: #fff; padding: 0.8rem 1.2rem; font-size: 1rem; }
+.tirsdagsbjaelke .tirsdag-titel { font-size: 1.15rem; font-weight: 700; }
+.tirsdagsbjaelke ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.tirsdagsbjaelke .btn-link { color: #fff; text-decoration: underline; font-weight: 600; padding: 0; }

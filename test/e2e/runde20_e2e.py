@@ -48,7 +48,7 @@ with sync_playwright() as p:
     tjek("Serien er delt" in adv(raekke(t, "Havnen, fakta")), "Advarsel: serien er delt over to uger")
     # Tekstkort: serien og fjern fra serien
     raekke(t, "Havnen, fakta").locator("button:has-text('Åbn')").click(); t.wait_for_timeout(500)
-    tjek(t.locator("[data-testid=serie] li").count() == 2 and t.locator(".tekstkort .advarsel-boks", has_text="Serien er delt").count() == 1, "Kortet viser serien og advarslen")
+    tjek(t.locator("[data-testid=serie] li").count() == 2 and t.locator(".tekstkort [data-testid=flag-kommentarer] li", has_text="Serien er delt").count() == 1, "Kortet viser serien og advarslen")
     t.click(".tekstkort button:has-text('Fjern fra serien')"); t.wait_for_timeout(1500)
     tjek(sql("select coalesce(hoved_id::text,'') || coalesce(bogstav,'') from tekster where titel = 'Havnen, fakta'") == "" and sql("select coalesce(bogstav,'') from tekster where titel = 'Havnen'") == "", "Fjern fra serien: ingen bogstaver tilbage")
     t.keyboard.press("Escape")

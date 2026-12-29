@@ -1,0 +1,91 @@
+# Ende-til-ende-test: Alle sider kan foldes sammen, Dashboard og Til hjemmesiden i toppen, ingen Plan i Byline,
+# kommentarer og flag på tekster, Mine flag og Tekster i næste avis på dashboardet, log pr. tekst, den røde bjælke dagen før avisen.
+exec(open('/home/claude/deskflow/test/e2e/kunder_e2e.py').read().split("with sync_playwright() as p:")[0])
+from playwright.sync_api import sync_playwright
+import datetime as dt
+from zoneinfo import ZoneInfo
+U = "http://localhost:4173"
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+    t = ctx(b, THOMAS, "thomas@dragoernyt.dk", w=1680, h=1000).new_page()
+    sql("update indstillinger set vaerdi = vaerdi || '{\"cms_url\": \"https://www.dragoernyt.dk/admin\"}' where noegle = 'byline'")
+    uge1 = sql("select id from udgaver where udgivelsesdato = '2027-01-06'")
+    pub = sql("select id from publikationer where kode = 'dragoer-nyt'")
+    tid = sql(f"insert into tekster (publikation_id, titel, udgave_id, journalist_id, status, broedtekst_cm) values ('{pub}', 'Flagtekst', '{uge1}', '{LISE}', 'redaktoer', 60) returning id").splitlines()[0]
+    # Avisen: fold Alle sider sammen
+    t.goto(f"{U}/avisen?uge=2027-01-06"); t.wait_for_timeout(2500)
+    w1 = t.locator(".avis-sider").bounding_box()["width"]
+    t.click("button[aria-label='Fold Alle sider sammen']"); t.wait_for_timeout(300)
+    w2 = t.locator(".avis-sider").bounding_box()["width"]; ob = t.locator(".avis-oversigt-spalte").bounding_box()
+    tjek(ob["width"] < 50 and w2 > w1 * 1.15, f"Alle sider foldes sammen til en stribe, og siderne får mere plads ({round(w1)} → {round(w2)})")
+    t.reload(); t.wait_for_timeout(2500)
+    tjek(t.locator(".oversigt-stribe").count() == 1, "Valget huskes")
+    t.screenshot(path="/tmp/shots/r23-sammen.png")
+    t.click("button[aria-label='Fold Alle sider ud']"); t.wait_for_timeout(300)
+    tjek(t.locator("[data-testid=avis-oversigt]").count() == 1, "Stribe → folder ud igen")
+    # Topbjælken
+    tjek(t.locator(".hovedmenu a", has_text="Dashboard").count() == 1, "Dashboard i topmenuen")
+    k = t.locator("[data-testid=cms-knap]")
+    tjek(k.count() == 1 and k.get_attribute("href") == "https://www.dragoernyt.dk/admin" and "Til hjemmesiden" in k.inner_text() and k.locator("img").count() == 1, "Til hjemmesiden med logo åbner CMS'et")
+    t.click(".hovedmenu a:has-text('Dashboard')"); t.wait_for_timeout(1500)
+    tjek(t.url.rstrip("/") == U, "Dashboard fører til forsiden")
+    # Byline: ingen Plan
+    t.goto(f"{U}/byline?avis={uge1}"); t.wait_for_timeout(2000)
+    tjek(t.locator("a:has-text('Plan')").count() == 0, "Plan er fjernet fra Byline")
+    # Kommentar i kortet → flag til journalisten (Lise)
+    r = t.locator("tr[data-tekst]", has=t.locator("input[value='Flagtekst']"))
+    r.locator("button:has-text('Åbn')").click(); t.wait_for_timeout(600)
+    kort = t.locator(".tekstkort")
+    tjek(kort.locator("[data-testid=flag-kommentarer]").count() == 1 and kort.locator("input[aria-label=Kommentar]").count() == 0, "Kortet har boksen Flag, kommentarer og advarsler (feltet Kommentar er væk)")
+    kort.locator("textarea[aria-label='Ny kommentar']").fill("Husk citatet fra borgmesteren")
+    kort.locator("button:has-text('Send kommentar')").click(); t.wait_for_timeout(1000)
+    tjek(kort.locator("[data-testid=kommentarer]", has_text="Husk citatet").count() == 1, "Kommentaren står i tråden")
+    tjek(sql(f"select count(*) from tekst_flag where tekst_id = '{tid}' and modtager_id = '{LISE}' and loest is null") == "1", "Journalisten (Lise) får et flag")
+    # Direkte kommentar med flag til Layoutere
+    kort.locator("textarea[aria-label='Ny kommentar']").fill("Billedet skal være stort")
+    kort.locator("label:has-text('Direkte kommentar') input").check()
+    kort.locator(".direkte-valg button:has-text('Layoutere')").click()
+    kort.locator("button:has-text('Send med flag')").click(); t.wait_for_timeout(1000)
+    tjek(sql(f"select count(*) from tekst_flag where tekst_id = '{tid}' and modtager_rolle = 'layouter' and loest is null") == "1", "Direkte kommentar giver ét flag til Layoutere")
+    tjek(kort.locator("[data-testid=aabne-flag] li").count() == 2, "Kortet viser de to åbne flag")
+    kort.locator("button:has-text('Luk')").first.click(); t.wait_for_timeout(500)
+    tjek(r.locator("input[aria-label=Kommentar]").input_value() == "Billedet skal være stort", "Byline-tabellen viser den nyeste kommentar")
+    # Lise: dashboardet
+    l = ctx(b, LISE, "lise@dragoernyt.dk", w=1400, h=1000).new_page()
+    l.goto(f"{U}/"); l.wait_for_timeout(2500)
+    mf = l.locator("[data-testid=mine-flag] li")
+    tjek(mf.count() == 2, f"Lise ser to flag under Mine flag ({mf.count()})")
+    tjek(l.locator("[data-testid=tekster-naeste-avis]").count() == 1, "Boksen Tekster i næste avis")
+    l.screenshot(path="/tmp/shots/r23-dashboard.png", full_page=True)
+    mf.filter(has_text="Husk citatet").locator("button:has-text('Løst')").click(); l.wait_for_timeout(1000)
+    tjek(l.locator("[data-testid=mine-flag] li").count() == 1, "Løst fjerner flaget")
+    mf.first.locator("button.btn-link").click(); l.wait_for_timeout(1200)
+    lk = l.locator(".tekstkort")
+    tjek(lk.count() == 1 and lk.locator("h2").text_content() == "Flagtekst", "Lise åbner teksten fra dashboardet")
+    lk.locator("[data-testid=aabne-flag] button:has-text('Løst')").click(); l.wait_for_timeout(1000)
+    tjek(sql(f"select count(*) from tekst_flag where tekst_id = '{tid}' and loest is null") == "0" and sql(f"select loest_af from tekst_flag where modtager_rolle = 'layouter' and tekst_id = '{tid}'") == LISE, "Lise løser rolleflaget i kortet")
+    lk.locator("select").nth(1).select_option("korrektur"); l.wait_for_timeout(1000)
+    lk.locator("button[role=tab]:has-text('Log')").click(); l.wait_for_timeout(1000)
+    log = lk.locator("[data-testid=tekst-log]").inner_text()
+    tjek("Husk citatet" in log and "flag til Layouter" in log and "Løste flaget" in log and "Status: Redaktør → Korrektur" in log, "Loggen viser kommentarer, løste flag og ændringer")
+    tjek("Lise" in log and "Thomas" in log, "Loggen viser hvem")
+    l.screenshot(path="/tmp/shots/r23-log.png")
+    # Den røde bjælke dagen før avisen (fra kl. 7)
+    imorgen = (dt.datetime.now(ZoneInfo("Europe/Copenhagen")) + dt.timedelta(days=1)).date().isoformat()
+    efter7 = dt.datetime.now(ZoneInfo("Europe/Copenhagen")).hour >= 7
+    sql(f"insert into udgaver (publikation_id, udgivelsesdato) values ('{pub}', '{imorgen}') on conflict do nothing")
+    um = sql(f"select id from udgaver where publikation_id = '{pub}' and udgivelsesdato = '{imorgen}'")
+    t2 = sql(f"insert into tekster (publikation_id, titel, udgave_id, journalist_id) values ('{pub}', 'Glemt flag', '{um}', '{LISE}') returning id").splitlines()[0]
+    sql(f"insert into tekst_flag (tekst_id, modtager_id) values ('{t2}', '{LISE}')")
+    l.goto(f"{U}/byline"); l.wait_for_timeout(2500)
+    bj = l.locator("[data-testid=tirsdagsbjaelke]")
+    tjek((bj.count() == 1 and "Glemt flag" in bj.inner_text()) == efter7, f"Rød bjælke dagen før avisen fra kl. 7 (efter 7: {efter7})")
+    if efter7:
+        l.screenshot(path="/tmp/shots/r23-bjaelke.png")
+        t.goto(f"{U}/"); t.wait_for_timeout(2500)
+        tjek(t.locator("[data-testid=tirsdagsbjaelke]", has_text="Glemt flag").count() == 1, "Redaktøren ser også bjælken")
+        sql(f"update tekst_flag set loest = now() where tekst_id = '{t2}'")
+        l.reload(); l.wait_for_timeout(2500)
+        tjek(l.locator("[data-testid=tirsdagsbjaelke]").count() == 0, "Bjælken forsvinder, når flaget er løst")
+    b.close()
+print("FEJL:", fejl or "ingen")

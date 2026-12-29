@@ -6,6 +6,9 @@ import { deskflowEnv, supabase } from "./supabase";
 import OpdateringsBjaelke from "./OpdateringsBjaelke";
 import { useTema } from "./tema";
 import { INDSTILLINGER_MENU, MENU, type MenuPunkt } from "./menu";
+import { STUDIO_ROLLER } from "./me";
+import { hentIndstillinger } from "./byline/plads";
+import TirsdagsBjaelke from "./byline/TirsdagsBjaelke";
 
 export default function Layout() {
   const { session } = useAuth();
@@ -17,6 +20,9 @@ export default function Layout() {
   const skiftTema = () => tema.saet(tema.aktivt === "lys" ? "moerk" : "lys");
   const navn = profil?.fulde_navn || (session ? displayName(session) : "");
   const bar = useRef<HTMLElement>(null);
+  const intern = har(...STUDIO_ROLLER);
+  const [cmsUrl, setCmsUrl] = useState("");
+  useEffect(() => { if (intern) hentIndstillinger().then((i) => setCmsUrl(i.cms_url)); }, [intern]);
 
   // Luk menuerne, når man har valgt en side, ved klik udenfor og ved Escape
   useEffect(() => { setMobil(false); setAaben(null); }, [pathname]);
@@ -57,6 +63,7 @@ export default function Layout() {
         </Link>
         {deskflowEnv !== "prod" && <span className="env-badge">{deskflowEnv.toUpperCase()}</span>}
         <nav className="hovedmenu kun-stor" aria-label="Hovedmenu">
+          <NavLink to="/" end className="menulink">Dashboard</NavLink>
           {grupper.map((g) => g.til
             ? <NavLink key={g.id} to={g.til} className="menulink">{g.navn}</NavLink>
             : <Dropdown key={g.id} id={g.id} titel={<>{g.navn} <span className="pil">▾</span></>} punkter={g.synlige} />)}
@@ -65,6 +72,11 @@ export default function Layout() {
         <button className="tema-knap" onClick={skiftTema} aria-label={tema.aktivt === "lys" ? "Skift til mørkt" : "Skift til lyst"} data-tip={tema.aktivt === "lys" ? "Skift til mørkt" : "Skift til lyst"}>
           {tema.aktivt === "lys" ? "☾" : "☀"}
         </button>
+        {intern && cmsUrl && (
+          <a className="cms-knap kun-stor" href={cmsUrl} target="_blank" rel="noopener" data-testid="cms-knap" title="Åbn CMS'et på dragoernyt.dk">
+            <span className="logo-plade lille"><img src="/logo-dragoer-nyt.svg" alt="" /></span><span>Til hjemmesiden</span>
+          </a>
+        )}
         <nav className="hovedmenu kun-stor" aria-label="Personlig menu">
           <Dropdown id="bruger" titel={<>{navn} <span className="pil">▾</span></>} punkter={personlig} klasse="brugermenu" hoejre />
           {indst.length > 0 && <Dropdown id="indst" titel="⚙" punkter={indst} klasse="tandhjul" hoejre aria="Indstillinger, administration og log" />}
@@ -75,7 +87,8 @@ export default function Layout() {
       </header>
       {mobil && (
         <nav className="mobilmenu kun-mobil">
-          <NavLink to="/" end>Forside</NavLink>
+          <NavLink to="/" end>Dashboard</NavLink>
+          {intern && cmsUrl && <a href={cmsUrl} target="_blank" rel="noopener">Til hjemmesiden (CMS) ↗</a>}
           {grupper.map((g) => g.til ? <NavLink key={g.id} to={g.til}>{g.navn}</NavLink> : (
             <div key={g.id} className="mobilgruppe"><div className="mobilgruppe-titel">{g.navn}</div>
               {g.synlige.map((p) => <NavLink key={p.til} to={p.til}>{p.navn}</NavLink>)}</div>
@@ -88,6 +101,7 @@ export default function Layout() {
         </nav>
       )}
       <OpdateringsBjaelke />
+      {intern && <TirsdagsBjaelke />}
       <main className="content">
         <Outlet />
       </main>

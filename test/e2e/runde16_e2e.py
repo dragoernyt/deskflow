@@ -32,6 +32,6 @@ with sync_playwright() as p:
     # Mobil
     mob = ctx(b, THOMAS, "thomas@dragoernyt.dk", w=390, h=844, mobile=True).new_page()
     mob.goto(f"{U}/"); mob.wait_for_timeout(2000)
-    tjek(mob.locator(".topbar .logo-plade img").is_visible() and mob.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "Mobil: logoet vises uden vandret rulning")
+    tjek(mob.locator(".topbar .brand .logo-plade img").is_visible() and mob.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "Mobil: logoet vises uden vandret rulning")
     mob.screenshot(path="/tmp/shots/r16-mobil.png", clip={"x": 0, "y": 0, "width": 390, "height": 70})
     b.close()

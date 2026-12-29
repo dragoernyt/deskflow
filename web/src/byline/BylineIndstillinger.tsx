@@ -1,4 +1,4 @@
-// Indstillinger → Byline: avishovedet på side 1 (spalte-cm) og links til Plan og CMS.
+// Indstillinger → Byline: avishovedet på side 1 (spalte-cm) og linket til CMS. Linket står også i topbjælken ("Til hjemmesiden").
 import { useEffect, useState } from "react";
 import { supabase } from "../supabase";
 import { hentIndstillinger } from "./plads";
@@ -22,7 +22,6 @@ export default function BylineIndstillinger() {
           <input type="number" min={0} step={0.1} value={v.avishoved_cm} onChange={(e) => ret({ avishoved_cm: Number(e.target.value) })} />
         </label>
         <p className="muted small">Trækkes fra pladsen til tekst på side 1. I ugearket var side 1 på 374,4 cm, altså 38,4 cm mindre end de andre sider.</p>
-        <label>Link til Plan<input value={v.plan_url} onChange={(e) => ret({ plan_url: e.target.value })} /></label>
         <label>Link til CMS'et<input value={v.cms_url} onChange={(e) => ret({ cms_url: e.target.value })} /></label>
         <div className="row"><button className="btn btn-inline" onClick={gem}>Gem</button>{besked && <span className="small muted">{besked}</span>}</div>
       </div>

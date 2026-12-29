@@ -120,6 +120,15 @@ export default function Byline() {
     if (ude) setBesked({ tekst: ny.udgave_id ? `"${ny.titel || "Teksten"}" er flyttet til uge ${isoUge(udgave(ny.udgave_id)?.udgivelsesdato ?? "")}.` : `"${ny.titel || "Teksten"}" ligger nu i tekstbanken uden avis.` });
   }
 
+  // Kommentarfeltet i tabellen skriver en ny kommentar i tekstens tråd (giver flag til de involverede)
+  async function kommenter(id: string, v: string) {
+    const gl = tekster?.find((t) => t.id === id)?.kommentar ?? "";
+    if (!v.trim() || v.trim() === gl.trim()) return;
+    const { error } = await supabase.from("tekst_kommentarer").insert({ tekst_id: id, tekst: v.trim() });
+    if (error) { setBesked({ tekst: "Kommentaren kunne ikke gemmes.", fejl: true }); return; }
+    setTekster((l) => l?.map((t) => (t.id === id ? { ...t, kommentar: v.trim() } : t)) ?? l);
+  }
+
   async function ny() {
     if (!pub) return;
     const avis = visning === "bank" ? null : valgtId ?? naesteId;
@@ -185,7 +194,6 @@ export default function Byline() {
       <div className="row wrap">
         <h1 style={{ margin: 0 }}>Byline</h1>
         <div className="spacer" />
-        {ind?.plan_url && <a className="btn-link" href={ind.plan_url} target="_blank" rel="noopener">Plan ↗</a>}
         {ind?.cms_url && <a className="btn-link" href={ind.cms_url} target="_blank" rel="noopener">CMS ↗</a>}
         <button type="button" className="btn btn-inline" onClick={ny} disabled={!pub}>+ Ny tekst</button>
       </div>
@@ -258,7 +266,7 @@ export default function Byline() {
                     <td data-label="Estimeret" className="r muted">{cm(estimeret(t))}</td>
                     <td data-label="Rigtig" className="r"><Felt tal navn="Rigtig cm" vaerdi={t.rigtig_cm} onGem={(v) => gem(t.id, { rigtig_cm: tal(v) })} /></td>
                     <td data-label="Vent" className="c"><input type="checkbox" checked={t.vent} onChange={(e) => gem(t.id, { vent: e.target.checked })} aria-label="Vent" /></td>
-                    <td data-label="Kommentar"><Felt vaerdi={t.kommentar} navn="Kommentar" bred onGem={(v) => gem(t.id, { kommentar: v })} /></td>
+                    <td data-label="Kommentar"><Felt vaerdi={t.kommentar} navn="Kommentar" bred onGem={(v) => kommenter(t.id, v)} /></td>
                     <td className="kort-handling nowrap">
                       {t.cms_url && <a className="btn-link" href={t.cms_url} target="_blank" rel="noopener" title="Åbn teksten i CMS'et">CMS ↗</a>}
                       {!t.hoved_id && <button type="button" className="btn-link" onClick={() => nySerietekst(t)} title="Ny B-, C- … tekst, der hører til denne" aria-label={`Ny tekst i serien til ${t.titel || "teksten"}`}>+ {nyBogstav(t)}</button>}
@@ -299,7 +307,7 @@ export default function Byline() {
         <TekstKort tekst={kort} folk={folk} udgaver={udgaver} antalSider={antalSider} serie={alleKendte().filter((x) => x.id === (kort.hoved_id ?? kort.id) || x.hoved_id === (kort.hoved_id ?? kort.id))}
           advarsler={advarsler(kort, alleKendte(), detSkerFor(kort.udgave_id))}
           onGem={(f) => gem(kort.id, f)} onAvis={(til) => skiftAvis(kort, til)} onNySerie={() => nySerietekst(kort)} onFjernSerie={() => fjernFraSerie(kort)}
-          onSlet={() => slet(kort.id)} onLuk={() => setKortId(null)} onAabn={(id) => setKortId(id)} />
+          onSlet={() => slet(kort.id)} onLuk={() => setKortId(null)} onAabn={(id) => setKortId(id)} onAendret={hent} />
       )}
       {flytSerie && (
         <div className="dialog-baggrund">

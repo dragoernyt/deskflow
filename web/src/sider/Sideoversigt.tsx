@@ -110,6 +110,7 @@ const scm = (mm: number) => (mm / 10).toLocaleString("da-DK", { maximumFractionD
 
 const BYT_NOEGLE = "deskflow.avisen.byt";
 const FOERST_NOEGLE = "deskflow.avisen.oversigt";
+const SAMMEN_NOEGLE = "deskflow.avisen.oversigt.sammen";
 const laesByt = () => { try { return localStorage.getItem(BYT_NOEGLE) === "1"; } catch { return false; } };
 
 export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onAendret, genindlaes = 0, avisLayout = false }: { udgaver: Udgave[]; placeringer: Placering[]; onAendret?: () => void; genindlaes?: number; avisLayout?: boolean }) {
@@ -132,6 +133,8 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
   const kanRetteSider = har("administrator", "redaktor", "layouter");
   const [visOpsaet, setVisOpsaet] = useState(false);
   const [byt, setByt] = useState(laesByt);
+  const [sammen, setSammen] = useState(() => { try { return localStorage.getItem(SAMMEN_NOEGLE) === "1"; } catch { return false; } });
+  const foldOversigt = (v: boolean) => { setSammen(v); try { localStorage.setItem(SAMMEN_NOEGLE, v ? "1" : "0"); } catch { /* ingen lager */ } };
   const [aabenTekst, setAabenTekst] = useState<string | null>(null);
   const [fremhaev, setFremhaev] = useState<number | null>(null);
   const [aabneSider, setAabneSider] = useState<Set<number>>(new Set());
@@ -502,7 +505,7 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
         const alleAabne = aabneSider.size === antal;
         const oversigtEl = (
           <details className="avis-oversigt small" open={startAaben} data-testid="avis-oversigt">
-            <summary><b>Alle sider</b></summary>
+            <summary><b>Alle sider</b><button type="button" className="btn-link fold-knap" onClick={(e) => { e.preventDefault(); foldOversigt(true); }} aria-label="Fold Alle sider sammen" title="Fold sammen, så siderne får mere plads">«</button></summary>
             <div className="oversigt-top">
               <div className="segment" role="group" aria-label="Øverst">
                 <button type="button" className={tekstFoerst ? "aktiv" : ""} aria-pressed={tekstFoerst} onClick={() => skiftFoerst(true)}>Tekster først</button>
@@ -549,8 +552,10 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
           </details>
         );
         return (
-          <div className={`avis-spalter ${byt ? "byttet" : ""}`} data-testid="avis-spalter">
-            <aside className="avis-oversigt-spalte" aria-label="Gennemgang af alle sider">{oversigtEl}</aside>
+          <div className={`avis-spalter ${byt ? "byttet" : ""} ${sammen ? "oversigt-sammen" : ""}`} data-testid="avis-spalter">
+            <aside className="avis-oversigt-spalte" aria-label="Gennemgang af alle sider">
+              {sammen ? <button type="button" className="oversigt-stribe" onClick={() => foldOversigt(false)} aria-label="Fold Alle sider ud" title="Vis Alle sider">» <span>Alle sider</span></button> : oversigtEl}
+            </aside>
             <div className="avis-sider">{listeEl}</div>
             <aside className="avis-panel" aria-label="Annoncer og tekster uden side">{kurvEl}{tekstkurvEl}</aside>
           </div>

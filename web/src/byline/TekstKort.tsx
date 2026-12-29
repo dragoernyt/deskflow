@@ -6,18 +6,20 @@ import { BILLEDFORMATER, RUBRIKSTOERRELSER, billedeCm, rubrik, underrubrik } fro
 import { KATEGORIER, STATUSSER, brugtCm, cm, estimeret, statusNavn, tekstnr, type Tekst } from "./typer";
 import type { Udgave } from "./plads";
 import { Felt } from "./Felt";
+import { Kommentarer, TekstLog } from "./Kommentarer";
 
 type Person = { id: string; fulde_navn: string; initialer: string };
 const tal = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", ".")));
 
-export default function TekstKort({ tekst: t, folk, udgaver, antalSider, serie, advarsler, onGem, onAvis, onNySerie, onFjernSerie, onSlet, onLuk, onAabn }: {
+export default function TekstKort({ tekst: t, folk, udgaver, antalSider, serie, advarsler, onGem, onAvis, onNySerie, onFjernSerie, onSlet, onLuk, onAabn, onAendret }: {
   tekst: Tekst; folk: Person[]; udgaver: Udgave[]; antalSider: (id: string | null) => number; serie: Tekst[]; advarsler: string[];
   onGem: (f: Partial<Tekst>) => void; onAvis: (til: string | null) => void; onNySerie: () => void; onFjernSerie: () => void;
-  onSlet: () => void; onLuk: () => void; onAabn: (id: string) => void;
+  onSlet: () => void; onLuk: () => void; onAabn: (id: string) => void; onAendret?: () => void;
 }) {
   const [billeder, setBilleder] = useState<{ format: string; spalter: number }[]>([]);
   const [rub, setRub] = useState({ spalter: 4, anslag: 0, pkt: 34, trompet: false, under: 0 });
   const [slet, setSlet] = useState(false);
+  const [fane, setFane] = useState<"tekst" | "log">("tekst");
   const u = udgaver.find((x) => x.id === t.udgave_id);
   const billedSum = billeder.reduce((s, b) => s + billedeCm(b.format, b.spalter), 0);
   const r = rubrik(rub.anslag, rub.spalter, rub.pkt, rub.trompet);
@@ -32,7 +34,12 @@ export default function TekstKort({ tekst: t, folk, udgaver, antalSider, serie, 
           {u ? <>Uge {isoUge(u.udgivelsesdato)} · nr. {tekstnr(t.nummer, isoUge(u.udgivelsesdato), t.bogstav)}</> : "I tekstbanken uden avis"}
           {t.saet_op_som && <> · <span className="maerke">Sat op som {t.saet_op_som}</span></>} · ændret {tidspunkt(t.opdateret)}
         </p>
-        {advarsler.map((a) => <p key={a} className="advarsel-boks small">⚠ {a}</p>)}
+        <div className="faner small" role="tablist">
+          <button type="button" role="tab" aria-selected={fane === "tekst"} className={fane === "tekst" ? "aktiv" : ""} onClick={() => setFane("tekst")}>Tekst</button>
+          <button type="button" role="tab" aria-selected={fane === "log"} className={fane === "log" ? "aktiv" : ""} onClick={() => setFane("log")}>Log</button>
+        </div>
+        {fane === "log" ? <TekstLog key={t.opdateret} tekstId={t.id} folk={folk} udgaver={udgaver} /> : <>
+        <Kommentarer tekstId={t.id} advarsler={advarsler} folk={folk} onAendret={onAendret} />
         <div className="form-gitter">
           <label className="bred">Titel<Felt vaerdi={t.titel} navn="Titel" bred onGem={(v) => onGem({ titel: v })} /></label>
           <label>Journalist
@@ -72,7 +79,6 @@ export default function TekstKort({ tekst: t, folk, udgaver, antalSider, serie, 
           <label>Andet (cm)<Felt tal navn="Andet cm" vaerdi={t.andet_cm} onGem={(v) => onGem({ andet_cm: tal(v) })} /></label>
           <label>Estimeret (cm)<input value={cm(estimeret(t))} readOnly className="celle-felt tal" /></label>
           <label>Rigtig (cm)<Felt tal navn="Rigtig cm" vaerdi={t.rigtig_cm} onGem={(v) => onGem({ rigtig_cm: tal(v) })} /></label>
-          <label className="bred">Kommentar<Felt vaerdi={t.kommentar} navn="Kommentar" bred onGem={(v) => onGem({ kommentar: v })} /></label>
         </div>
 
         <div className="beregner small" data-testid="serie">
@@ -142,6 +148,7 @@ export default function TekstKort({ tekst: t, folk, udgaver, antalSider, serie, 
           {!slet ? <button type="button" className="btn-lille fare" onClick={() => setSlet(true)}>Slet tekst</button>
             : <><span className="small">Er du sikker? Teksten slettes helt.</span><button type="button" className="btn-lille fare" onClick={onSlet}>Ja, slet</button><button type="button" className="btn-link" onClick={() => setSlet(false)}>Annullér</button></>}
         </div>
+        </>}
       </div>
     </div>
   );

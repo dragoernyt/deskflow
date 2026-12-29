@@ -8,7 +8,7 @@ import SomeFlag from "../online/SomeFlag";
 import VarslingsFlag from "../prisaendring/VarslingsFlag";
 import SovendeFlag from "../sovende/SovendeFlag";
 import { BackupBoks, BackupFlag } from "../dashboard/Backup";
-import { IkkeKlarFlag, MineTekster } from "../byline/Bokse";
+import { IkkeKlarFlag, MineFlag, MineTekster, TeksterNaesteAvis } from "../byline/Bokse";
 import { Genveje, MinArbejdstid, MinePaamindelser, NaesteAvis, OmsaetningBoks, OnlineSnart, UgensAnnoncer } from "../dashboard/Bokse";
 
 type Spalte = "bred" | "smal";
@@ -27,11 +27,15 @@ const BOKSE: BoksDef[] = [
   { id: "flag_sovende", navn: "Sovende kunder", roller: KUNDE_ROLLER, standard: "smal", indhold: () => <SovendeFlag />, egenRamme: true, beskrivelse: "Kunder, der er blevet sovende" },
   { id: "flag_varsling", navn: "Prisændring: mangler varsling", roller: ["administrator", "saelger", "redaktor"], standard: "smal", indhold: () => <VarslingsFlag />, egenRamme: true, beskrivelse: "Kunder, der skal varsles" },
   { id: "flag_some", navn: "SoMe-flag", roller: ["moderator", "administrator"], standard: "bred", indhold: () => <SomeFlag link />, egenRamme: true, beskrivelse: "Rettigheder, der udløber, og pakker, der er brugt" },
+  { id: "mine_flag", navn: "Mine flag", roller: STUDIO_ROLLER, standard: "bred", indhold: () => <MineFlag />, beskrivelse: "Kommentarer og flag til dig på tekster" },
+  { id: "tekster_naeste", navn: "Tekster i næste avis", roller: STUDIO_ROLLER, standard: "smal", indhold: () => <TeksterNaesteAvis />, beskrivelse: "Antal tekster pr. status og hvor meget tekst der mangler" },
   { id: "mine_tekster", navn: "Mine tekster", roller: STUDIO_ROLLER, standard: "smal", indhold: () => <MineTekster />, beskrivelse: "Dine tekster i Byline, der ikke er klar til tryk" },
   { id: "backup", navn: "Backup", roller: ["administrator"], standard: "smal", indhold: () => <BackupBoks />, beskrivelse: "Seneste backup og prøve-gendannelse" },
   { id: "online_snart", navn: "Onlineannoncer snart", roller: [...KUNDE_ROLLER, "ekstern_grafiker"], standard: "smal", indhold: () => <OnlineSnart />, beskrivelse: "Starter eller slutter de næste 14 dage" },
 ];
-type Opsaetning = { bokse: { id: string; spalte: Spalte }[] } | null;
+type Opsaetning = { bokse: { id: string; spalte: Spalte }[]; fravalgt?: string[] } | null;
+// Nye bokse kommer også frem hos dem, der har tilpasset forsiden (indtil de slår dem fra)
+const NYE = ["mine_flag", "tekster_naeste"];
 
 export default function Dashboard() {
   const { profil, roller, loading, error, har } = useMe();
@@ -42,9 +46,12 @@ export default function Dashboard() {
   const first = (profil?.fulde_navn || profil?.email || "").split(" ")[0];
   const mulige = BOKSE.filter((b) => b.roller === "alle" ? har(...ALLE) : har(...b.roller));
   // Standard for rollen: alle bokse, man har adgang til, i den faste rækkefølge
-  const valgte = (ops?.bokse ?? mulige.map((b) => ({ id: b.id, spalte: b.standard }))).filter((v) => mulige.some((b) => b.id === v.id));
-  const saet = (l: { id: string; spalte: Spalte }[]) => setOps({ bokse: l });
-  const slaa = (id: string, til: boolean) => saet(til ? [...valgte, { id, spalte: BOKSE.find((b) => b.id === id)!.standard }] : valgte.filter((v) => v.id !== id));
+  const fravalgt = ops?.fravalgt ?? [];
+  const nye = ops ? BOKSE.filter((b) => NYE.includes(b.id) && !ops.bokse.some((v) => v.id === b.id) && !fravalgt.includes(b.id)).map((b) => ({ id: b.id, spalte: b.standard })) : [];
+  const valgte = (ops ? [...nye, ...ops.bokse] : mulige.map((b) => ({ id: b.id, spalte: b.standard }))).filter((v) => mulige.some((b) => b.id === v.id));
+  const saet = (l: { id: string; spalte: Spalte }[], fra = fravalgt) => setOps({ bokse: l, fravalgt: fra });
+  const slaa = (id: string, til: boolean) => (til ? saet([...valgte, { id, spalte: BOKSE.find((b) => b.id === id)!.standard }], fravalgt.filter((x) => x !== id))
+    : saet(valgte.filter((v) => v.id !== id), [...fravalgt, id]));
   const skiftSpalte = (id: string) => saet(valgte.map((v) => (v.id === id ? { ...v, spalte: v.spalte === "bred" ? "smal" : "bred" } : v)));
   const flytOp = (id: string, ret: -1 | 1) => {
     const v = valgte.find((x) => x.id === id)!; const samme = valgte.filter((x) => x.spalte === v.spalte); const i = samme.indexOf(v), j = i + ret;

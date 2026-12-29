@@ -81,7 +81,7 @@ export default function TekstVindue({ id: startId, onLuk, onAendret }: { id: str
         onNySerie={async () => { const { data, error } = await supabase.rpc("ny_serietekst", { p_hoved_id: tekst.id }); if (error) setFejl("Kunne ikke lave en ny tekst i serien."); else { onAendret?.(); setId(data as string); } }}
         onFjernSerie={async () => { const { error } = await supabase.rpc("fjern_fra_serie", { p_id: tekst.id }); if (error) setFejl("Kunne ikke fjerne teksten fra serien."); efter(); }}
         onSlet={async () => { const { error } = await supabase.from("tekster").delete().eq("id", tekst.id); if (error) { setFejl("Kunne ikke slette teksten."); return; } onAendret?.(); onLuk(); }}
-        onLuk={onLuk} onAabn={setId} />
+        onLuk={onLuk} onAabn={setId} onAendret={efter} />
       {flytSerie !== undefined && (
         <div className="dialog-baggrund">
           <div className="dialog" role="dialog" aria-label="Flyt serien">
