@@ -15,6 +15,7 @@ Regler (aftalt med Thomas 29/12):
  * Sælgere, der ikke findes i Deskflow, oprettes som brugere uden login (gammel sælger).
  * Én aftale pr. ordrenummer. Uger: de uger, ordren er set i. En ordre, der står i alle læste uger fra første til
    sidste (fx årsaftaler), får alle uger imellem. Står den kun i lige eller ulige uger, får den dem.
+ * Kan køres igen: aftaler opdateres, og importerede uger lægges til eller fjernes, så de passer med uger.txt.
  * Ugerne er faktureret i annoncesystemet: prisen gemmes, og ugen faktureres aldrig fra Deskflow.
 Filen kan køres flere gange: kunder og ordrer, der allerede er importeret, springes over.
 """
@@ -63,11 +64,24 @@ def laes_uger(sti):
             _, nr, kunde, titel, sektion, sp, mm, egen, beloeb, saelger, bem = dele[:11]
             ordrer.setdefault(nr, dict(kunde=kunde, titel=titel, sektion=sektion, spalter=int(sp), mm=float(mm),
                                        egen=egen == "1", beloeb=tal(beloeb), saelger=saelger, bem=bem))
+            normaliser(ordrer[nr])
         elif dele[0] == "W":
             for nr in dele[2].split():
                 uger[nr].add(int(dele[1]))
     laeste = sorted({u for s in uger.values() for u in s})
     return ordrer, uger, laeste
+
+def normaliser(o):
+    """Deskflow kræver 1-20 spalter og en højde over 0. Opslag og omslag (over 8 spalter) lægges om til 8 spalter
+    med samme areal. Annoncer uden størrelse (0 x 0) får 1 x 10 mm og en note."""
+    o["stoerrelse_note"] = ""
+    if o["spalter"] < 1 or o["mm"] <= 0:
+        o["stoerrelse_note"] = " Størrelse: ingen i annoncesystemet (sat til 1 x 10 mm)."
+        o["spalter"], o["mm"] = 1, 10.0
+    elif o["spalter"] > 8:
+        o["stoerrelse_note"] = f" Størrelse i annoncesystemet: {o['spalter']} spalter x {o['mm']:g} mm (lagt om til 8 spalter)."
+        o["mm"] = round(o["mm"] * o["spalter"] / 8, 1)
+        o["spalter"] = 8
 
 def udvid(set_, laeste):
     """Udfyld ugerne mellem første og sidste, når ordren står i alle læste uger i perioden (hver/lige/ulige)."""
@@ -156,7 +170,7 @@ update imp_kunde set id = (select id from ny) where numre = {q(numre)} and id is
         if not numre:
             manglende.append(o["kunde"])
             numre = "ny:" + o["kunde"]
-            p(f"insert into imp_kunde values ({q(o['kunde'])}, '', {q(numre)}, null);")
+            p(f"insert into imp_kunde select {q(o['kunde'])}, '', {q(numre)}, null where not exists (select 1 from imp_kunde where numre = {q(numre)});")
             p(f"""update imp_kunde set id = coalesce((select id from public.kunder where navn = {q(o['kunde'])} limit 1), id) where numre = {q(numre)};""")
             p(f"""with ny as (insert into public.kunder (navn, saelger_id, ansvarlig_id, kommentar)
   select {q(o['kunde'])}, s.id, s.id, 'Importeret fra annoncesystem.dk 29/12 2026 (fandtes kun i annonceoverblikket).'
@@ -176,6 +190,7 @@ update imp_kunde set id = (select id from ny) where numre = {q(numre)} and id is
             note += f" Bemærkning: {bem}."
         if o["beloeb"]:
             note += f" Pris i annoncesystemet: {o['beloeb']:.2f}".replace(".", ",") + " kr. pr. uge."
+        note += o["stoerrelse_note"]
         if moenster == "valgte" and len(ugeliste) < len(laeste):
             note += " Uger: kun de uger, der er læst fra annoncesystemet."
         fra, til = onsdag(ugeliste[0]), onsdag(ugeliste[-1])
@@ -186,13 +201,27 @@ update imp_kunde set id = (select id from ny) where numre = {q(numre)} and id is
          date {q(fra.isoformat())}, date {q(til.isoformat())}, {q('hver' if moenster == 'hver' else moenster if moenster in ('lige', 'ulige') else 'valgte')},
          {o['spalter']}, {o['mm']}, (select id from public.placeringer where navn = {q(placering)} limit 1), {q(note)},
          (select id from imp_saelger where navn = {q(o['saelger'])}), {q(nr)}
-  from imp_kunde k where k.numre = {q(numre)} and k.id is not null
-  on conflict (importeret_fra) do nothing
-  returning id, spalter, hoejde_mm, placering_id)
+  from (select id from imp_kunde where numre = {q(numre)} and id is not null limit 1) k
+  on conflict (importeret_fra) do update set titel = excluded.titel, status = excluded.status, fra_dato = excluded.fra_dato,
+     til_dato = excluded.til_dato, moenster = excluded.moenster, spalter = excluded.spalter, hoejde_mm = excluded.hoejde_mm,
+     placering_id = excluded.placering_id, note = excluded.note
+  returning id, spalter, hoejde_mm, placering_id),
+uger(d) as (values {', '.join('(date ' + q(onsdag(x).isoformat()) + ')' for x in ugeliste)}),
+vaek as (
+  -- Ved en ny kørsel: importerede uger, der ikke længere står i annoncesystemet, fjernes
+  delete from public.indrykninger i using a, public.udgaver u
+   where i.aftale_id = a.id and i.udgave_id = u.id and i.importeret_beloeb is not null
+     and u.udgivelsesdato not in (select d from uger)
+  returning i.id),
+ret as (
+  update public.indrykninger i set importeret_beloeb = {o['beloeb']}
+    from a where i.aftale_id = a.id and i.importeret_beloeb is not null
+  returning i.id)
 insert into public.indrykninger (aftale_id, udgave_id, spalter, hoejde_mm, placering_id, annoncetype, status, importeret_beloeb)
 select a.id, u.id, a.spalter, a.hoejde_mm, a.placering_id, {q('gentager' if moenster != 'valgte' else 'skal_laves')}, 'kunde_godkendt', {o['beloeb']}
 from a join public.udgaver u on u.publikation_id = (select id from public.publikationer where kode = 'dragoer-nyt')
- and u.udgivelsesdato in ({', '.join('date ' + q(onsdag(x).isoformat()) for x in ugeliste)})
+ and u.udgivelsesdato in (select d from uger)
+where not exists (select 1 from public.indrykninger x where x.aftale_id = a.id and x.udgave_id = u.id)
 order by u.udgivelsesdato;""")
     p("select (select count(*) from imp_kunde where id is not null) as kunder, "
       "(select count(*) from public.aftaler where importeret_fra is not null) as aftaler, "

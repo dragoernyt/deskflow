@@ -7,9 +7,13 @@ U = "http://localhost:4173"
 FIL = "/tmp/annoncesystem_2026.sql"
 if not os.path.exists(FIL):
     print("SPRUNGET OVER: importfilen findes ikke"); raise SystemExit
-def koer():
-    r = subprocess.run(["psql", "-h", "/tmp/pg", "-p", "5433", "-U", "postgres", "-d", "e2e", "-X", "-q", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-f", FIL], capture_output=True, text=True)
+def koer(fil=FIL):
+    r = subprocess.run(["psql", "-h", "/tmp/pg", "-p", "5433", "-U", "postgres", "-d", "e2e", "-X", "-q", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-f", fil], capture_output=True, text=True)
     return r.returncode, r.stdout + r.stderr
+# Først en ældre, mindre import (kun nogle uger), så den fulde ovenpå: som på serveren
+if os.path.exists("/tmp/gammel.sql"):
+    kode, ud = koer("/tmp/gammel.sql")
+    tjek(kode == 0, "Den ældre import kører")
 kode, ud = koer()
 tjek(kode == 0, f"Importen kører uden fejl ({ud.strip().splitlines()[-3:] if ud else ''})")
 k1 = sql("select count(*) from kunder where gammelt_kundenummer <> ''"); a1 = sql("select count(*) from aftaler where importeret_fra is not null")
@@ -18,8 +22,16 @@ tjek(kode == 0 and sql("select count(*) from kunder where gammelt_kundenummer <>
 tjek(sql("select gammelt_kundenummer from kunder where navn = 'Søndre Tangvej 10-12 ApS'") == "505544686, 505544687", "Ens navn og e-mail lægges sammen, begge gamle numre gemmes")
 tjek(sql("select string_agg(fulde_navn, ',' order by fulde_navn) from profiler where gammel_saelger and not aktiv") == "Henrik Stark,Jens Munch,Peter Fugl Jensen", "Gamle sælgere oprettet uden login")
 tjek(sql("select p.fulde_navn from kunder k join profiler p on p.id = k.saelger_id where k.navn = 'Finlow VVS A/S'") == "Peter Fugl Jensen", "Kunden får sin sælger fra annoncesystemets kundekartotek")
-tjek(sql("select count(*) from indrykninger i join aftaler a on a.id = i.aftale_id where a.importeret_fra = '69326'") == "52", "Årsaftale (Café Espersen) får alle uger 1–52")
-tjek(sql("select moenster || ':' || (select count(*) from indrykninger where aftale_id = a.id) from aftaler a where importeret_fra = '69324'") == "ulige:26", "Hver anden uge (Knud Verdich) bliver ulige uger")
+tjek(sql("select count(*) from indrykninger i join aftaler a on a.id = i.aftale_id where a.importeret_fra = '69326'") == "52", "Café Espersen får de 52 uger, den står i (pause i uge 12)")
+tjek(sql("select moenster || ':' || (select count(*) from indrykninger where aftale_id = a.id) from aftaler a where importeret_fra = '69324'") == "ulige:27", "Hver anden uge (Knud Verdich) bliver ulige uger")
+tjek(sql("select count(*) from indrykninger i join aftaler a on a.id = i.aftale_id join kunder k on k.id = a.kunde_id where k.navn = 'Bella Rejser'") == "7", "Bella Rejser har alle 7 indrykninger i 2026")
+tjek(sql("select spalter || 'x' || hoejde_mm from aftaler where importeret_fra = '69463'") == "8x2048.0", "Omslag over 8 spalter lægges om til 8 spalter med samme areal")
+tjek(sql("select spalter || 'x' || hoejde_mm from aftaler where importeret_fra = '69630'") == "1x10.0", "Annonce uden størrelse får 1 x 10 mm")
+# Ugetotaler skal passe med annoncesystemet (uge 1 er 1.056 kr. højere: Mad-Huset står kun under udgave 'Alt')
+tot = {int(l.split('|')[1]): float(l.split('|')[2]) for l in open('/home/claude/import/uger.txt') if l.startswith('T|')} if os.path.exists('/home/claude/import/uger.txt') else {}
+ds = dict(r.split('|') for r in sql("select string_agg(extract(week from u.udgivelsesdato)::int || '|' || sum, ',') from (select udgave_id, sum(importeret_beloeb) from indrykninger where importeret_beloeb is not null group by 1) x join udgaver u on u.id = x.udgave_id").split(','))
+afv = [u for u in tot if abs(tot[u] + (1056 if u == 1 else 0) - float(ds.get(str(u), 0))) > 0.01]
+tjek(not tot or not afv, f"Alle ugetotaler passer med annoncesystemet (afvigelser: {afv})")
 tjek(sql("select p.navn from aftaler a join placeringer p on p.id = a.placering_id where importeret_fra = '69329'") == "Side 2", "Særplacering 'side 2' bliver Side 2")
 tjek(sql("select redaktionelt::text from aftaler where importeret_fra = '69362'") == "true", "Kolofonen er redaktionel egenannonce")
 # Fakturering: importerede uger faktureres aldrig fra Deskflow
