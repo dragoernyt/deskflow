@@ -333,8 +333,16 @@ export default function Kundekort() {
 
   async function sletKunde() {
     if (!window.confirm(`Er du helt sikker?\n\nKunden "${orig!.kunde.navn}" (${orig!.kunde.kundenummer}) og alle kontaktpersoner, noter og rabatter bliver slettet. Det kan ikke fortrydes.\n\nOvervej i stedet at sætte kunden til "Lukket".`)) return;
-    const { error } = await supabase.from("kunder").delete().eq("id", k.id);
-    if (error) setBesked({ tekst: "Kunden kunne ikke slettes.", fejl: true });
+    type R = { slettet: boolean; aftaler: number; grund: string | null };
+    let { data, error } = await supabase.rpc("slet_kunder", { p_ids: [k.id], p_med_aftaler: false });
+    let r = ((data ?? []) as R[])[0];
+    if (!error && r && !r.slettet && r.grund === "Har aftaler"
+        && window.confirm(`Kunden har ${r.aftaler} ${r.aftaler === 1 ? "aftale" : "aftaler"}.\n\nSlet også aftalerne og deres annoncer? Det kan ikke fortrydes.`)) {
+      ({ data, error } = await supabase.rpc("slet_kunder", { p_ids: [k.id], p_med_aftaler: true }));
+      r = ((data ?? []) as R[])[0];
+    }
+    if (error || !r) setBesked({ tekst: "Kunden kunne ikke slettes.", fejl: true });
+    else if (!r.slettet) setBesked({ tekst: `Kunden er ikke slettet: ${r.grund}.`, fejl: true });
     else { setOrig(t); setSlet(new Set()); setTimeout(() => navigate("/backbone/kunder", { replace: true }), 0); }
   }
 
@@ -433,7 +441,10 @@ export default function Kundekort() {
       {felt("Hjemmeside", tekst("hjemmeside", "url", { placeholder: "https://" }), true)}
       {felt("CVR", <span className="row">
         <input value={k.cvr} inputMode="numeric" onChange={(e) => setK({ cvr: e.target.value.replace(/\s/g, "") })} />
-        <button className="btn-link small" disabled title="Aktiveres, når adgangen fra Erhvervsstyrelsen er på plads">Hent fra CVR</button>
+        <a className="btn-link small nowrap" data-testid="virk-link" target="_blank" rel="noopener noreferrer"
+          href={/^\d{8}$/.test(k.cvr) ? `https://datacvr.virk.dk/enhed/virksomhed/${k.cvr}`
+            : `https://datacvr.virk.dk/soegeresultater?fritekst=${encodeURIComponent(k.cvr || k.navn)}&sideIndex=0&size=10`}
+          title="Åbner CVR på Virk i et nyt vindue">Slå op på Virk ↗</a>
       </span>)}
       {felt("Reklamebeskyttet", <select value={k.reklamebeskyttet === null ? "" : String(k.reklamebeskyttet)}
         onChange={(e) => setK({ reklamebeskyttet: e.target.value === "" ? null : e.target.value === "true" })}>

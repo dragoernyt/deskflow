@@ -38,6 +38,13 @@ export default function Kundeliste() {
   const [f, setF] = useVisning<Filtre>("kunder.filtre", TOMME_FILTRE);
   const [flere, setFlere] = useState(false);
   const saet = (x: Partial<Filtre>) => setF({ ...TOMME_FILTRE, ...f, ...x });
+  const admin = har("administrator");
+  const [vaelger, setVaelger] = useState(false);
+  const [valgte, setValgte] = useState<Set<string>>(new Set());
+  const [forslag, setForslag] = useState<Map<string, { forslag: Kategori; titel: string; annoncer: number }> | null>(null);
+  const [resultat, setResultat] = useState<{ tekst: string; fejl?: boolean; detaljer?: string[] } | null>(null);
+  const [arbejder, setArbejder] = useState(false);
+  const [genhent, setGenhent] = useState(0);
 
   useEffect(() => {
     (async () => {
@@ -56,7 +63,57 @@ export default function Kundeliste() {
       setInfo(new Map(((i.data ?? []) as { kunde_id: string; naeste_annonce: string | null; aktive_aftaler: number }[]).map((x) => [x.kunde_id, { naeste: x.naeste_annonce, aktive: x.aktive_aftaler }])));
       setIndlaeser(false);
     })();
-  }, [seSalg]);
+  }, [seSalg, genhent]);
+
+  function lukMarkering() { setVaelger(false); setForslag(null); setValgte(new Set()); }
+
+  async function visForslag() {
+    setResultat(null);
+    const { data, error } = await supabase.rpc("forslag_private");
+    if (error) { setResultat({ tekst: "Kunne ikke hente forslag.", fejl: true }); return; }
+    const m = new Map(((data ?? []) as { kunde_id: string; forslag: Kategori; titel: string; annoncer: number }[]).map((x) => [x.kunde_id, x]));
+    setForslag(m); setVaelger(true); setValgte(new Set());
+    if (!m.size) setResultat({ tekst: "Ingen forslag. Der er ingen erhvervskunder uden CVR med kun én annonce." });
+  }
+
+  async function sletValgte() {
+    const ids = [...valgte];
+    if (!ids.length) return;
+    if (!window.confirm(`Er du helt sikker?\n\n${ids.length} ${ids.length === 1 ? "kunde" : "kunder"} med kontaktpersoner, noter og rabatter bliver slettet. Det kan ikke fortrydes.`)) return;
+    setArbejder(true); setResultat(null);
+    type R = { kunde_id: string; navn: string; slettet: boolean; aftaler: number; grund: string | null };
+    const { data, error } = await supabase.rpc("slet_kunder", { p_ids: ids, p_med_aftaler: false });
+    if (error) { setArbejder(false); setResultat({ tekst: "Kunderne kunne ikke slettes.", fejl: true }); return; }
+    let res = (data ?? []) as R[];
+    const medAft = res.filter((x) => x.grund === "Har aftaler");
+    if (medAft.length) {
+      const n = medAft.reduce((a, x) => a + x.aftaler, 0);
+      if (window.confirm(`${medAft.length} af kunderne har aftaler (${n} i alt):\n${medAft.slice(0, 10).map((x) => "• " + x.navn).join("\n")}${medAft.length > 10 ? "\n…" : ""}\n\nSlet også deres aftaler og annoncer? Det kan ikke fortrydes.`)) {
+        const r2 = await supabase.rpc("slet_kunder", { p_ids: medAft.map((x) => x.kunde_id), p_med_aftaler: true });
+        if (!r2.error) { const m = new Map(((r2.data ?? []) as R[]).map((x) => [x.kunde_id, x])); res = res.map((x) => m.get(x.kunde_id) ?? x); }
+      }
+    }
+    const slettet = res.filter((x) => x.slettet), ikke = res.filter((x) => !x.slettet);
+    setResultat({ tekst: `${slettet.length} ${slettet.length === 1 ? "kunde" : "kunder"} slettet.${ikke.length ? ` ${ikke.length} blev ikke slettet:` : ""}`,
+      fejl: ikke.length > 0, detaljer: ikke.map((x) => `${x.navn}: ${x.grund}`) });
+    setValgte(new Set(ikke.map((x) => x.kunde_id)));
+    setArbejder(false); setGenhent((g) => g + 1);
+  }
+
+  async function flyt(til: Kategori | "forslag") {
+    const ids = [...valgte];
+    if (!ids.length) return;
+    const aendringer = ids.map((id) => ({ id, kategori: til === "forslag" ? forslag?.get(id)?.forslag ?? "privat" : til }));
+    const tekst = til === "forslag" ? "efter forslaget" : `til ${KATEGORI_KORT[til]}`;
+    if (!window.confirm(`Flyt ${ids.length} ${ids.length === 1 ? "kunde" : "kunder"} ${tekst}?\n\nDe får et nyt kundenummer i den nye serie (privat 900001…, dødsannonce 910001…). Det gamle nummer står i aktivitetsloggen.`)) return;
+    setArbejder(true); setResultat(null);
+    const { data, error } = await supabase.rpc("skift_kategori", { p_aendringer: aendringer });
+    setArbejder(false);
+    if (error) { setResultat({ tekst: "Kunderne kunne ikke flyttes.", fejl: true }); return; }
+    const n = (data ?? []).length;
+    setResultat({ tekst: `${n} ${n === 1 ? "kunde" : "kunder"} flyttet.` });
+    lukMarkering(); setGenhent((g) => g + 1);
+  }
 
   const saelgerNavn = useMemo(() => new Map(saelgere.map((s) => [s.id, s.initialer || s.fulde_navn])), [saelgere]);
   const valgNavn = useMemo(() => new Map(valg.map((v) => [v.id, v.navn])), [valg]);
@@ -68,6 +125,7 @@ export default function Kundeliste() {
     const q = soeg.trim().toLowerCase();
     const qn = normaliser(q);
     return kunder.filter((k) => {
+      if (forslag) return forslag.has(k.id) && (!q || k.navn.toLowerCase().includes(q));
       if (ff.mine && k.saelger_id !== profil?.id) return false;
       if (ff.status !== "alle" && k.status !== ff.status) return false;
       if (ff.kategori !== "alle" && k.kategori !== ff.kategori) return false;
@@ -89,7 +147,7 @@ export default function Kundeliste() {
         || k.kontaktpersoner.some((c) => c.navn.toLowerCase().includes(q) || c.email.toLowerCase().includes(q));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kunder, soeg, JSON.stringify(ff), profil?.id]);
+  }, [kunder, soeg, JSON.stringify(ff), profil?.id, forslag]);
 
   const kolonner: Kolonne<Raekke>[] = [
     { id: "nr", navn: "Nr.", titel: true, standard: true, sort: (k) => k.kundenummer,
@@ -98,7 +156,9 @@ export default function Kundeliste() {
       vis: (k) => <><Link to={`/backbone/kunder/${k.id}`} onClick={(e) => e.stopPropagation()}>{k.navn}</Link>
         {k.kategori !== "erhverv" && <span className="maerke">{KATEGORI_KORT[k.kategori]}</span>}
         {k.status === "lukket" && <span className="maerke">Lukket</span>}
-        {k.status === "emne" && <span className="maerke gul">Emne</span>}</> },
+        {k.status === "emne" && <span className="maerke gul">Emne</span>}
+        {forslag?.get(k.id) && <span className="maerke gul" data-testid="forslag">→ {KATEGORI_KORT[forslag.get(k.id)!.forslag]}</span>}
+        {forslag?.get(k.id)?.titel && <span className="muted small"> {forslag.get(k.id)!.titel}</span>}</> },
     { id: "kategori", navn: "Kategori", sort: (k) => k.kategori, vis: (k) => KATEGORI_KORT[k.kategori] },
     { id: "status", navn: "Status", sort: (k) => k.status, vis: (k) => STATUS_KORT[k.status] },
     { id: "adresse", navn: "Adresse", sort: (k) => k.adresse, vis: (k) => k.adresse },
@@ -155,6 +215,8 @@ export default function Kundeliste() {
         <h1>Kunder</h1>
         <span className="muted">{vist.length} af {kunder.length}</span>
         <div className="spacer" />
+        {admin && !vaelger && <button className="btn-link" onClick={() => { setVaelger(true); setResultat(null); }} data-testid="vaelg-kunder">Vælg kunder</button>}
+        {admin && !forslag && <button className="btn-link" onClick={visForslag} data-testid="forslag-private">Forslag: private kunder</button>}
         <button className="btn-link" onClick={eksport} disabled={!vist.length}>Eksportér til Excel</button>
         <Link className="btn btn-inline" to="/backbone/kunder/ny">+ Ny kunde</Link>
       </div>
@@ -194,9 +256,29 @@ export default function Kundeliste() {
         )}
       </div>
 
+      {vaelger && (
+        <div className="markeringsbjaelke" data-testid="markeringsbjaelke">
+          <strong>{forslag ? "Forslag: private kunder" : "Vælg kunder"}</strong>
+          <span className="muted">{valgte.size} valgt</span>
+          {forslag && <span className="muted small" style={{ flexBasis: "100%" }}>Erhvervskunder uden CVR med kun én annonce. Sæt flueben ved dem, der skal flyttes.</span>}
+          {forslag && <button className="btn btn-inline" disabled={!valgte.size || arbejder} onClick={() => flyt("forslag")} data-testid="flyt-forslag">Flyt efter forslaget</button>}
+          <button className={forslag ? "btn-link" : "btn btn-inline"} disabled={!valgte.size || arbejder} onClick={() => flyt("privat")}>Flyt til Privat</button>
+          <button className="btn-link" disabled={!valgte.size || arbejder} onClick={() => flyt("doedsannonce")}>Flyt til Dødsannonce</button>
+          <button className="btn-link danger" disabled={!valgte.size || arbejder} onClick={sletValgte} data-testid="slet-valgte">Slet valgte</button>
+          <div className="spacer" />
+          <button className="btn-link" onClick={lukMarkering}>Luk</button>
+        </div>
+      )}
+      {resultat && (
+        <div className={resultat.fejl ? "advarsel-boks" : "ok-boks"} data-testid="resultat">
+          <p style={{ margin: 0 }}>{resultat.tekst}</p>
+          {!!resultat.detaljer?.length && <ul className="small" style={{ margin: "0.3rem 0 0" }}>{resultat.detaljer.map((d) => <li key={d}>{d}</li>)}</ul>}
+        </div>
+      )}
       {fejl && <p className="error">{fejl}</p>}
       {indlaeser ? <p className="muted">Indlæser …</p> : (
         <Datatabel id="kunder" kolonner={kolonner} rows={vist} noegle={(k) => k.id} standardSort={{ id: "navn", ned: false }}
+          markering={vaelger ? { valgte, saet: setValgte } : undefined}
           onKlik={(k) => navigate(`/backbone/kunder/${k.id}`)} raekkeKlasse={(k) => (k.status === "lukket" ? "inaktiv" : "")}
           tom={<p className="muted">Ingen kunder fundet{ff.mine ? " blandt dine kunder" : ""}.
             {(ff.mine || antalEkstra > 0) && <> <button className="btn-link" onClick={() => setF(TOMME_FILTRE)}>Nulstil filtre</button></>}</p>} />

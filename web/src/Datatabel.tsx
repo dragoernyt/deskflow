@@ -22,7 +22,9 @@ type Opsaetning = { kolonner: string[] | null; sort: { id: string; ned: boolean 
  * Tabel, hvor brugeren selv vælger kolonner og sorterer ved at trykke på en overskrift.
  * Valgene huskes pr. bruger. På mobil vises rækkerne som kort.
  */
-export default function Datatabel<T>({ id, kolonner, rows, noegle, onKlik, raekkeKlasse, standardSort, tom, ekstra, eksport }: {
+export type Markering = { valgte: Set<string>; saet: (ids: Set<string>) => void };
+
+export default function Datatabel<T>({ id, kolonner, rows, noegle, onKlik, raekkeKlasse, standardSort, tom, ekstra, eksport, markering }: {
   id: string;
   kolonner: Kolonne<T>[];
   rows: T[];
@@ -35,6 +37,8 @@ export default function Datatabel<T>({ id, kolonner, rows, noegle, onKlik, raekk
   ekstra?: ReactNode;
   /** Filnavn: viser knappen "Eksportér til Excel" (de viste kolonner, i den viste rækkefølge) */
   eksport?: string;
+  /** Viser en kolonne med flueben forrest (valg af flere rækker) */
+  markering?: Markering;
 }) {
   const [ops, setOps] = useVisning<Opsaetning>(`tabel.${id}`, { kolonner: null, sort: standardSort ?? null });
   const [aaben, setAaben] = useState(false);
@@ -101,6 +105,12 @@ export default function Datatabel<T>({ id, kolonner, rows, noegle, onKlik, raekk
           <table className={`table kort ${onKlik ? "klikbar" : ""}`}>
             <thead>
               <tr>
+                {markering && (
+                  <th className="vaelg-celle">
+                    <input type="checkbox" aria-label="Vælg alle viste" checked={sorteret.length > 0 && sorteret.every((r) => markering.valgte.has(noegle(r)))}
+                      onChange={(e) => { const n = new Set(markering.valgte); sorteret.forEach((r) => (e.target.checked ? n.add(noegle(r)) : n.delete(noegle(r)))); markering.saet(n); }} />
+                  </th>
+                )}
                 {viste.map((k) => (
                   <th key={k.id} className={`${k.klasse ?? ""} ${k.sort ? "sorterbar" : ""}`} onClick={() => skiftSort(k)}
                     aria-sort={sort?.id === k.id ? (sort.ned ? "descending" : "ascending") : undefined}>
@@ -111,7 +121,13 @@ export default function Datatabel<T>({ id, kolonner, rows, noegle, onKlik, raekk
             </thead>
             <tbody>
               {sorteret.map((r) => (
-                <tr key={noegle(r)} className={raekkeKlasse?.(r) ?? ""} onClick={onKlik ? () => onKlik(r) : undefined}>
+                <tr key={noegle(r)} className={`${raekkeKlasse?.(r) ?? ""} ${markering?.valgte.has(noegle(r)) ? "valgt" : ""}`} onClick={onKlik ? () => onKlik(r) : undefined}>
+                  {markering && (
+                    <td className="vaelg-celle" onClick={(e) => e.stopPropagation()}>
+                      <input type="checkbox" aria-label="Vælg" data-testid="vaelg-raekke" checked={markering.valgte.has(noegle(r))}
+                        onChange={() => { const n = new Set(markering.valgte); if (n.has(noegle(r))) n.delete(noegle(r)); else n.add(noegle(r)); markering.saet(n); }} />
+                    </td>
+                  )}
                   {viste.map((k) => (
                     <td key={k.id} className={`${k.klasse ?? ""} ${k.titel ? "kort-titel" : ""}`} data-label={k.titel ? undefined : k.navn}>{k.vis(r)}</td>
                   ))}

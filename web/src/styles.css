@@ -95,6 +95,12 @@ label.inline { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9re
 .table .c { text-align: center; }
 .table tr.inaktiv td { color: var(--muted); text-decoration: line-through; }
 .table tr.inaktiv td input { text-decoration: none; }
+.table .vaelg-celle { width: 2rem; text-align: center; }
+.table .vaelg-celle input { width: 1.1rem; height: 1.1rem; margin: 0; cursor: pointer; }
+.table tr.valgt td { background: var(--soft-warn); }
+.markeringsbjaelke { position: sticky; top: 0.5rem; z-index: 5; display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: center;
+  padding: 0.6rem 0.9rem; margin: 0.6rem 0; border: 1px solid var(--accent); border-radius: 10px; background: var(--card); }
+.markeringsbjaelke .btn-inline { margin: 0; }
 .table tr.afviger td { background: var(--soft-warn); }
 .table td input:not([type=checkbox]) { padding: 0.3rem 0.4rem; }
 
@@ -179,6 +185,8 @@ label.inline { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9re
   .table.kort tr.aendret { border-color: var(--accent); }
   .table.kort tr.aendret td, .table.kort tr.ny td, .table.kort tr.afviger td, .table.kort tr.slettes td { background: none; }
   .table.kort tr.ny { border-color: var(--ok); }
+  .table.kort td.vaelg-celle { display: block; width: auto; text-align: left; border-bottom: 0; padding-bottom: 0; }
+  .table.kort tr.valgt { border-color: var(--accent); }
   .table.kort tr.afviger { background: var(--soft-warn); }
 
   /* Gem-bjælken ligger fast i bunden over hele bredden */
