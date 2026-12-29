@@ -63,17 +63,19 @@ export function MineTekster() {
 
 type MitFlag = { id: string; tekst_id: string; titel: string; udgave_id: string | null; udgivelsesdato: string | null; modtager_rolle: string | null; kommentar: string | null; fra: string | null; oprettet: string };
 
-/** Mine flag: kommentarer og flag til mig (eller til en af mine roller) på tekster */
+/** Mine flag: kommentarer og flag til mig (eller til en af mine roller) på tekster. Står øverst på dashboardet. */
 export function MineFlag() {
   const [l, setL] = useState<MitFlag[] | null>(null);
   const [aaben, setAaben] = useState<string | null>(null);
   const hent = () => supabase.rpc("mine_tekst_flag").then(({ data }) => setL((data ?? []) as MitFlag[]));
   useEffect(() => { hent(); }, []);
   async function loes(id: string) { await supabase.rpc("loes_tekst_flag", { p_id: id }); hent(); }
-  if (!l) return <p className="muted small">Indlæser …</p>;
+  if (!l?.length && !aaben) return null;
   return (
     <>
-      {!l.length ? <p className="muted small">Ingen flag til dig.</p> : (
+      {l && l.length > 0 && (
+        <div className="flag-top" role="alert" data-testid="mine-flag-boks">
+        <div className="flag-top-titel">⚑ {l.length === 1 ? "1 flag" : `${l.length} flag`} til dig</div>
         <ul className="flagboks small" data-testid="mine-flag" style={{ margin: 0, padding: 0, listStyle: "none" }}>
           {l.map((f) => (
             <li key={f.id}>
@@ -84,6 +86,7 @@ export function MineFlag() {
             </li>
           ))}
         </ul>
+        </div>
       )}
       {aaben && <TekstVindue id={aaben} onLuk={() => { setAaben(null); hent(); }} onAendret={hent} />}
     </>

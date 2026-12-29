@@ -27,7 +27,6 @@ const BOKSE: BoksDef[] = [
   { id: "flag_sovende", navn: "Sovende kunder", roller: KUNDE_ROLLER, standard: "smal", indhold: () => <SovendeFlag />, egenRamme: true, beskrivelse: "Kunder, der er blevet sovende" },
   { id: "flag_varsling", navn: "Prisændring: mangler varsling", roller: ["administrator", "saelger", "redaktor"], standard: "smal", indhold: () => <VarslingsFlag />, egenRamme: true, beskrivelse: "Kunder, der skal varsles" },
   { id: "flag_some", navn: "SoMe-flag", roller: ["moderator", "administrator"], standard: "bred", indhold: () => <SomeFlag link />, egenRamme: true, beskrivelse: "Rettigheder, der udløber, og pakker, der er brugt" },
-  { id: "mine_flag", navn: "Mine flag", roller: STUDIO_ROLLER, standard: "bred", indhold: () => <MineFlag />, beskrivelse: "Kommentarer og flag til dig på tekster" },
   { id: "tekster_naeste", navn: "Tekster i næste avis", roller: STUDIO_ROLLER, standard: "smal", indhold: () => <TeksterNaesteAvis />, beskrivelse: "Antal tekster pr. status og hvor meget tekst der mangler" },
   { id: "mine_tekster", navn: "Mine tekster", roller: STUDIO_ROLLER, standard: "smal", indhold: () => <MineTekster />, beskrivelse: "Dine tekster i Byline, der ikke er klar til tryk" },
   { id: "backup", navn: "Backup", roller: ["administrator"], standard: "smal", indhold: () => <BackupBoks />, beskrivelse: "Seneste backup og prøve-gendannelse" },
@@ -35,7 +34,7 @@ const BOKSE: BoksDef[] = [
 ];
 type Opsaetning = { bokse: { id: string; spalte: Spalte }[]; fravalgt?: string[] } | null;
 // Nye bokse kommer også frem hos dem, der har tilpasset forsiden (indtil de slår dem fra)
-const NYE = ["mine_flag", "tekster_naeste"];
+const NYE = ["tekster_naeste"];
 
 export default function Dashboard() {
   const { profil, roller, loading, error, har } = useMe();
@@ -97,6 +96,7 @@ export default function Dashboard() {
       {error && <p className="error">{error}</p>}
       {profil && !profil.aktiv && <p className="notice">Din bruger er slået fra. Kontakt en administrator.</p>}
       {har("administrator") && <BackupFlag />}
+      {har(...STUDIO_ROLLER) && <MineFlag />}
       {har(...STUDIO_ROLLER) && <IkkeKlarFlag />}
       {profil?.aktiv && roller.length === 0 && <p className="notice">Du har endnu ikke fået en rolle i Deskflow. Kontakt en administrator.</p>}
       {tilpas && (

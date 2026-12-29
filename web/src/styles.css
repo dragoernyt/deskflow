@@ -899,3 +899,8 @@ button.btn-lille { background: none; font: inherit; font-size: 0.85rem; font-wei
 .tirsdagsbjaelke .tirsdag-titel { font-size: 1.15rem; font-weight: 700; }
 .tirsdagsbjaelke ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
 .tirsdagsbjaelke .btn-link { color: #fff; text-decoration: underline; font-weight: 600; padding: 0; }
+/* Flag til mig øverst på dashboardet */
+.flag-top { border: 2px solid #d97706; background: color-mix(in srgb, #f59e0b 14%, var(--card)); border-radius: 10px; padding: 0.8rem 1rem; margin-bottom: 1rem; }
+.flag-top-titel { font-weight: 700; font-size: 1.1rem; margin-bottom: 0.4rem; color: #b45309; }
+.flag-top .flagboks li { display: flex; gap: 0.6rem; align-items: flex-start; justify-content: space-between; padding: 0.35rem 0; border-top: 1px solid var(--line); }
+.flag-top .flagboks li:first-child { border-top: 0; }

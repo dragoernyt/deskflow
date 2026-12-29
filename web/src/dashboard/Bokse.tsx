@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../supabase";
 import { erIntern, useMe, SALG_ROLLER } from "../me";
+import { hentIndstillinger } from "../byline/plads";
 import { isoUge, medUdgaveSider, sideFor, type Placering, type UdgaveSide } from "../aftaler/typer";
 import { STATUSSER } from "../aftaler/status";
 import { hentOmsaetning, kr, sum } from "../omsaetning/data";
@@ -152,14 +153,21 @@ export function MinArbejdstid() {
 export function Genveje() {
   const { har, roller } = useMe();
   const salg = har(...SALG_ROLLER);
+  const tekst = har("journalist", "redaktor", "administrator");
+  const [cms, setCms] = useState("");
+  useEffect(() => { if (tekst) hentIndstillinger().then((i) => setCms(i.cms_url)); }, [tekst]);
   return (
-    <div className="genveje">
+    <div className="genveje" data-testid="genveje">
+      {tekst && <Link className="btn btn-inline" to="/byline?ny=1">+ Ny tekst</Link>}
+      {tekst && <Link className="btn-link" to="/byline?avis=alle&journalist=mig">Mine tekster</Link>}
+      {tekst && <Link className="btn-link" to="/byline">Næste avis i Byline</Link>}
       {salg && <Link className="btn btn-inline" to="/backbone/aftaler/ny">+ Ny aftale</Link>}
       {salg && <Link className="btn btn-inline" to="/backbone/hurtig">+ Hurtig annonce</Link>}
       {salg && <Link className="btn-link" to="/backbone/kunder/ny">+ Ny kunde</Link>}
       {salg && <Link className="btn-link" to="/backbone/kunder/ny?emne=1">+ Nyt emne</Link>}
       <Link className="btn-link" to="/arbejdstid">Registrér arbejdstid</Link>
       {erIntern(roller) && <Link className="btn-link" to="/studio">Studio (billeder)</Link>}
+      {tekst && cms && <a className="btn-link" href={cms} target="_blank" rel="noopener">Til hjemmesiden ↗</a>}
     </div>
   );
 }

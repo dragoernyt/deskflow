@@ -9,6 +9,7 @@ import { KATEGORIER, STATUSSER, TEKST_FELTER, advarsler, brugtCm, cm, cmPaaSide,
 import { hentIndstillinger, hentPub, useAvisPlads, type Pub, type Udgave } from "./plads";
 import TekstKort from "./TekstKort";
 import { Felt } from "./Felt";
+import { useMe } from "../me";
 
 type Person = { id: string; fulde_navn: string; initialer: string };
 const kortDato = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("da-DK", { day: "numeric", month: "short" });
@@ -33,7 +34,10 @@ export default function Byline() {
   const [plGen, setPlGen] = useState(0);
   const [nyId, setNyId] = useState<string | null>(null);
   const [soeg, setSoeg] = useState("");
+  const { profil } = useMe();
   const [journalist, setJournalist] = useState("");
+  // Genveje fra dashboardet: ?journalist=mig (Mine tekster) og ?ny=1 (+ Ny tekst)
+  useEffect(() => { if (sp.get("journalist") === "mig" && profil) setJournalist(profil.id); }, [sp, profil]);
   const [status, setStatus] = useState("");
 
   // Visning: "naeste" (standard), en udgaves id, "bank" (uden avis) eller "alle"
@@ -136,6 +140,13 @@ export default function Byline() {
     if (error) { setBesked({ tekst: "Kunne ikke oprette teksten.", fejl: true }); return; }
     setTekster((l) => [...(l ?? []), data as Tekst]); setNyId((data as Tekst).id);
   }
+
+  useEffect(() => {
+    if (sp.get("ny") !== "1" || !pub || !naesteId || tekster === null) return;
+    setSp((p) => { const n = new URLSearchParams(p); n.delete("ny"); return n; }, { replace: true });
+    ny();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sp, pub, naesteId, tekster]);
 
   async function slet(id: string) {
     const { error } = await supabase.from("tekster").delete().eq("id", id);
