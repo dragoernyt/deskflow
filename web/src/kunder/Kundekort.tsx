@@ -450,6 +450,7 @@ export default function Kundekort() {
         onChange={(e) => setK({ reklamebeskyttet: e.target.value === "" ? null : e.target.value === "true" })}>
         <option value="">Ukendt</option><option value="false">Nej</option><option value="true">Ja</option></select>)}
       {felt("Gammelt kundenummer", tekst("gammelt_kundenummer"))}
+      {felt("Dubletnumre", tekst("dublet_kundenumre"))}
       <div className="bred">
         <span className="feltnavn">Brancher</span>
         <div className="chips">{liste("branche").map((v) => (
@@ -678,7 +679,7 @@ export default function Kundekort() {
       <p className="kun-stor"><Link to={k.status === "emne" ? "/backbone/salg" : "/backbone/kunder"}>← {k.status === "emne" ? "Salg" : "Kunder"}</Link></p>
       <div className="row wrap kundehoved">
         <h1>{ny ? (k.status === "emne" ? "Nyt emne" : "Ny kunde") : orig.kunde.navn}</h1>
-        {!ny && orig.kunde.kundenummer && <span className="muted">Kundenr. {orig.kunde.kundenummer}{orig.kunde.gammelt_kundenummer && ` · gl. nr. ${orig.kunde.gammelt_kundenummer}`}</span>}
+        {!ny && orig.kunde.kundenummer && <span className="muted">Kundenr. {orig.kunde.kundenummer}{orig.kunde.gammelt_kundenummer && ` · gl. nr. ${orig.kunde.gammelt_kundenummer}`}{orig.kunde.dublet_kundenumre && ` · dublet ${orig.kunde.dublet_kundenumre}`}</span>}
         {k.status === "emne" && <span className="maerke gul">Emne</span>}
         {k.status === "lukket" && <span className="maerke">Lukket</span>}
         {seSalg && rabatNu.procent > 0 && <span className="maerke blaa">Rabat {rabatNu.procent} %</span>}

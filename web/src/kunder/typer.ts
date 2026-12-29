@@ -5,6 +5,7 @@ export type Kunde = {
   kundenummer: number | null;
   kategori: Kategori;
   gammelt_kundenummer: string;
+  dublet_kundenumre: string;
   navn: string;
   adresse: string; adresse2: string; postnr: string; by: string;
   telefon: string; mobil: string; email: string; hjemmeside: string;
@@ -99,7 +100,7 @@ export const MEDIER = [
 ] as const;
 
 export const tomKunde = (): Kunde => ({
-  id: "", kundenummer: null, kategori: "erhverv", gammelt_kundenummer: "", navn: "",
+  id: "", kundenummer: null, kategori: "erhverv", gammelt_kundenummer: "", dublet_kundenumre: "", navn: "",
   adresse: "", adresse2: "", postnr: "", by: "", telefon: "", mobil: "", email: "", hjemmeside: "",
   cvr: "", ean: "", pnummer: "", reklamebeskyttet: null, omraade: null, medie: "dragoer-nyt",
   kilde_id: null, saelger_id: null, ansvarlig_id: null, status: "aaben", materialenoter: "", kommentar: "",
@@ -116,7 +117,7 @@ export const tomKontakt = (): Kontakt => ({
 
 /** Kolonner der gemmes på kunden (alt undtagen id og systemfelter) */
 export const KUNDE_FELTER = [
-  "kategori", "gammelt_kundenummer", "navn", "adresse", "adresse2", "postnr", "by", "telefon", "mobil", "email",
+  "kategori", "gammelt_kundenummer", "dublet_kundenumre", "navn", "adresse", "adresse2", "postnr", "by", "telefon", "mobil", "email",
   "hjemmeside", "cvr", "ean", "pnummer", "reklamebeskyttet", "omraade", "medie", "kilde_id", "saelger_id", "ansvarlig_id", "status",
   "materialenoter", "kommentar", "faktura_email", "faktureringsinterval", "betalingsbetingelser",
   "economic_kundenummer", "economic_kundegruppe", "anden_betaler_id", "fast_side_id", "samtykke_markedsfoering",

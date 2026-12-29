@@ -101,6 +101,8 @@ label.inline { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9re
 .markeringsbjaelke { position: sticky; top: 0.5rem; z-index: 5; display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: center;
   padding: 0.6rem 0.9rem; margin: 0.6rem 0; border: 1px solid var(--accent); border-radius: 10px; background: var(--card); }
 .markeringsbjaelke .btn-inline { margin: 0; }
+.sammen-panel { border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 0.9rem 1.1rem; margin: 0.6rem 0; }
+.sammen-panel ul { margin: 0.5rem 0 0.8rem; padding-left: 1.2rem; }
 .table tr.afviger td { background: var(--soft-warn); }
 .table td input:not([type=checkbox]) { padding: 0.3rem 0.4rem; }
 

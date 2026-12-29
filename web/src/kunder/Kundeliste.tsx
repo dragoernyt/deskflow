@@ -9,7 +9,7 @@ import UgeMaerke from "../UgeMaerke";
 import { KATEGORI_KORT, SALGSSTATUS_TEKST, type Kategori, type Saelger } from "./typer";
 
 type Raekke = {
-  id: string; kundenummer: number | null; gammelt_kundenummer: string; navn: string; kategori: Kategori;
+  id: string; kundenummer: number | null; gammelt_kundenummer: string; dublet_kundenumre: string; navn: string; kategori: Kategori;
   status: "emne" | "aaben" | "lukket"; telefon: string; mobil: string; email: string; by: string; postnr: string;
   adresse: string; cvr: string; saelger_id: string | null; medie: string; omraade: string | null; kilde_id: string | null; oprettet: string;
   kontaktpersoner: { navn: string; email: string; telefon: string; hovedkontakt: boolean }[];
@@ -45,10 +45,12 @@ export default function Kundeliste() {
   const [resultat, setResultat] = useState<{ tekst: string; fejl?: boolean; detaljer?: string[] } | null>(null);
   const [arbejder, setArbejder] = useState(false);
   const [genhent, setGenhent] = useState(0);
+  type Forhaand = { aftaler: number; kontaktpersoner: number; journal: number; felter: string[] };
+  const [sammen, setSammen] = useState<{ ids: [string, string]; behold: string; forhaand: Forhaand | null } | null>(null);
 
   useEffect(() => {
     (async () => {
-      const felter = "id, kundenummer, gammelt_kundenummer, navn, kategori, status, telefon, mobil, email, by, postnr, adresse, cvr, saelger_id, medie, omraade, kilde_id, oprettet, kontaktpersoner(navn, email, telefon, hovedkontakt), kunde_brancher(valgliste_id), kunde_anledninger(valgliste_id)"
+      const felter = "id, kundenummer, gammelt_kundenummer, dublet_kundenumre, navn, kategori, status, telefon, mobil, email, by, postnr, adresse, cvr, saelger_id, medie, omraade, kilde_id, oprettet, kontaktpersoner(navn, email, telefon, hovedkontakt), kunde_brancher(valgliste_id), kunde_anledninger(valgliste_id)"
         + (seSalg ? ", kunde_salg(salgsstatus)" : "");
       const [k, s, v, i] = await Promise.all([
         supabase.from("kunder").select(felter).order("navn"),
@@ -65,7 +67,32 @@ export default function Kundeliste() {
     })();
   }, [seSalg, genhent]);
 
-  function lukMarkering() { setVaelger(false); setForslag(null); setValgte(new Set()); }
+  function lukMarkering() { setVaelger(false); setForslag(null); setValgte(new Set()); setSammen(null); }
+
+  const kundeAf = (id: string) => kunder.find((k) => k.id === id);
+  async function hentForhaand(ids: [string, string], behold: string) {
+    setSammen({ ids, behold, forhaand: null });
+    const fjern = ids.find((i) => i !== behold)!;
+    const { data } = await supabase.rpc("laeg_sammen_forhaand", { p_behold: behold, p_fjern: fjern });
+    setSammen({ ids, behold, forhaand: ((data ?? []) as Forhaand[])[0] ?? null });
+  }
+  function startSammen() {
+    const ids = [...valgte] as [string, string];
+    // Standard: behold kunden med det laveste nummer (den ældste)
+    const [a, b] = ids.map(kundeAf);
+    const behold = (a?.kundenummer ?? Infinity) <= (b?.kundenummer ?? Infinity) ? ids[0] : ids[1];
+    setResultat(null); hentForhaand(ids, behold);
+  }
+  async function laegSammen() {
+    if (!sammen) return;
+    const fjern = sammen.ids.find((i) => i !== sammen.behold)!;
+    setArbejder(true);
+    const { data, error } = await supabase.rpc("laeg_kunder_sammen", { p_behold: sammen.behold, p_fjern: fjern });
+    setArbejder(false);
+    if (error) { setResultat({ tekst: `Kunderne kunne ikke lægges sammen: ${error.message}`, fejl: true }); return; }
+    setResultat({ tekst: `Lagt sammen i ${kundeAf(sammen.behold)?.navn}. Kundenummer ${data} bruges ikke længere og står som dubletnummer.` });
+    lukMarkering(); setGenhent((g) => g + 1);
+  }
 
   async function visForslag() {
     setResultat(null);
@@ -139,7 +166,8 @@ export default function Kundeliste() {
       if (!q) return true;
       return k.navn.toLowerCase().includes(q)
         || (k.kundenummer !== null && String(k.kundenummer).startsWith(q))
-        || (k.gammelt_kundenummer && k.gammelt_kundenummer.toLowerCase().startsWith(q))
+        || (k.gammelt_kundenummer && k.gammelt_kundenummer.toLowerCase().split(/,\s*/).some((n) => n.startsWith(q)))
+        || (k.dublet_kundenumre && k.dublet_kundenumre.split(/,\s*/).some((n) => n.startsWith(q)))
         || (k.cvr && k.cvr.includes(qn))
         || k.email.toLowerCase().includes(q)
         || (qn.length >= 4 && (normaliser(k.telefon).includes(qn) || normaliser(k.mobil).includes(qn)))
@@ -167,6 +195,8 @@ export default function Kundeliste() {
     { id: "mobil", navn: "Mobil", sort: (k) => k.mobil, vis: (k) => <span className="nowrap">{k.mobil}</span> },
     { id: "email", navn: "E-mail", standard: true, sort: (k) => k.email, vis: (k) => k.email },
     { id: "cvr", navn: "CVR", sort: (k) => k.cvr, vis: (k) => k.cvr },
+    { id: "gammelt", navn: "Gammelt nummer", sort: (k) => k.gammelt_kundenummer, vis: (k) => k.gammelt_kundenummer },
+    { id: "dublet", navn: "Dubletnumre", sort: (k) => k.dublet_kundenumre, vis: (k) => k.dublet_kundenumre },
     { id: "kontakt", navn: "Hovedkontakt", sort: (k) => hk(k)?.navn, vis: (k) => hk(k)?.navn },
     { id: "kontakttlf", navn: "Kontaktens telefon", sort: (k) => hk(k)?.telefon, vis: (k) => <span className="nowrap">{hk(k)?.telefon}</span> },
     { id: "brancher", navn: "Brancher", standard: true, sort: (k) => navne(k.kunde_brancher), vis: (k) => <span className="small">{navne(k.kunde_brancher)}</span> },
@@ -187,6 +217,7 @@ export default function Kundeliste() {
     const kol = [
       { navn: "Kundenummer", vaerdi: (k: Raekke) => k.kundenummer },
       { navn: "Gammelt kundenummer", vaerdi: (k: Raekke) => k.gammelt_kundenummer },
+      { navn: "Dubletnumre", vaerdi: (k: Raekke) => k.dublet_kundenumre },
       { navn: "Navn", vaerdi: (k: Raekke) => k.navn },
       { navn: "Kategori", vaerdi: (k: Raekke) => KATEGORI_KORT[k.kategori] },
       { navn: "Status", vaerdi: (k: Raekke) => STATUS_KORT[k.status] },
@@ -264,9 +295,32 @@ export default function Kundeliste() {
           {forslag && <button className="btn btn-inline" disabled={!valgte.size || arbejder} onClick={() => flyt("forslag")} data-testid="flyt-forslag">Flyt efter forslaget</button>}
           <button className={forslag ? "btn-link" : "btn btn-inline"} disabled={!valgte.size || arbejder} onClick={() => flyt("privat")}>Flyt til Privat</button>
           <button className="btn-link" disabled={!valgte.size || arbejder} onClick={() => flyt("doedsannonce")}>Flyt til Dødsannonce</button>
+          <button className="btn-link" disabled={valgte.size !== 2 || arbejder} onClick={startSammen} data-testid="laeg-sammen"
+            title="Vælg præcis to kunder">Læg sammen</button>
           <button className="btn-link danger" disabled={!valgte.size || arbejder} onClick={sletValgte} data-testid="slet-valgte">Slet valgte</button>
           <div className="spacer" />
           <button className="btn-link" onClick={lukMarkering}>Luk</button>
+        </div>
+      )}
+      {sammen && valgte.size === 2 && (
+        <div className="sammen-panel" data-testid="sammen-panel">
+          <h3 style={{ marginTop: 0 }}>Læg to kunder sammen</h3>
+          <p className="muted small">Vælg den kunde, der skal blive. Alt fra den anden flyttes over, og den anden slettes.</p>
+          {sammen.ids.map((id) => { const k = kundeAf(id); return (
+            <label key={id} className="radio-linje" style={{ display: "block", margin: "0.3rem 0" }}>
+              <input type="radio" name="behold" checked={sammen.behold === id} onChange={() => hentForhaand(sammen.ids, id)} />{" "}
+              Behold <strong>{k?.navn}</strong> <span className="muted">(nr. {k?.kundenummer}{k?.gammelt_kundenummer && `, gl. nr. ${k.gammelt_kundenummer}`})</span>
+            </label>); })}
+          {sammen.forhaand && (() => { const f = sammen.forhaand!; const fj = kundeAf(sammen.ids.find((i) => i !== sammen.behold)!); return (
+            <ul className="small">
+              <li>Fra {fj?.navn} flyttes {f.aftaler} {f.aftaler === 1 ? "aftale" : "aftaler"}, {f.kontaktpersoner} {f.kontaktpersoner === 1 ? "kontaktperson" : "kontaktpersoner"} og {f.journal} {f.journal === 1 ? "note" : "noter"}.</li>
+              {f.felter.length > 0 && <li>Tomme felter udfyldes: {f.felter.join(", ")}.</li>}
+              <li>Kundenummer {fj?.kundenummer} bruges ikke længere. Det gemmes som dubletnummer (kan søges), og der skrives en note i journalen.</li>
+            </ul>); })()}
+          <div className="row" style={{ gap: "0.8rem" }}>
+            <button className="btn btn-inline" disabled={!sammen.forhaand || arbejder} onClick={laegSammen} data-testid="bekraeft-sammen">Læg sammen</button>
+            <button className="btn-link" onClick={() => setSammen(null)}>Annuller</button>
+          </div>
         </div>
       )}
       {resultat && (

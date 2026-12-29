@@ -1,0 +1,42 @@
+# Ende-til-ende-test: læg to kunder sammen (dubletter) og søg på dubletnummeret.
+exec(open('/home/claude/deskflow/test/e2e/kunder_e2e.py').read().split("with sync_playwright() as p:")[0])
+from playwright.sync_api import sync_playwright
+U = "http://localhost:4173"
+pub = sql("select id from publikationer where kode = 'dragoer-nyt'"); plc = sql("select id from placeringer order by navn limit 1")
+sql("insert into kunder (navn, email, gammelt_kundenummer) values ('R27 Slagter Hansen', 'slagter@x.dk', '5001')")
+sql("insert into kunder (navn, telefon, cvr, gammelt_kundenummer) values ('R27 Slagteren', '32111111', '87654321', '5002')")
+sql(f"insert into aftaler (kunde_id, publikation_id, titel, type, fra_dato, spalter, hoejde_mm, placering_id) "
+    f"select id, '{pub}', 'R27 Ugeannonce', 'loebende', current_date, 2, 100, '{plc}' from kunder where navn = 'R27 Slagteren'")
+sql("insert into kontaktpersoner (kunde_id, navn) select id, 'Bent' from kunder where navn = 'R27 Slagteren'")
+nr_a, nr_b = (int(x) for x in sql("select string_agg(kundenummer::text, ',' order by navn) from kunder where navn like 'R27%'").split(","))
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+    t = ctx(b, THOMAS, "thomas@dragoernyt.dk", w=1400, h=1000).new_page()
+    t.goto(f"{U}/backbone/kunder"); t.wait_for_timeout(2000)
+    t.fill("input[type=search]", "R27"); t.wait_for_timeout(300)
+    t.click("[data-testid=vaelg-kunder]")
+    t.locator("tr", has_text="R27 Slagter Hansen").locator("[data-testid=vaelg-raekke]").check()
+    tjek(t.locator("[data-testid=laeg-sammen]").is_disabled(), "Læg sammen kræver præcis to kunder")
+    t.locator("tr", has_text="R27 Slagteren").locator("[data-testid=vaelg-raekke]").check()
+    t.click("[data-testid=laeg-sammen]"); t.wait_for_timeout(1500)
+    panel = t.locator("[data-testid=sammen-panel]")
+    tekst = panel.inner_text()
+    tjek("1 aftale" in tekst and "1 kontaktperson" in tekst and "cvr" in tekst and f"Kundenummer {nr_b} bruges ikke længere" in tekst,
+         "Forhåndsvisningen viser, hvad der flyttes, og hvilket nummer der ikke bruges mere")
+    t.screenshot(path="/tmp/shots/r27-sammen.png")
+    t.click("[data-testid=bekraeft-sammen]"); t.wait_for_timeout(2000)
+    tjek(f"Kundenummer {nr_b} bruges ikke længere" in t.inner_text("[data-testid=resultat]"), "Besked efter sammenlægning")
+    r = sql("select count(*) || '|' || max(dublet_kundenumre) || '|' || max(cvr) || '|' || max(gammelt_kundenummer) from kunder where navn like 'R27%'")
+    tjek(r == f"1|{nr_b}|87654321|5001, 5002", f"Én kunde tilbage med dubletnummer, CVR og begge gamle numre ({r})")
+    tjek(sql("select count(*) from aftaler a join kunder k on k.id = a.kunde_id where k.navn = 'R27 Slagter Hansen' and a.titel = 'R27 Ugeannonce'") == "1", "Aftalen er flyttet")
+    tjek(sql(f"select count(*) from kunde_journal j join kunder k on k.id = j.kunde_id where k.navn = 'R27 Slagter Hansen' and j.tekst like 'Lagt sammen med R27 Slagteren (kundenr. {nr_b})%'") == "1", "Note i journalen")
+    # Søg på dubletnummeret
+    t.fill("input[type=search]", str(nr_b)); t.wait_for_timeout(400)
+    tjek(t.locator("tbody tr", has_text="R27 Slagter Hansen").count() == 1, "Søgning på dubletnummeret finder kunden")
+    t.fill("input[type=search]", "5002"); t.wait_for_timeout(400)
+    tjek(t.locator("tbody tr", has_text="R27 Slagter Hansen").count() == 1, "Søgning på det andet gamle nummer finder kunden")
+    kid = sql("select id from kunder where navn = 'R27 Slagter Hansen'")
+    t.goto(f"{U}/backbone/kunder/{kid}"); t.wait_for_timeout(2000)
+    tjek(f"dublet {nr_b}" in t.inner_text("body"), "Kundekortet viser dubletnummeret")
+    b.close()
+print("FEJL:", fejl) if fejl else print("ALLE OK")
