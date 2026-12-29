@@ -178,14 +178,25 @@ export default function Aftale() {
     if (!f) return;
     const { data: aabne } = await supabase.from("aftale_noter").select("id").eq("aftale_id", aid).eq("type", "flag").eq("loest", false).eq("overskrift", "Kunden har ingen rabataftale");
     if ((aabne ?? []).length) return;
-    const ja = window.confirm(`Kunden har ingen rabataftale.\n\nAftalen giver ${f.antal} annoncer, så kunden kan få "${f.navn}" (${String(f.procent).replace(".", ",")} %) fra ${datoKort(f.gyldig_fra)}.\n\nVil du give kunden den rabat nu?\n\nTryk Annuller for at sætte et flag i stedet.`);
+    const grundlag = f.antal == null ? "Aftalen er løbende hver uge" : `Aftalen giver ${f.antal} ${f.antal === 1 ? "annonce" : "annoncer"} i perioden`;
+    const ja = window.confirm(`Kunden har ingen rabataftale.\n\n${grundlag}, så kunden kan få "${f.navn}" (${String(f.procent).replace(".", ",")} %) fra ${datoKort(f.gyldig_fra).replace(/\.$/, "")}.\n\nVil du give kunden den rabat nu?\n\nTryk Annuller for at sætte et flag i stedet.`);
     if (ja) {
       await supabase.from("kunde_rabatter").insert({ kunde_id: kunde!.id, trin_id: f.trin_id, gyldig_fra: f.gyldig_fra, betegnelse: f.navn });
       setBoksNr((n) => n + 1);
     } else {
       await supabase.from("aftale_noter").insert({ aftale_id: aid, type: "flag", overskrift: "Kunden har ingen rabataftale",
-        tekst: `Aftalen giver ${f.antal} annoncer. Forslag: ${f.navn} (${String(f.procent).replace(".", ",")} %).` });
+        tekst: `${grundlag}. Forslag: ${f.navn} (${String(f.procent).replace(".", ",")} %).` });
     }
+  }
+
+  async function sletAftale() {
+    const uger = orig!.ind.length;
+    if (!window.confirm(`Er du helt sikker?\n\nAftale ${orig!.a.ordrenummer}${orig!.a.titel ? ` (${orig!.a.titel})` : ""} og ${uger} ${uger === 1 ? "uge" : "uger"} bliver slettet. ${orig!.a.importeret_fra ? "Aftalen er fra annoncesystem.dk, så ugerne forsvinder også fra omsætningen. " : ""}Det kan ikke fortrydes.`)) return;
+    const { data, error } = await supabase.rpc("slet_aftaler", { p_ids: [orig!.a.id] });
+    const r = ((data ?? []) as { slettet: boolean; grund: string | null }[])[0];
+    if (error || !r) setBesked({ tekst: "Aftalen kunne ikke slettes.", fejl: true });
+    else if (!r.slettet) setBesked({ tekst: `Aftalen er ikke slettet: ${r.grund}.`, fejl: true });
+    else { setA(orig!.a); setO(orig!.o); setInd(orig!.ind); setSlet(new Set()); setTimeout(() => navigate("/backbone/aftaler", { replace: true }), 0); }
   }
 
   // Pris pr. indrykning for aftalens standard (vises, mens man ændrer)
@@ -621,6 +632,10 @@ export default function Aftale() {
         </div>
         {synligeUdgaver.length === 0 && <p className="muted">Der er ingen udgaver i perioden. Opret udgaver under Indstillinger → Publikationer og udgaver.</p>}
       </section>}
+
+      {!ny && seSalg && (
+        <p className="small" style={{ textAlign: "right" }}><button className="btn-link danger" onClick={sletAftale} data-testid="slet-aftale">Slet aftale</button></p>
+      )}
 
       <GemBar antal={antal} gemmer={gemmer} besked={besked?.tekst ?? null} fejl={!!besked?.fejl}
         onGem={gem} onFortryd={() => { setA(orig.a); setO(orig.o); setInd(orig.ind); setSlet(new Set()); setBesked(null); }} />

@@ -201,8 +201,50 @@ export default function Rabatter() {
         <p className="muted small">Den samlede rabat bliver aldrig over 100 %. Rabataftaler og manuel rabat gælder ikke online og SoMe.</p>
       </div>
 
+      <NyeRabatter />
+
       <GemBar antal={antal} gemmer={gemmer} besked={besked?.tekst ?? null} fejl={!!besked?.fejl}
         onGem={gem} onFortryd={() => { setRows(orig); setKv(kvOrig); setKvSlet(new Set()); setRegel(regelOrig); setBesked(null); }} />
+    </>
+  );
+}
+
+const MOENSTER_TEKST: Record<string, string> = { hver: "hver uge", lige: "lige uger", ulige: "ulige uger", hver2: "hver 2. uge", hver3: "hver 3. uge", hver4: "hver 4. uge", valgte: "valgte uger" };
+
+/** Rabatter givet de seneste dage, med hvad Deskflow ville foreslå nu (til at rette rabatter givet med den gamle regel) */
+function NyeRabatter() {
+  const [dage, setDage] = useState(7);
+  const [rows, setRows] = useState<{ rabat_id: string; kunde_id: string; kunde: string; kundenummer: number | null; betegnelse: string;
+    procent: number | null; oprettet: string; moenstre: string | null; forslag: string | null; forslag_procent: number | null }[] | null>(null);
+  useEffect(() => {
+    const fra = new Date(Date.now() - dage * 86400000).toISOString().slice(0, 10);
+    supabase.rpc("nye_rabatter", { p_siden: fra }).then(({ data }) => setRows((data ?? []) as never));
+  }, [dage]);
+  return (
+    <>
+      <h2>Rabatter givet de seneste {" "}
+        <select value={dage} onChange={(e) => setDage(Number(e.target.value))} aria-label="Antal dage" data-testid="nye-rabatter-dage">
+          {[1, 7, 30, 90].map((d) => <option key={d} value={d}>{d === 1 ? "døgn" : `${d} dage`}</option>)}
+        </select></h2>
+      <div className="panel" data-testid="nye-rabatter">
+        {rows === null ? <p className="muted">Indlæser …</p> : !rows.length ? <p className="muted">Ingen nye rabatter i perioden.</p> : (
+          <table className="table kort">
+            <thead><tr><th>Kunde</th><th>Rabat</th><th>Givet</th><th>Annoncer</th><th>Forslag nu</th></tr></thead>
+            <tbody>{rows.map((r) => {
+              const afviger = r.forslag_procent !== null && r.procent !== null && Number(r.forslag_procent) !== Number(r.procent);
+              return (
+                <tr key={r.rabat_id} className={afviger ? "afviger" : ""}>
+                  <td data-label="Kunde"><a href={`/backbone/kunder/${r.kunde_id}`}>{r.kunde}</a>{r.kundenummer && <span className="muted small"> {r.kundenummer}</span>}</td>
+                  <td data-label="Rabat">{r.betegnelse}{r.procent !== null && ` (${String(Number(r.procent)).replace(".", ",")} %)`}</td>
+                  <td data-label="Givet" className="nowrap">{new Date(r.oprettet).toLocaleString("da-DK", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
+                  <td data-label="Annoncer">{(r.moenstre ?? "").split(", ").filter(Boolean).map((m) => MOENSTER_TEKST[m] ?? m).join(", ") || "–"}</td>
+                  <td data-label="Forslag nu">{r.forslag ? `${r.forslag} (${String(Number(r.forslag_procent)).replace(".", ",")} %)` : "–"}{afviger && <span className="maerke gul">Afviger</span>}</td>
+                </tr>);
+            })}</tbody>
+          </table>
+        )}
+        <p className="muted small">Ret rabatten på kundekortet under Salg. "Afviger" betyder, at kunden har fået en anden rabat, end aftalerne giver i dag.</p>
+      </div>
     </>
   );
 }

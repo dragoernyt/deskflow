@@ -110,7 +110,7 @@ export default function Aftaler() {
 
       {visning === "uge" && <UgeVisning {...{ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, opdaterNoter, navigate, plFuld, stdSider }} />}
       {visning === "aar" && <AarVisning seSalg={seSalg} {...{ placeringer, matcher, opdaterNoter, navigate }} />}
-      {visning === "liste" && <ListeVisning {...{ status: filtre.status, placeringer, saelgere, matcher, ikoner, opdaterNoter, navigate }} />}
+      {visning === "liste" && <ListeVisning {...{ seSalg, status: filtre.status, placeringer, saelgere, matcher, ikoner, opdaterNoter, navigate }} />}
 
       {dialog && (
         <NoteDialog aftaleId={dialog.aftaleId} titel={dialog.titel} noter={noter.get(dialog.aftaleId) ?? []} navne={navne} startType={dialog.type}
@@ -405,12 +405,29 @@ function AarVisning({ placeringer, matcher, opdaterNoter, navigate, seSalg }: Fa
 // ─────────────────────────────────────────────────────────────
 // Liste: aftalerne med selvvalgte kolonner
 // ─────────────────────────────────────────────────────────────
-function ListeVisning({ status, placeringer, saelgere, matcher, ikoner, opdaterNoter, navigate }: Faelles & {
-  status: string; saelgere: Map<string, string>;
+function ListeVisning({ seSalg, status, placeringer, saelgere, matcher, ikoner, opdaterNoter, navigate }: Faelles & {
+  seSalg: boolean; status: string; saelgere: Map<string, string>;
   ikoner: (a: { id: string; ordrenummer: number; kunder: KundeInfo | null }) => ReactNode;
 }) {
   const [rows, setRows] = useState<AftaleRaekke[]>([]);
   const [indlaeser, setIndlaeser] = useState(true);
+  const [vaelger, setVaelger] = useState(false);
+  const [valgte, setValgte] = useState<Set<string>>(new Set());
+  const [resultat, setResultat] = useState<{ tekst: string; fejl?: boolean; detaljer?: string[] } | null>(null);
+  const [genhent, setGenhent] = useState(0);
+  async function sletValgte() {
+    const valgteR = rows.filter((x) => valgte.has(x.id));
+    if (!valgteR.length) return;
+    const uger = valgteR.reduce((n, x) => n + x.indrykninger.length, 0);
+    if (!window.confirm(`Er du helt sikker?\n\n${valgteR.length} ${valgteR.length === 1 ? "aftale" : "aftaler"} med ${uger} ${uger === 1 ? "uge" : "uger"} bliver slettet:\n${valgteR.slice(0, 10).map((x) => `• ${x.ordrenummer} ${x.kunder?.navn ?? ""}${x.titel ? ` – ${x.titel}` : ""}`).join("\n")}${valgteR.length > 10 ? "\n…" : ""}\n\nAftaler fra annoncesystem.dk forsvinder også fra omsætningen. Det kan ikke fortrydes.`)) return;
+    const { data, error } = await supabase.rpc("slet_aftaler", { p_ids: valgteR.map((x) => x.id) });
+    if (error) { setResultat({ tekst: "Aftalerne kunne ikke slettes.", fejl: true }); return; }
+    const res = (data ?? []) as { aftale_id: string; ordrenummer: number; titel: string; slettet: boolean; grund: string | null }[];
+    const ikke = res.filter((x) => !x.slettet), n = res.length - ikke.length;
+    setResultat({ tekst: `${n} ${n === 1 ? "aftale" : "aftaler"} slettet.${ikke.length ? ` ${ikke.length} blev ikke slettet:` : ""}`, fejl: ikke.length > 0,
+      detaljer: ikke.map((x) => `${x.ordrenummer}${x.titel ? ` ${x.titel}` : ""}: ${x.grund}`) });
+    setValgte(new Set(ikke.map((x) => x.aftale_id))); setGenhent((g) => g + 1);
+  }
   useEffect(() => {
     supabase.from("aftaler")
       .select("id, ordrenummer, titel, type, status, fra_dato, til_dato, egenannonce, redaktionelt, moenster, spalter, hoejde_mm, placering_id, side_id, note, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)), indrykninger(aflyst, udgaver(udgivelsesdato))")
@@ -419,7 +436,7 @@ function ListeVisning({ status, placeringer, saelgere, matcher, ikoner, opdaterN
         const l = (data ?? []) as unknown as AftaleRaekke[];
         setRows(l); await opdaterNoter(l.map((x) => x.id)); setIndlaeser(false);
       });
-  }, [opdaterNoter]);
+  }, [opdaterNoter, genhent]);
 
   const vist = rows.filter((r) => {
     if (status === "igang" && !["tilbud", "accepteret", "aktiv"].includes(r.status)) return false;
@@ -452,9 +469,26 @@ function ListeVisning({ status, placeringer, saelgere, matcher, ikoner, opdaterN
     { id: "noter", navn: "Flag/note", standard: true, klasse: "c", vis: (r) => ikoner(r) },
   ];
 
-  return indlaeser ? <p className="muted">Indlæser …</p> : (
+  return indlaeser ? <p className="muted">Indlæser …</p> : (<>
+    {vaelger && (
+      <div className="markeringsbjaelke" data-testid="markeringsbjaelke">
+        <strong>Vælg aftaler</strong><span className="muted">{valgte.size} valgt</span>
+        <button className="btn-link danger" disabled={!valgte.size} onClick={sletValgte} data-testid="slet-valgte-aftaler">Slet valgte</button>
+        <div className="spacer" />
+        <button className="btn-link" onClick={() => { setVaelger(false); setValgte(new Set()); }}>Luk</button>
+      </div>
+    )}
+    {resultat && (
+      <div className={resultat.fejl ? "advarsel-boks" : "ok-boks"} data-testid="resultat">
+        <p style={{ margin: 0 }}>{resultat.tekst}</p>
+        {!!resultat.detaljer?.length && <ul className="small" style={{ margin: "0.3rem 0 0" }}>{resultat.detaljer.map((d) => <li key={d}>{d}</li>)}</ul>}
+      </div>
+    )}
     <Datatabel id="aftaler.liste" eksport="aftaler" kolonner={kolonner} rows={vist} noegle={(r) => r.id} standardSort={{ id: "ordre", ned: true }}
       onKlik={(r) => navigate(`/backbone/aftaler/${r.id}`)} raekkeKlasse={(r) => (["afsluttet", "aflyst"].includes(r.status) ? "inaktiv" : "")}
-      ekstra={<span className="muted small">{vist.length} af {rows.length} aftaler</span>} tom={<p className="muted">Ingen aftaler.</p>} />
-  );
+      markering={vaelger ? { valgte, saet: setValgte } : undefined}
+      ekstra={<><span className="muted small">{vist.length} af {rows.length} aftaler</span>
+        {seSalg && !vaelger && <button className="btn-link" onClick={() => { setVaelger(true); setResultat(null); }} data-testid="vaelg-aftaler">Vælg aftaler</button>}</>}
+      tom={<p className="muted">Ingen aftaler.</p>} />
+  </>);
 }
