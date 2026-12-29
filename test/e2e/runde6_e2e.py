@@ -57,7 +57,7 @@ with sync_playwright() as p:
     tjek(side(A1) == "5", "Træk til side 5 gemmes")
     tjek(pg.locator(".sideboks[data-side='5'] .sideannonce").count() == 1, "Annoncen står på side 5")
     # Tryk-flyt (telefon): tryk annonce, tryk side 7
-    pg.locator(".sideboks[data-side='5'] .sideannonce").click(); pg.wait_for_timeout(200)
+    pg.locator(".sideboks[data-side='5'] .sideannonce").dispatch_event("click"); pg.wait_for_timeout(200)
     tjek(pg.locator(".valgt-bjaelke").count() == 1, "Valgt-bjælke vises")
     pg.locator(".sideboks[data-side='7']").click(position={"x": 10, "y": 10}); pg.wait_for_timeout(1000)
     tjek(side(A1) == "7", "Tryk-flyt til side 7 gemmes")

@@ -120,7 +120,7 @@ export default function Avisen() {
         <>
           <h2 className="avis-titel">Uge {isoUge(valgt.udgivelsesdato)} · {new Date(valgt.udgivelsesdato + "T12:00:00").toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
           <p className="muted small">Træk en annonce op på en anden avis i listen for at flytte den til den uge.</p>
-          <Sideoversigt key={valgt.id} udgaver={[valgt]} placeringer={placeringer} onAendret={() => { hentPlan(); setSideGen((n) => n + 1); }} genindlaes={genindlaes} toSpalter />
+          <Sideoversigt key={valgt.id} udgaver={[valgt]} placeringer={placeringer} onAendret={() => { hentPlan(); setSideGen((n) => n + 1); }} genindlaes={genindlaes} avisLayout />
         </>
       )}
     </>

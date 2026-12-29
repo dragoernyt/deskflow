@@ -1,0 +1,72 @@
+# Ende-til-ende-test: oversigten over alle sider i Avisen, åbn tekster fra Avisen, klik på annonce åbner aftalen.
+exec(open('/home/claude/deskflow/test/e2e/kunder_e2e.py').read().split("with sync_playwright() as p:")[0])
+from playwright.sync_api import sync_playwright
+U = "http://localhost:4173"
+LISE = "00000000-0000-0000-0000-0000000000e1"
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+    c = ctx(b, THOMAS, "thomas@dragoernyt.dk", w=1680, h=1000); t = c.new_page()
+    uge1 = sql("select id from udgaver where udgivelsesdato = '2027-01-06'")
+    pub = sql("select id from publikationer where kode = 'dragoer-nyt'")
+    sql(f"insert into tekster (publikation_id, titel, udgave_id, sidenummer, broedtekst_cm, kategori) values ('{pub}', 'Havnen åbner', '{uge1}', 4, 80, 'nyhed')")
+    sql(f"insert into tekster (publikation_id, titel, udgave_id, broedtekst_cm) values ('{pub}', 'Løs tekst', '{uge1}', 30)")
+    FRI = sql("select id from placeringer where navn='Fri placering'"); K1 = sql("select id from kunder where kundenummer=10001")
+    aid = sql(f"insert into aftaler (kunde_id, publikation_id, titel, fra_dato, til_dato, spalter, hoejde_mm, placering_id) values ('{K1}', '{pub}', 'Testannonce', '2027-01-06', '2027-01-06', 4, 100, '{FRI}') returning id").splitlines()[0]
+    sql(f"insert into indrykninger (aftale_id, udgave_id, spalter, hoejde_mm, placering_id, sidenummer) values ('{aid}', '{uge1}', 4, 100, '{FRI}', 5)")
+    tid = sql("select id from tekster where titel = 'Havnen åbner'"); lid = sql("select id from tekster where titel = 'Løs tekst'")
+    t.goto(f"{U}/avisen?uge=2027-01-06"); t.wait_for_timeout(2500)
+    o = t.locator("[data-testid=avis-oversigt]")
+    tjek(o.is_visible() and o.locator(".oversigt-side").count() == 12, "Oversigten viser alle 12 sider")
+    tjek(o.locator("[data-side-oversigt='4'] .oversigt-indhold").count() == 0, "Siderne er foldet sammen")
+    o.locator("[data-side-oversigt='4'] .oversigt-side").click(); t.wait_for_timeout(400)
+    ind = o.locator("[data-side-oversigt='4'] .oversigt-indhold")
+    tjek(ind.count() == 1 and "Havnen åbner" in ind.inner_text(), "Fold side 4 ud: teksten står der")
+    tjek(t.locator(".sideboks[data-side='4'].fremhaevet").count() == 1, "Side 4 lyser op i midten")
+    grp = ind.locator(".detalje-titel").all_inner_texts()
+    tjek(grp[0].startswith("Tekster") and grp[1].startswith("Annoncer"), "Tekster står først som standard")
+    o.locator("button:has-text('Annoncer først')").click(); t.wait_for_timeout(200)
+    tjek(ind.locator(".detalje-titel").first.inner_text().startswith("Annoncer"), "Annoncer først")
+    t.reload(); t.wait_for_timeout(2500)
+    o.locator("[data-side-oversigt='4'] .oversigt-side").click(); t.wait_for_timeout(300)
+    tjek(o.locator("[data-side-oversigt='4'] .detalje-titel").first.inner_text().startswith("Annoncer"), "Valget huskes")
+    o.locator("button:has-text('Tekster først')").click()
+    o.locator("button:has-text('Fold alle ud')").click(); t.wait_for_timeout(300)
+    tjek(o.locator(".oversigt-indhold").count() == 12, "Fold alle ud")
+    # Annoncer i oversigten er links til aftalen
+    asid = t.locator(".sideboks:has(.sideannonce:not(.fyld))").first.get_attribute("data-side")
+    l12 = o.locator(f"[data-side-oversigt='{asid}'] a[target=_blank]")
+    tjek(l12.count() >= 1 and "/backbone/aftaler/" in l12.first.get_attribute("href"), "Annonce i oversigten åbner aftalen i ny fane")
+    # Åbn tekst fra oversigten
+    o.locator("[data-side-oversigt='4'] button:has-text('Havnen åbner')").click(); t.wait_for_timeout(1000)
+    k = t.locator(".tekstkort")
+    tjek(k.count() == 1 and "Havnen åbner" in k.locator("h2").text_content() and "/avisen" in t.url, "Tekstens kort åbner oven på Avisen")
+    f = k.locator("input[aria-label='Rigtig cm']"); f.fill("120"); f.press("Enter"); t.wait_for_timeout(1000)
+    tjek(sql(f"select rigtig_cm from tekster where id = '{tid}'") == "120.0", "Ændring i kortet gemmes")
+    k.locator("button:has-text('Luk')").first.click(); t.wait_for_timeout(800)
+    tjek("tekst 120" in t.locator("[data-testid=tekst-side-4]").get_attribute("aria-label"), "Avisen er opdateret efter lukning")
+    # Klik på tekstklodsen og på chippen i Tekster uden side
+    t.locator(f".sideboks[data-side='4'] .sidetekst[data-tekst='{tid}']").click(); t.wait_for_timeout(1000)
+    tjek(t.locator(".tekstkort h2").text_content() == "Havnen åbner", "Klik på tekstklodsen åbner kortet")
+    t.screenshot(path="/tmp/shots/r22-kort.png")
+    t.keyboard.press("Escape"); t.locator(".tekstkort button:has-text('Luk')").first.click(); t.wait_for_timeout(500)
+    t.locator(f".tekstkurv [data-tekst='{lid}']").click(); t.wait_for_timeout(1000)
+    tjek(t.locator(".tekstkort h2").text_content() == "Løs tekst", "Klik i Tekster uden side åbner kortet")
+    t.locator(".tekstkort button:has-text('Luk')").first.click(); t.wait_for_timeout(500)
+    # Træk flytter stadig
+    t.drag_and_drop(f".sideboks[data-side='4'] .sidetekst[data-tekst='{tid}']", ".sideboks[data-side='6']"); t.wait_for_timeout(1200)
+    tjek(sql(f"select sidenummer from tekster where id = '{tid}'") == "6" and t.locator(".tekstkort").count() == 0, "Træk flytter teksten uden at åbne kortet")
+    # Klik med mus på en annonce åbner aftalen i ny fane
+    with c.expect_page() as ny:
+        t.locator(f".sideboks[data-side='{asid}'] .sideannonce:not(.fyld)").first.click()
+    np_ = ny.value; np_.wait_for_load_state()
+    tjek("/backbone/aftaler/" in np_.url, f"Klik på annoncen åbner aftalen i en ny fane ({np_.url})")
+    np_.close()
+    t.screenshot(path="/tmp/shots/r22-avisen.png")
+    # Mobil: oversigten foldet sammen øverst
+    mo = ctx(b, THOMAS, "thomas@dragoernyt.dk", w=390, h=844, mobile=True).new_page()
+    mo.goto(f"{U}/avisen?uge=2027-01-06"); mo.wait_for_timeout(2500)
+    ob = mo.locator(".avis-oversigt-spalte").bounding_box(); pb = mo.locator(".avis-panel").bounding_box()
+    tjek(ob["y"] < pb["y"] and mo.locator("[data-testid=avis-oversigt]").get_attribute("open") is None, "Mobil: oversigten er foldet sammen øverst")
+    mo.screenshot(path="/tmp/shots/r22-mobil.png")
+    b.close()
+print("FEJL:", fejl or "ingen")

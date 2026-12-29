@@ -39,6 +39,8 @@ with sync_playwright() as p:
     t.screenshot(path="/tmp/shots/r19-byline.png", full_page=True)
     # Tekstkort med beregnere
     r.locator("button:has-text('Åbn')").click(); t.wait_for_timeout(400)
+    tjek(t.locator("[data-testid=billede-cm]").count() == 0 and t.locator("[data-testid=ingen-billeder]").count() == 1, "Billedberegneren starter med 0 billeder")
+    t.locator(".tekstkort button:has-text('+ Billede')").click(); t.wait_for_timeout(200)
     tjek(t.locator("[data-testid=billede-cm]").first.inner_text() == "53 cm", "Billedberegner: Standard 4:3 i 4 spalter = 53 cm")
     k = t.locator(".tekstkort")
     k.locator("select[aria-label='Rubrikkens spalter']").select_option("8")

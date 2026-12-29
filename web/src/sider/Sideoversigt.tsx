@@ -7,6 +7,7 @@ import { SALG_ROLLER, useMe } from "../me";
 import { annoncenr, detSkerSide, medUdgaveSider, sideFor, sideListe, tilladteSider, type Placering, type UdgaveSide } from "../aftaler/typer";
 import { KATEGORIER, brugtCm, cmPaaSide, sideTekst } from "../byline/typer";
 import { hentIndstillinger } from "../byline/plads";
+import TekstVindue from "../byline/TekstVindue";
 
 type Pub = { id: string; navn: string; spalter: number; sidehoejde_mm: number; standard_antal_sider: number };
 type Udgave = { id: string; udgivelsesdato: string; antal_sider: number | null };
@@ -108,9 +109,10 @@ const pct = (n: number) => `${Math.round(n)} %`;
 const scm = (mm: number) => (mm / 10).toLocaleString("da-DK", { maximumFractionDigits: 1 });
 
 const BYT_NOEGLE = "deskflow.avisen.byt";
+const FOERST_NOEGLE = "deskflow.avisen.oversigt";
 const laesByt = () => { try { return localStorage.getItem(BYT_NOEGLE) === "1"; } catch { return false; } };
 
-export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onAendret, genindlaes = 0, toSpalter = false }: { udgaver: Udgave[]; placeringer: Placering[]; onAendret?: () => void; genindlaes?: number; toSpalter?: boolean }) {
+export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onAendret, genindlaes = 0, avisLayout = false }: { udgaver: Udgave[]; placeringer: Placering[]; onAendret?: () => void; genindlaes?: number; avisLayout?: boolean }) {
   const { har } = useMe();
   const navigate = useNavigate();
   const seSalg = har(...SALG_ROLLER);
@@ -130,6 +132,16 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
   const kanRetteSider = har("administrator", "redaktor", "layouter");
   const [visOpsaet, setVisOpsaet] = useState(false);
   const [byt, setByt] = useState(laesByt);
+  const [aabenTekst, setAabenTekst] = useState<string | null>(null);
+  const [fremhaev, setFremhaev] = useState<number | null>(null);
+  const [aabneSider, setAabneSider] = useState<Set<number>>(new Set());
+  const [tekstFoerst, setTekstFoerst] = useState(() => { try { return localStorage.getItem(FOERST_NOEGLE) !== "annoncer"; } catch { return true; } });
+  const skiftFoerst = (t: boolean) => { setTekstFoerst(t); try { localStorage.setItem(FOERST_NOEGLE, t ? "tekster" : "annoncer"); } catch { /* ingen lager */ } };
+  function visSide(n: number) {
+    setFremhaev(n);
+    document.querySelector(`.sideboks[data-side='${n}']`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    window.setTimeout(() => setFremhaev((f) => (f === n ? null : f)), 2500);
+  }
   const skiftByt = () => setByt((b) => { try { localStorage.setItem(BYT_NOEGLE, b ? "0" : "1"); } catch { /* ingen lager */ } return !b; });
 
   useEffect(() => { if (!udgaver.some((u) => u.id === udgId)) setUdgId(udgaver[0]?.id ?? ""); }, [udgaver, udgId]);
@@ -284,12 +296,12 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
   const aktiv = annoncer.find((a) => a.id === (traek ?? valgt));
   const aktivTilladt = aktiv ? tilladt(aktiv) : null;
 
-  const Annonceklods = ({ a, stil }: { a: SideAnnonce; stil?: React.CSSProperties }) => erFyld(a) ? (
+  const Annonceklods = ({ a, stil, iKurv = false }: { a: SideAnnonce; stil?: React.CSSProperties; iKurv?: boolean }) => erFyld(a) ? (
     <div className="sideannonce fyld" style={stil} data-tip={`Fyld side 2 · ${a.spalter} × ${a.hoejde_mm.toLocaleString("da-DK")} mm`}><span className="sideannonce-navn">Fyld side 2</span></div>
   ) : (
     <button type="button" draggable={kanFlytte}
       className={`sideannonce ${binding(a) === "fast" ? "fast-side" : binding(a) === "hoejre" ? "hoejre-side" : ""} ${a.aftaler.redaktionelt ? "redaktionel" : ""} ${a.aftaler.status === "tilbud" ? "tilbud" : ""} ${valgt === a.id ? "valgt" : ""}`}
-      style={stil} data-tip={`${a.aftaler.kunder?.navn ?? a.aftaler.titel} · ${a.spalter} × ${a.hoejde_mm.toLocaleString("da-DK")} mm${binding(a) ? ` · købt som ${koebt(a)?.navn}` : ""}`}
+      style={stil} data-tip={`${a.aftaler.kunder?.navn ?? a.aftaler.titel} · ${a.spalter} × ${a.hoejde_mm.toLocaleString("da-DK")} mm${binding(a) ? ` · købt som ${koebt(a)?.navn}` : ""}${kanFlytte && !iKurv ? " · klik åbner aftalen" : ""}`}
       aria-label={`Annonce ${a.aftaler.kunder?.navn ?? a.aftaler.titel}`}
       onDragStart={(e) => {
         e.dataTransfer.setData("text/plain", a.id);
@@ -305,7 +317,13 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
         setTraek(a.id);
       }}
       onDragEnd={() => { setTraek(null); setOver(null); }}
-      onClick={(e) => { e.stopPropagation(); if (kanFlytte) setValgt(valgt === a.id ? null : a.id); }}>
+      onClick={(e) => {
+        e.stopPropagation();
+        const mus = (e.nativeEvent as PointerEvent).pointerType === "mouse";
+        // På en side, med mus: klik åbner aftalen i en ny fane (træk flytter). I kurven og på telefon: tryk vælger, og så trykker man på en side.
+        if (mus && kanFlytte && !iKurv) { window.open(`/backbone/aftaler/${a.aftaler.id}`, "_blank", "noopener"); return; }
+        if (kanFlytte) setValgt(valgt === a.id ? null : a.id);
+      }}>
       <span className="sideannonce-navn">{a.aftaler.kunder?.navn ?? a.aftaler.titel}</span>
     </button>
   );
@@ -337,7 +355,7 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
           </select>
         )}
         {kanRetteSider && pub && <button type="button" className={`btn-lille ikon-knap ${visOpsaet ? "aktiv" : ""}`} onClick={() => setVisOpsaet((v) => !v)} aria-expanded={visOpsaet} aria-label="Opsætning af udgaven" title="Opsætning af udgaven: antal sider og navngivne sider">⚙</button>}
-        {toSpalter && <button type="button" className="btn-lille ikon-knap byt-knap" onClick={skiftByt} aria-label="Byt om på spalterne" title="Byt om: siderne til venstre eller højre">⇄</button>}
+        {avisLayout && <button type="button" className="btn-lille ikon-knap byt-knap" onClick={skiftByt} aria-label="Byt om på spalterne" title="Byt om på siderne og kurvene">⇄</button>}
         <span className="muted small">{antal} sider · annoncer fylder {pct(annonceAndel)} af avisen · annoncer {scm(total.ann)} · redaktionelt {scm(total.red)} · luft {scm(total.luft)} · tekst {scm(tekstIAlt)} spalte-cm</span>
         <span className="sideforklaring small"><i className="fa-annonce" /> Annonce <i className="fa-redaktionel" /> Redaktionelt <i className="fa-tekst" /> Tekst <i className="fa-luft" /> Luft (2 mm) <i className="fa-fast" /> Fast side <i className="fa-hoejre" /> Højreside <i className="fa-ledig" /> Ledig plads</span>
       </div>
@@ -384,21 +402,22 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
         <div className="sidekurv-titel small">Hvor der er plads <span className="muted">· {kurv.length} {kurv.length === 1 ? "annonce" : "annoncer"} · træk ud på en side</span></div>
         <div className="sidekurv-indhold">
           {kurv.length === 0 && <span className="muted small">Alle annoncer har en side.</span>}
-          {kurv.map((a) => <Annonceklods key={a.id} a={a} stil={{ width: `${Math.min(a.spalter, spalter) * 0.9}rem`, height: `${Math.min(7, Math.max(1.6, a.hoejde_mm / 70))}rem` }} />)}
+          {kurv.map((a) => <Annonceklods key={a.id} a={a} iKurv stil={{ width: `${Math.min(a.spalter, spalter) * 0.9}rem`, height: `${Math.min(7, Math.max(1.6, a.hoejde_mm / 70))}rem` }} />)}
         </div>
       </div>
 
         );
         const tekstkurvEl = (
           <>
-      {(toSpalter || tekster.length > 0) && (
+      {(avisLayout || tekster.length > 0) && (
         <div className={`tekstkurv small ${over === "kurv" && tekstTraek ? "over" : ""}`} aria-label="Tekster uden side" data-testid="tekstkurv"
           onDragOver={(e) => { if (tekstTraek) { e.preventDefault(); setOver("kurv"); } }} onDragLeave={() => setOver(null)}
           onDrop={(e) => { e.preventDefault(); const tid = e.dataTransfer.getData(TEKST_TYPE); if (tid) flytTekst(tid, null); }}>
           <b>Tekster uden side</b> <span className="muted">· {tekstUdenSide.length} · træk ud på en side, eller hertil for at fjerne siden</span>
           <div className="sidekurv-indhold">
             {tekstUdenSide.map((t) => (
-              <span key={t.id} className={`sidetekst-chip ${katAdvarsel(t) ? "advarsel" : ""}`} draggable data-tekst={t.id}
+              <span key={t.id} className={`sidetekst-chip ${katAdvarsel(t) ? "advarsel" : ""}`} draggable data-tekst={t.id} role="button" tabIndex={0} title="Klik for at åbne, træk for at flytte"
+                onClick={() => setAabenTekst(t.id)} onKeyDown={(e) => { if (e.key === "Enter") setAabenTekst(t.id); }}
                 onDragStart={(e) => { e.dataTransfer.setData(TEKST_TYPE, t.id); e.dataTransfer.effectAllowed = "move"; setTekstTraek(t.id); }}
                 onDragEnd={() => { setTekstTraek(null); setOver(null); }}>{tnavn(t)} · {scm(brugtCm(t) * 10)}</span>
             ))}
@@ -423,7 +442,7 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
               const maaIkke = aktiv && !aktivTilladt?.has(n);
               return (
                 <div key={n} className="sideboks-ramme">
-                  <div className={`sideboks ${fyld > 100.001 ? "overfyldt" : ""} ${lay.fejl.length ? "forkert" : ""} ${over === n ? "over" : ""} ${maaIkke ? "spaerret" : ""}`}
+                  <div className={`sideboks ${fremhaev === n ? "fremhaevet" : ""} ${fyld > 100.001 ? "overfyldt" : ""} ${lay.fejl.length ? "forkert" : ""} ${over === n ? "over" : ""} ${maaIkke ? "spaerret" : ""}`}
                     {...dropProps(n)} aria-label={`Side ${n}: ${pct(fyld)} optaget`} data-side={n}>
                     {hv > 0 && <div className="sidehoved" style={{ height: `${Math.min(100, (hv / sideAreal) * 100)}%` }} title="Avishoved" />}
                     {(() => {
@@ -432,8 +451,9 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
                         const h = Math.max(0, Math.min(100 - top, ((cmPaaSide(t, n) * 10) / sideAreal) * 100));
                         const del = t.til_side ? (t.sidenummer === n ? "opslag-venstre" : "opslag-hoejre") : "";
                         const el = (
-                          <div key={t.id} className={`sidetekst ${del} ${katAdvarsel(t) ? "advarsel" : ""}`} style={{ top: `${top}%`, height: `${h}%` }} draggable data-tekst={t.id}
-                            data-tip={`${tnavn(t)} (${scm(brugtCm(t) * 10)} scm${t.til_side ? `, side ${sideTekst(t)}` : ""})${katAdvarsel(t) ? ` · ⚠ ${katAdvarsel(t)}` : ""}`} aria-label={`Tekst ${tnavn(t)} på side ${n}`}
+                          <div key={t.id} className={`sidetekst ${del} ${katAdvarsel(t) ? "advarsel" : ""}`} style={{ top: `${top}%`, height: `${h}%` }} draggable data-tekst={t.id} role="button" tabIndex={0}
+                            onClick={(e) => { e.stopPropagation(); setAabenTekst(t.id); }} onKeyDown={(e) => { if (e.key === "Enter") setAabenTekst(t.id); }}
+                            data-tip={`Klik for at åbne · ${tnavn(t)} (${scm(brugtCm(t) * 10)} scm${t.til_side ? `, side ${sideTekst(t)}` : ""})${katAdvarsel(t) ? ` · ⚠ ${katAdvarsel(t)}` : ""}`} aria-label={`Tekst ${tnavn(t)} på side ${n}`}
                             onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData(TEKST_TYPE, t.id); e.dataTransfer.effectAllowed = "move"; setTekstTraek(t.id); }}
                             onDragEnd={() => { setTekstTraek(null); setOver(null); }}>
                             {h > 4 && del !== "opslag-hoejre" && <span className="sidetekst-navn">{t.til_side ? "↔ " : ""}{tnavn(t)}</span>}
@@ -477,14 +497,66 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
         ))}
       </div>
         );
-        if (!toSpalter) return <>{kurvEl}{tekstkurvEl}{listeEl}</>;
+        if (!avisLayout) return <>{kurvEl}{tekstkurvEl}{listeEl}</>;
+        const startAaben = typeof window !== "undefined" && window.matchMedia?.("(min-width: 900px)").matches;
+        const alleAabne = aabneSider.size === antal;
+        const oversigtEl = (
+          <details className="avis-oversigt small" open={startAaben} data-testid="avis-oversigt">
+            <summary><b>Alle sider</b></summary>
+            <div className="oversigt-top">
+              <div className="segment" role="group" aria-label="Øverst">
+                <button type="button" className={tekstFoerst ? "aktiv" : ""} aria-pressed={tekstFoerst} onClick={() => skiftFoerst(true)}>Tekster først</button>
+                <button type="button" className={!tekstFoerst ? "aktiv" : ""} aria-pressed={!tekstFoerst} onClick={() => skiftFoerst(false)}>Annoncer først</button>
+              </div>
+              <button type="button" className="btn-link" onClick={() => setAabneSider(alleAabne ? new Set() : new Set(Array.from({ length: antal }, (_, i) => i + 1)))}>{alleAabne ? "Fold alle sammen" : "Fold alle ud"}</button>
+            </div>
+            <ul className="oversigt-liste">
+              {Array.from({ length: antal }, (_, i) => i + 1).map((n) => {
+                const lay = layouts.get(n)!; const o = optaget(lay.blokke);
+                const tk = tekstPaa(n), hv = hovedPaa(n); const ledig = sideAreal - o.ann - o.red - o.luft - hv - tk;
+                const navn = navne[n - 1]?.tekst.split(" · ")[1];
+                const sideT = tekster.filter((t) => cmPaaSide(t, n) > 0 || t.sidenummer === n);
+                const aaben = aabneSider.has(n);
+                const tGruppe = (
+                  <div key="t" className="oversigt-gruppe"><div className="detalje-titel">Tekster ({sideT.length})</div>
+                    {sideT.length === 0 ? <span className="muted">Ingen</span> : <ul>{sideT.map((t) => (
+                      <li key={t.id}><button type="button" className="btn-link" onClick={() => setAabenTekst(t.id)}>{tnavn(t)}</button> <span className="muted">{scm(cmPaaSide(t, n) * 10)}{t.til_side ? ` · ${sideTekst(t)}` : ""}</span>{katAdvarsel(t) && <span className="gul" title={katAdvarsel(t)!}> ⚠</span>}</li>
+                    ))}</ul>}
+                  </div>
+                );
+                const aGruppe = (
+                  <div key="a" className="oversigt-gruppe"><div className="detalje-titel">Annoncer ({lay.blokke.length})</div>
+                    {lay.blokke.length === 0 ? <span className="muted">Ingen</span> : <ul>{lay.blokke.map((b) => {
+                      const navnA = erFyld(b) ? "Fyld side 2" : b.aftaler.kunder?.navn ?? b.aftaler.titel;
+                      return (
+                        <li key={b.id}>{kanFlytte && !erFyld(b) ? <a href={`/backbone/aftaler/${b.aftaler.id}`} target="_blank" rel="noopener">{navnA}</a> : navnA} <span className="muted">{b.spalter} × {b.hoejde_mm.toLocaleString("da-DK")} mm</span></li>
+                      );
+                    })}</ul>}
+                  </div>
+                );
+                return (
+                  <li key={n} className={aaben ? "aaben" : ""} data-side-oversigt={n}>
+                    <button type="button" className="oversigt-side" aria-expanded={aaben}
+                      onClick={() => { setAabneSider((s) => { const x = new Set(s); if (x.has(n)) x.delete(n); else x.add(n); return x; }); if (!aaben) visSide(n); }}>
+                      <span className="pil">{aaben ? "▾" : "▸"}</span><b>{n}</b>{navn && <span className="muted"> · {navn}</span>}
+                      <span className={`oversigt-tal ${ledig < -0.05 ? "roed" : "muted"}`}>{sideT.length} t · {lay.blokke.length} a · {scm(ledig)} ledig</span>
+                    </button>
+                    {aaben && <div className="oversigt-indhold">{tekstFoerst ? [tGruppe, aGruppe] : [aGruppe, tGruppe]}</div>}
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
+        );
         return (
-          <div className={`avis-tospalter ${byt ? "byttet" : ""}`} data-testid="avis-tospalter">
+          <div className={`avis-spalter ${byt ? "byttet" : ""}`} data-testid="avis-spalter">
+            <aside className="avis-oversigt-spalte" aria-label="Gennemgang af alle sider">{oversigtEl}</aside>
             <div className="avis-sider">{listeEl}</div>
             <aside className="avis-panel" aria-label="Annoncer og tekster uden side">{kurvEl}{tekstkurvEl}</aside>
           </div>
         );
       })()}
+      {aabenTekst && <TekstVindue id={aabenTekst} onLuk={() => setAabenTekst(null)} onAendret={() => { hentTekster(); onAendret?.(); }} />}
       {advarsel && (
         <div className="dialog-baggrund" onClick={() => setAdvarsel(null)}>
           <div className="dialog" role="alertdialog" aria-modal="true" aria-label="Annoncen har en fast placering" onClick={(e) => e.stopPropagation()}>

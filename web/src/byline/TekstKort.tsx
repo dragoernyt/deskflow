@@ -15,7 +15,7 @@ export default function TekstKort({ tekst: t, folk, udgaver, antalSider, serie, 
   onGem: (f: Partial<Tekst>) => void; onAvis: (til: string | null) => void; onNySerie: () => void; onFjernSerie: () => void;
   onSlet: () => void; onLuk: () => void; onAabn: (id: string) => void;
 }) {
-  const [billeder, setBilleder] = useState<{ format: string; spalter: number }[]>([{ format: BILLEDFORMATER[0].navn, spalter: 4 }]);
+  const [billeder, setBilleder] = useState<{ format: string; spalter: number }[]>([]);
   const [rub, setRub] = useState({ spalter: 4, anslag: 0, pkt: 34, trompet: false, under: 0 });
   const [slet, setSlet] = useState(false);
   const u = udgaver.find((x) => x.id === t.udgave_id);
@@ -98,6 +98,7 @@ export default function TekstKort({ tekst: t, folk, udgaver, antalSider, serie, 
           <summary>Billeder og rubrik</summary>
           <div className="small">
             <b>Billeder</b>
+            {billeder.length === 0 && <span className="muted small" data-testid="ingen-billeder">0 billeder</span>}
             {billeder.map((b, i) => (
               <div className="row" key={i}>
                 <select value={b.format} onChange={(e) => setBilleder((l) => l.map((x, j) => (j === i ? { ...x, format: e.target.value } : x)))} aria-label="Billedformat">
@@ -107,7 +108,7 @@ export default function TekstKort({ tekst: t, folk, udgaver, antalSider, serie, 
                   {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => <option key={s} value={s}>{s} sp.</option>)}
                 </select>
                 <span data-testid="billede-cm">{billedeCm(b.format, b.spalter)} cm</span>
-                {billeder.length > 1 && <button type="button" className="btn-link" onClick={() => setBilleder((l) => l.filter((_, j) => j !== i))}>Fjern</button>}
+                {<button type="button" className="btn-link" onClick={() => setBilleder((l) => l.filter((_, j) => j !== i))}>Fjern</button>}
               </div>
             ))}
             <button type="button" className="btn-link" onClick={() => setBilleder((l) => [...l, { format: BILLEDFORMATER[0].navn, spalter: 4 }])}>+ Billede</button>
