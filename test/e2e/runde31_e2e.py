@@ -1,0 +1,63 @@
+# Ende-til-ende-test: fyldannoncer under Dragør Nyt og i Avisen, rubrikannoncer med pris pr. linje og grafikerens størrelse.
+exec(open('/home/claude/deskflow/test/e2e/kunder_e2e.py').read().split("with sync_playwright() as p:")[0])
+from playwright.sync_api import sync_playwright
+U = "http://localhost:4173"
+sql("insert into kunder (navn) values ('Dragør Nyt'), ('R31 Køber')")
+DN = sql("select id from kunder where navn = 'Dragør Nyt'")
+RK = sql("select rubrik_kunde()")
+DATO = sql("select min(udgivelsesdato) from udgaver where udgivelsesdato >= current_date and not aflyst")
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+    t = ctx(b, THOMAS, "thomas@dragoernyt.dk", w=1400, h=1000).new_page()
+    t.on("dialog", lambda d: d.accept())
+    # ── Fyldannonce på Håndværkersiden
+    t.goto(f"{U}/backbone/kunder/{DN}"); t.wait_for_timeout(2500)
+    tjek(t.locator("[data-testid=fyldannoncer]").count() == 1, "Dragør Nyt har boksen Fyldannoncer")
+    t.click("[data-testid=fyld-ny]"); t.wait_for_timeout(1500)
+    t.fill("[data-testid=fyld-titel]", "Kategori: VVS"); t.fill("[data-testid=fyld-spalter]", "2"); t.fill("[data-testid=fyld-hoejde]", "20")
+    tjek("Håndværkersiden" in t.locator("[data-testid=fyld-placering] option:checked").inner_text(), "Håndværkersiden er valgt på forhånd")
+    t.click("[data-testid=fyld-opret]"); t.wait_for_timeout(2500)
+    tjek(t.locator("[data-testid=fyld-raekke]", has_text="Kategori: VVS").count() == 1, "Fyldannoncen står på listen")
+    tjek(sql("select count(*) from aftaler where fyldannonce and egenannonce and titel = 'Kategori: VVS' and moenster = 'hver' and til_dato is null") == "1", "Fyldannoncen er en løbende egenannonce hver uge")
+    t.screenshot(path="/tmp/shots/r31-fyld.png")
+    # ── Rubrikannoncer: pris pr. linje i Indstillinger
+    t.goto(f"{U}/indstillinger/priser"); t.wait_for_timeout(2500)
+    t.fill("[data-testid=rubrik-pris-felt]", "12,50"); t.click("[data-testid=rubrik-pris-gem]"); t.wait_for_timeout(1500)
+    tjek(sql("select vaerdi->>'pris_pr_linje' from indstillinger where noegle = 'rubrik'") == "12.5", "Pris pr. linje gemt")
+    # Kundekortet for Rubrikannoncer
+    t.goto(f"{U}/backbone/kunder/{RK}"); t.wait_for_timeout(3000)
+    tjek(t.locator("[data-testid=rubrik-kunde]").count() == 1, "Rubrikannoncer har rubrikken på kundekortet")
+    t.click("[data-testid=rubrik-plus]"); t.fill("[data-testid=rubrik-soeg]", "R31 Kø"); t.wait_for_timeout(1200)
+    t.locator(".valgliste-fund button", has_text="R31 Køber").click(); t.fill("[data-testid=rubrik-linjer]", "4"); t.fill("[data-testid=rubrik-tekst]", "Sælges: barnevogn")
+    t.click("[data-testid=rubrik-tilfoej]"); t.wait_for_timeout(2000)
+    tjek("50,00 kr." in t.locator("[data-testid=rubrik-raekke]", has_text="R31 Køber").inner_text(), "4 linjer à 12,50 kr. = 50,00 kr.")
+    # Ny kunde direkte fra rubrikken
+    t.click("[data-testid=rubrik-plus]"); t.fill("[data-testid=rubrik-soeg]", "R31 Ny Privat"); t.wait_for_timeout(1200)
+    t.fill("[data-testid=rubrik-linjer]", "2"); t.click("[data-testid=rubrik-tilfoej]"); t.wait_for_timeout(2000)
+    tjek(sql("select kategori from kunder where navn = 'R31 Ny Privat'") == "privat", "Ny køber oprettet som privatkunde")
+    tjek(t.locator("[data-testid=rubrik-raekke]").count() == 2, "To købere i rubrikken")
+    tjek(sql("select count(*) from indrykninger i join aftaler a on a.id = i.aftale_id where a.rubrik_linjer is not null") == "0", "Køberne fylder ikke selv i avisen")
+    tjek("Størrelse mangler" in t.inner_text("[data-testid=rubrik-stoerrelse]"), "Størrelse mangler, indtil grafikeren har sat den")
+    t.screenshot(path="/tmp/shots/r31-rubrik.png")
+    # ── Avisen: fyld og rubrik i den valgte uge
+    t.goto(f"{U}/avisen?uge={DATO}"); t.wait_for_timeout(3500)
+    tjek("Kategori: VVS" in t.inner_text("[data-testid=fyld-i-avisen]"), "Avisen viser fyldannoncen i ugen")
+    tjek(t.locator(".avis-panel [data-testid=rubrik-raekke]").count() == 2, "Avisen viser rubrikkens købere")
+    t.close()
+    # Layouteren sætter størrelsen i Avisen
+    l = ctx(b, LISE, "lise@dragoernyt.dk", w=1400, h=1000).new_page()
+    l.goto(f"{U}/avisen?uge={DATO}"); l.wait_for_timeout(3500)
+    tjek(l.locator(".avis-panel [data-testid=rubrik-plus]").count() == 0 and "kr." not in l.inner_text(".avis-panel [data-testid=rubrik]"), "Layouteren ser ingen priser og kan ikke tilføje købere")
+    l.fill(".avis-panel [data-testid=rubrik-spalter]", "2"); l.fill(".avis-panel [data-testid=rubrik-hoejde]", "60")
+    l.click(".avis-panel [data-testid=rubrik-gem-stoerrelse]"); l.wait_for_timeout(3000)
+    tjek(sql(f"select count(*) from indrykninger i join aftaler a on a.id = i.aftale_id where a.rubrik_blok and i.spalter = 2 and i.hoejde_mm = 60") == "1", "Rubrikken står i avisen med grafikerens størrelse")
+    tjek(l.locator(".sideannonce.rubrikblok").count() == 1, "Rubrikken vises som én annonce i Avisen")
+    l.screenshot(path="/tmp/shots/r31-avisen.png")
+    # Mobil
+    m = ctx(b, THOMAS, "thomas@dragoernyt.dk", w=390, h=844, mobile=True).new_page()
+    m.goto(f"{U}/backbone/kunder/{RK}"); m.wait_for_timeout(3000)
+    tjek(m.evaluate("document.documentElement.scrollWidth") <= 392, "Mobil: rubrikken uden vandret rulning")
+    m.goto(f"{U}/backbone/kunder/{DN}"); m.wait_for_timeout(2500)
+    tjek(m.evaluate("document.documentElement.scrollWidth") <= 392, "Mobil: fyldannoncer uden vandret rulning")
+    b.close()
+print("FEJL:", fejl) if fejl else print("ALLE OK")

@@ -189,6 +189,8 @@ export default function Priser() {
         </table>
       </div>
 
+      <RubrikPris />
+
       <h2>Navngivne sider</h2>
       <p className="muted small">Koster som udgangspunkt det samme som den placering, de følger. Giv en særpris, hvis en side skal koste noget andet.</p>
       <div className="table-wrap">
@@ -288,5 +290,36 @@ function PrøvPris({ placeringer, udgaver, ugemt }: { placeringer: Placering[]; 
         </table>
       )}
     </section>
+  );
+}
+
+/** Rubrikannoncer: pris pr. linje. Gemmes med det samme. Gælder nye rubrikannoncer; de tilføjede beholder deres pris. */
+function RubrikPris() {
+  const [pris, setPris] = useState("");
+  const [gemt, setGemt] = useState<string | null>(null);
+  const [vaerdi, setVaerdi] = useState<Record<string, unknown>>({});
+  useEffect(() => {
+    supabase.from("indstillinger").select("vaerdi").eq("noegle", "rubrik").maybeSingle().then(({ data }) => {
+      const v = ((data as { vaerdi: Record<string, unknown> } | null)?.vaerdi) ?? {};
+      setVaerdi(v); setPris(String(v.pris_pr_linje ?? 0).replace(".", ","));
+    });
+  }, []);
+  async function gem() {
+    const n = Number(pris.replace(",", "."));
+    if (!(n >= 0)) { setGemt("Skriv en pris i kroner."); return; }
+    const ny = { ...vaerdi, pris_pr_linje: n };
+    const { error } = await supabase.from("indstillinger").upsert({ noegle: "rubrik", vaerdi: ny });
+    setGemt(error ? "Prisen kunne ikke gemmes." : "Gemt."); if (!error) setVaerdi(ny);
+  }
+  return (
+    <>
+      <h2>Rubrikannoncer</h2>
+      <div className="row" style={{ gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }} data-testid="rubrik-pris">
+        <label className="inline">Pris pr. linje <input inputMode="decimal" style={{ width: "6rem" }} value={pris} onChange={(e) => { setPris(e.target.value); setGemt(null); }} aria-label="Pris pr. linje" data-testid="rubrik-pris-felt" /> kr.</label>
+        <button className="btn-lille" onClick={gem} data-testid="rubrik-pris-gem">Gem</button>
+        {gemt && <span className="small muted">{gemt}</span>}
+      </div>
+      <p className="muted small">Uden moms og uden rabat. Gælder nye rubrikannoncer. Dem, der allerede er tilføjet, beholder deres pris.</p>
+    </>
   );
 }

@@ -8,19 +8,20 @@ import { annoncenr, detSkerSide, medUdgaveSider, sideFor, sideListe, tilladteSid
 import { KATEGORIER, brugtCm, cmPaaSide, sideTekst } from "../byline/typer";
 import { hentIndstillinger } from "../byline/plads";
 import TekstVindue from "../byline/TekstVindue";
+import { RubrikUge } from "../kunder/Rubrik";
 
 type Pub = { id: string; navn: string; spalter: number; sidehoejde_mm: number; standard_antal_sider: number };
 type Udgave = { id: string; udgivelsesdato: string; antal_sider: number | null };
 export type SideAnnonce = {
   id: string; loebenummer: number | null; spalter: number; hoejde_mm: number; placering_id: string; side_id: string | null; sidenummer: number | null;
-  aftaler: { id: string; ordrenummer: number | null; titel: string; status: string; redaktionelt: boolean; fyld: boolean; kunder: { navn: string } | null };
+  aftaler: { id: string; ordrenummer: number | null; titel: string; status: string; redaktionelt: boolean; fyld: boolean; fyldannonce?: boolean; rubrik_blok?: boolean; kunder: { navn: string } | null };
   saelger_navn?: string | null;
 };
 export type SideplanRaekke = { id: string; udgave_id: string; loebenummer: number | null; spalter: number; hoejde_mm: number | string; placering_id: string; side_id: string | null; sidenummer: number | null;
-  aftale_id: string; ordrenummer: number | null; titel: string; aftalestatus: string; redaktionelt: boolean; fyld: boolean; kunde_navn: string | null; saelger_navn: string | null };
+  aftale_id: string; ordrenummer: number | null; titel: string; aftalestatus: string; redaktionelt: boolean; fyld: boolean; kunde_navn: string | null; saelger_navn: string | null; fyldannonce?: boolean; rubrik_blok?: boolean };
 export const fraSideplan = (r: SideplanRaekke): SideAnnonce & { udgave_id: string } => ({
   id: r.id, udgave_id: r.udgave_id, loebenummer: r.loebenummer, spalter: r.spalter, hoejde_mm: Number(r.hoejde_mm), placering_id: r.placering_id, side_id: r.side_id, sidenummer: r.sidenummer,
-  aftaler: { id: r.aftale_id, ordrenummer: r.ordrenummer, titel: r.titel, status: r.aftalestatus, redaktionelt: r.redaktionelt, fyld: r.fyld, kunder: r.kunde_navn ? { navn: r.kunde_navn } : null },
+  aftaler: { id: r.aftale_id, ordrenummer: r.ordrenummer, titel: r.titel, status: r.aftalestatus, redaktionelt: r.redaktionelt, fyld: r.fyld, fyldannonce: !!r.fyldannonce, rubrik_blok: !!r.rubrik_blok, kunder: r.kunde_navn ? { navn: r.kunde_navn } : null },
   saelger_navn: r.saelger_navn });
 /** Siden, annoncen står på: ugens eget sidenummer, ellers den navngivne/købte side */
 export function sideNrFor(a: SideAnnonce, placeringer: Placering[], antal: number) {
@@ -304,8 +305,8 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
     <div className="sideannonce fyld" style={stil} data-tip={`Fyld side 2 · ${a.spalter} × ${a.hoejde_mm.toLocaleString("da-DK")} mm`}><span className="sideannonce-navn">Fyld side 2</span></div>
   ) : (
     <button type="button" draggable={kanFlytte}
-      className={`sideannonce ${binding(a) === "fast" ? "fast-side" : binding(a) === "hoejre" ? "hoejre-side" : ""} ${a.aftaler.redaktionelt ? "redaktionel" : ""} ${a.aftaler.status === "tilbud" ? "tilbud" : ""} ${valgt === a.id ? "valgt" : ""}`}
-      style={stil} data-tip={`${a.aftaler.kunder?.navn ?? a.aftaler.titel} · ${a.spalter} × ${a.hoejde_mm.toLocaleString("da-DK")} mm${binding(a) ? ` · købt som ${koebt(a)?.navn}` : ""}${kanFlytte && !iKurv ? " · klik åbner aftalen" : ""}`}
+      className={`sideannonce ${binding(a) === "fast" ? "fast-side" : binding(a) === "hoejre" ? "hoejre-side" : ""} ${a.aftaler.redaktionelt ? "redaktionel" : ""} ${a.aftaler.status === "tilbud" ? "tilbud" : ""} ${a.aftaler.fyldannonce ? "fyldannonce" : ""} ${a.aftaler.rubrik_blok ? "rubrikblok" : ""} ${valgt === a.id ? "valgt" : ""}`}
+      style={stil} data-tip={`${a.aftaler.fyldannonce ? `Fyld: ${a.aftaler.titel}` : a.aftaler.kunder?.navn ?? a.aftaler.titel} · ${a.spalter} × ${a.hoejde_mm.toLocaleString("da-DK")} mm${binding(a) ? ` · købt som ${koebt(a)?.navn}` : ""}${kanFlytte && !iKurv ? " · klik åbner aftalen" : ""}`}
       aria-label={`Annonce ${a.aftaler.kunder?.navn ?? a.aftaler.titel}`}
       onDragStart={(e) => {
         e.dataTransfer.setData("text/plain", a.id);
@@ -430,6 +431,20 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
       )}
           </>
         );
+        const fyldListe = annoncer.filter((a) => a.aftaler.fyldannonce).sort((x, y) => (sideNr(x) ?? 999) - (sideNr(y) ?? 999) || x.aftaler.titel.localeCompare(y.aftaler.titel, "da"));
+        const fyldRubrikEl = seKunder && udgId ? (
+          <>
+            <div className="fyldkurv small" data-testid="fyld-i-avisen">
+              <b>Fyldannoncer i avisen</b> <span className="muted">· {fyldListe.length}</span>
+              {fyldListe.length === 0 ? <div className="muted">Ingen fyldannoncer i denne avis.</div> : (
+                <ul className="fyldliste">{fyldListe.map((a) => (
+                  <li key={a.id}><a href={`/backbone/aftaler/${a.aftaler.id}`} target="_blank" rel="noopener">{a.aftaler.titel}</a>
+                    <span className="muted"> · {a.spalter} × {a.hoejde_mm.toLocaleString("da-DK")} mm · {sideNr(a) ? `side ${sideNr(a)}` : "uden side"}</span></li>))}</ul>
+              )}
+            </div>
+            <div className="fyldkurv small"><RubrikUge key={udgId} udgaveId={udgId} kompakt onAendret={() => { hent(); onAendret?.(); }} /></div>
+          </>
+        ) : null;
         const listeEl = (
       <div className="sideopslag-liste">
         {opslag.map((o) => (
@@ -559,7 +574,7 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
               {sammen ? <button type="button" className="oversigt-stribe" onClick={() => foldOversigt(false)} aria-label="Fold Alle sider ud" title="Vis Alle sider">» <span>Alle sider</span></button> : oversigtEl}
             </aside>
             <div className="avis-sider">{listeEl}</div>
-            <aside className="avis-panel" aria-label="Annoncer og tekster uden side">{kurvEl}{tekstkurvEl}</aside>
+            <aside className="avis-panel" aria-label="Annoncer og tekster uden side">{kurvEl}{tekstkurvEl}{fyldRubrikEl}</aside>
           </div>
         );
       })()}

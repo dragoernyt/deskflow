@@ -8,6 +8,8 @@ import { tidspunkt } from "../format";
 import GemBar from "../GemBar";
 import UgeMaerke from "../UgeMaerke";
 import HurtigBooking from "./HurtigBooking";
+import Fyldannoncer from "./Fyldannoncer";
+import { RubrikKunde } from "./Rubrik";
 import { DelEditor, hentDeling, delingTilLinjer, delingFejl, nyDeling, type Deling } from "../Fordeling";
 import {
   KATEGORIER, KUNDE_FELTER, MEDIER, SALGSSTATUS, SALGSSTATUS_TEKST, gaeldendeRabat, tomKontakt, tomKunde, trinProcent,
@@ -722,6 +724,8 @@ export default function Kundekort() {
           ))}
         </nav>
         <div className="faneindhold" role="tabpanel">
+          {fane === "overblik" && !ny && id && <RubrikKunde kundeId={id} />}
+          {(fane === "overblik" || fane === "aftaler") && !ny && id && orig.kunde.navn === "Dragør Nyt" && <Fyldannoncer kundeId={id} />}
           {(fane === "overblik" || fane === "aftaler") && !ny && id && seSalg && orig.kunde.status !== "lukket" && (
             <div style={{ marginBottom: "0.8rem" }}><HurtigBooking kundeId={id} kundeNavn={orig.kunde.navn} onBooket={() => { setBookNr((n) => n + 1); if (!aendringer.antal) hent(); }} /></div>
           )}

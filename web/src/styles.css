@@ -919,3 +919,16 @@ button.btn-lille { background: none; font: inherit; font-size: 0.85rem; font-wei
 .flag-top-titel { font-weight: 700; font-size: 1.1rem; margin-bottom: 0.4rem; color: #b45309; }
 .flag-top .flagboks li { display: flex; gap: 0.6rem; align-items: flex-start; justify-content: space-between; padding: 0.35rem 0; border-top: 1px solid var(--line); }
 .flag-top .flagboks li:first-child { border-top: 0; }
+/* Fyldannoncer og rubrikannoncer */
+.fyldkurv { border: 1px dashed var(--border, rgba(128,128,128,0.5)); border-radius: 10px; padding: 0.5rem 0.8rem; margin-bottom: 0.9rem; }
+.fyldliste { list-style: none; margin: 0.3rem 0 0; padding: 0; }
+.fyldliste li { padding: 0.15rem 0; }
+.sideannonce.fyldannonce { background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255,255,255,0.18) 6px 8px); }
+.sideannonce.rubrikblok { outline: 2px dotted rgba(255,255,255,0.6); outline-offset: -3px; }
+.rubrik-tabel td { vertical-align: middle; }
+.rubrik input.lille { width: 4.2rem; }
+.rubrik-stoerrelse { flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.4rem; }
+.rubrik .valgt-kunde { display: block; padding: 0.4rem 0; font-weight: 600; }
+.rubrik.kompakt .table.kort { font-size: 0.85rem; }
+.rubrik-ny .valgliste-fund { display: flex; flex-direction: column; gap: 0.2rem; }
+.rubrik-ny .valgliste-fund button { text-align: left; background: none; border: 1px solid var(--border, rgba(128,128,128,0.4)); border-radius: 8px; padding: 0.35rem 0.6rem; color: inherit; cursor: pointer; font: inherit; }

@@ -26,7 +26,7 @@ type Beregning = { netto: number; brutto: number; samlet_rabat: number; andel_af
 
 const idag = () => new Date().toISOString().slice(0, 10);
 const lig = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const AFTALE_FELTER = ["kunde_id", "titel", "type", "status", "egenannonce", "redaktionelt", "print", "fra_dato", "til_dato", "moenster", "spalter", "hoejde_mm", "placering_id", "side_id", "note", "saelger_id"] as const;
+const AFTALE_FELTER = ["kunde_id", "titel", "type", "status", "egenannonce", "fyldannonce", "redaktionelt", "print", "fra_dato", "til_dato", "moenster", "spalter", "hoejde_mm", "placering_id", "side_id", "note", "saelger_id"] as const;
 const IND_FELTER = ["tillaeg_id", "afvigende", "spalter", "hoejde_mm", "placering_id", "side_id", "sidenummer", "status", "annoncetype", "aflyst", "note"] as const;
 
 let sikretUdgaver = false;
@@ -96,7 +96,7 @@ export default function Aftale() {
       const naeste = ((ud.data ?? []) as UdgaveMini[]).find((u) => u.udgivelsesdato >= idag() && !u.aflyst);
       const start: AftaleT = {
         id: "", ordrenummer: null, kunde_id: k?.id ?? "", publikation_id: p.id, titel: "", type: "engang",
-        status: "aktiv", egenannonce: false, redaktionelt: false, print: true, saelger_id: null, fra_dato: naeste?.udgivelsesdato ?? idag(), til_dato: naeste?.udgivelsesdato ?? idag(), moenster: "hver",
+        status: "aktiv", egenannonce: false, fyldannonce: false, redaktionelt: false, print: true, saelger_id: null, fra_dato: naeste?.udgivelsesdato ?? idag(), til_dato: naeste?.udgivelsesdato ?? idag(), moenster: "hver",
         spalter: 2, hoejde_mm: 100, placering_id: pls.find((x) => x.navn === "Fri placering")?.id ?? pls[0]?.id ?? "",
         side_id: k?.fast_side_id ?? null, note: "",
       };
@@ -369,7 +369,8 @@ export default function Aftale() {
       <div className="row wrap kundehoved">
         <h1>{ny ? "Ny aftale" : `Aftale ${orig.a.ordrenummer}`}{orig.a.titel && !ny && <span className="muted"> · {orig.a.titel}</span>}</h1>
         <span className={`maerke ${a.status === "tilbud" ? "gul" : a.status === "aktiv" ? "blaa" : ""}`}>{STATUSSER.find((s) => s.v === a.status)?.t}</span>
-        {a.egenannonce && <span className="maerke">{a.redaktionelt ? "Redaktionelt" : "Egenannonce"}</span>}
+        {a.egenannonce && <span className="maerke">{a.redaktionelt ? "Redaktionelt" : a.fyldannonce ? "Fyld" : "Egenannonce"}</span>}
+        {a.rubrik_linjer && <span className="maerke">Rubrikannonce · {a.rubrik_linjer} linjer</span>}
         <div className="spacer" />
         {!ny && (() => {
           const aabne = noter.filter((n) => n.type === "flag" && !n.loest).length;
@@ -484,7 +485,8 @@ export default function Aftale() {
             <option value="print">Print (evt. med online og SoMe)</option><option value="online">Kun online og SoMe</option></select>
             {a.print && !ny && orig.ind.length > 0 && <span className="small muted">Har uger i avisen, så den kan ikke laves om til kun online</span>}</label>
           {a.print && <label className="bred">Hvilke uger<select value={a.moenster} disabled={!kanRette} onChange={(e) => setAftale({ moenster: e.target.value as AftaleT["moenster"] })}>{MOENSTRE.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}</select></label>}
-          <label className="bred inline"><input type="checkbox" checked={a.egenannonce} disabled={!kanRette} onChange={(e) => setAftale(e.target.checked ? { egenannonce: true } : { egenannonce: false, redaktionelt: false })} /> Egenannonce (faktureres ikke)</label>
+          <label className="bred inline"><input type="checkbox" checked={a.egenannonce} disabled={!kanRette} onChange={(e) => setAftale(e.target.checked ? { egenannonce: true } : { egenannonce: false, redaktionelt: false, fyldannonce: false })} /> Egenannonce (faktureres ikke)</label>
+          {a.egenannonce && <label className="bred inline indrykket"><input type="checkbox" checked={!!a.fyldannonce} disabled={!kanRette} onChange={(e) => setAftale({ fyldannonce: e.target.checked })} data-testid="fyldannonce" /> Fyldannonce (står under Fyldannoncer i Avisen)</label>}
           {a.egenannonce && <label className="bred inline indrykket"><input type="checkbox" checked={a.redaktionelt} disabled={!kanRette} onChange={(e) => setAftale({ redaktionelt: e.target.checked })} /> Regnes som redaktionelt (fx kolofonen)</label>}
           <label className="bred">Note<textarea rows={2} value={a.note} disabled={!kanRette} onChange={(e) => setAftale({ note: e.target.value })} /></label>
         </section>
