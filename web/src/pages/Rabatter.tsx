@@ -201,6 +201,7 @@ export default function Rabatter() {
         <p className="muted small">Den samlede rabat bliver aldrig over 100 %. Rabataftaler og manuel rabat gælder ikke online og SoMe.</p>
       </div>
 
+      <Aarskunder />
       <NyeRabatter />
 
       <GemBar antal={antal} gemmer={gemmer} besked={besked?.tekst ?? null} fejl={!!besked?.fejl}
@@ -244,6 +245,60 @@ function NyeRabatter() {
           </table>
         )}
         <p className="muted small">Ret rabatten på kundekortet under Salg. "Afviger" betyder, at kunden har fået en anden rabat, end aftalerne giver i dag.</p>
+      </div>
+    </>
+  );
+}
+
+type AarsRaekke = { kunde_id: string; kunde: string; kundenummer: number | null; aftale_id: string; titel: string;
+  nuvaerende: string | null; nuvaerende_procent: number | null; trin_id: string; navn: string; procent: number; gyldig_fra: string };
+const pct = (n: number | null) => String(Number(n)).replace(".", ",") + " %";
+
+/** Kunder med en årsaftale (hver uge i mindst et år), som har en lavere rabat end Årskunde */
+function Aarskunder() {
+  const [rows, setRows] = useState<AarsRaekke[] | null>(null);
+  const [besked, setBesked] = useState<string | null>(null);
+  const [arbejder, setArbejder] = useState(false);
+  const hent = useCallback(() => {
+    supabase.rpc("aarskunder_uden_rabat").then(({ data }) => setRows((data ?? []) as AarsRaekke[]));
+  }, []);
+  useEffect(() => { hent(); }, [hent]);
+  const giv = async (liste: AarsRaekke[]) => {
+    setArbejder(true); setBesked(null);
+    let fejl = 0;
+    for (const r of liste) {
+      const { error } = await supabase.rpc("opgrader_rabat", { p_kunde_id: r.kunde_id, p_trin_id: r.trin_id, p_fra: r.gyldig_fra });
+      if (error) fejl++;
+    }
+    setArbejder(false);
+    setBesked(fejl ? `${liste.length - fejl} rettet, ${fejl} fejlede.` : liste.length === 1 ? `${liste[0].kunde} har fået ${liste[0].navn}.` : `${liste.length} kunder har fået Årskunde-rabat.`);
+    hent();
+  };
+  if (rows === null) return null;
+  return (
+    <>
+      <h2>Årskunder uden fuld rabat</h2>
+      <div className="panel" data-testid="aarskunder">
+        {!rows.length ? <p className="muted">Alle kunder med årsaftale har den rabat, de skal have.</p> : (
+          <>
+            <table className="table kort">
+              <thead><tr><th>Kunde</th><th>Aftale</th><th>Har nu</th><th>Kan få</th><th></th></tr></thead>
+              <tbody>{rows.map((r) => (
+                <tr key={r.kunde_id} data-testid="aarskunde-raekke">
+                  <td data-label="Kunde"><a href={`/backbone/kunder/${r.kunde_id}`}>{r.kunde}</a>{r.kundenummer && <span className="muted small"> {r.kundenummer}</span>}</td>
+                  <td data-label="Aftale"><a href={`/backbone/aftaler/${r.aftale_id}`}>{r.titel}</a></td>
+                  <td data-label="Har nu">{r.nuvaerende ? `${r.nuvaerende} (${pct(r.nuvaerende_procent)})` : "Ingen rabat"}</td>
+                  <td data-label="Kan få">{r.navn} ({pct(r.procent)}) fra {new Date(r.gyldig_fra + "T12:00").toLocaleDateString("da-DK", { day: "numeric", month: "short", year: "numeric" })}</td>
+                  <td><button className="btn-lille" disabled={arbejder} onClick={() => giv([r])} data-testid="aarskunde-giv">Giv {pct(r.procent)}</button></td>
+                </tr>))}
+              </tbody>
+            </table>
+            <p><button className="btn btn-inline" disabled={arbejder} data-testid="aarskunde-giv-alle"
+              onClick={() => { if (confirm(`Giv Årskunde-rabat til alle ${rows.length} kunder på listen?`)) giv(rows); }}>Giv alle {rows.length} kunder rabatten</button></p>
+          </>
+        )}
+        {besked && <p className="ok" data-testid="aarskunde-besked">{besked}</p>}
+        <p className="muted small">En årsaftale er en annonce hver uge i mindst et år, eller løbende uden slutdato. Annoncer, der allerede er prissat fra annoncesystemet, beholder deres pris.</p>
       </div>
     </>
   );
