@@ -8,6 +8,7 @@ import { tidspunkt } from "../format";
 import { KATEGORIER, STATUSSER, TEKST_FELTER, advarsler, brugtCm, cm, cmPaaSide, estimeret, statusFarve, tekstnr, type BylineIndstillinger, type Tekst } from "./typer";
 import { hentIndstillinger, hentPub, useAvisPlads, type Pub, type Udgave } from "./plads";
 import TekstKort from "./TekstKort";
+import Idebank from "./Idebank";
 import { Felt } from "./Felt";
 import { useMe } from "../me";
 
@@ -42,6 +43,7 @@ export default function Byline() {
 
   // Visning: "naeste" (standard), en udgaves id, "bank" (uden avis) eller "alle"
   const visning = sp.get("avis") ?? "naeste";
+  const visIdeer = sp.get("vis") === "ideer";
   const valgtId = visning === "naeste" ? naesteId : visning === "bank" || visning === "alle" ? null : visning;
   const valgt = udgaver.find((u) => u.id === valgtId) ?? null;
 
@@ -136,7 +138,7 @@ export default function Byline() {
   async function ny() {
     if (!pub) return;
     const avis = visning === "bank" ? null : valgtId ?? naesteId;
-    const { data, error } = await supabase.from("tekster").insert({ publikation_id: pub.id, udgave_id: avis, status: "ide" }).select(TEKST_FELTER).single();
+    const { data, error } = await supabase.from("tekster").insert({ publikation_id: pub.id, udgave_id: avis, status: "journalist" }).select(TEKST_FELTER).single();
     if (error) { setBesked({ tekst: "Kunne ikke oprette teksten.", fejl: true }); return; }
     setTekster((l) => [...(l ?? []), data as Tekst]); setNyId((data as Tekst).id);
   }
@@ -200,6 +202,19 @@ export default function Byline() {
     const max = alleKendte().filter((x) => x.hoved_id === t.id).map((x) => x.bogstav ?? "A").sort().pop() ?? "A";
     return String.fromCharCode(max.charCodeAt(0) + 1);
   };
+  const faner = (
+    <div className="byline-faner" role="tablist" data-testid="byline-faner">
+      <button type="button" role="tab" aria-selected={!visIdeer} className={!visIdeer ? "aktiv" : ""} onClick={() => setSp((p) => { const n = new URLSearchParams(p); n.delete("vis"); return n; })}>Tekster</button>
+      <button type="button" role="tab" aria-selected={visIdeer} className={visIdeer ? "aktiv" : ""} onClick={() => setSp((p) => { const n = new URLSearchParams(p); n.set("vis", "ideer"); return n; })} data-testid="fane-ideer">Idéer</button>
+    </div>
+  );
+  if (visIdeer) return (
+    <>
+      <div className="row wrap"><h1 style={{ margin: 0 }}>Byline</h1><div className="spacer" /></div>
+      {faner}
+      {pub && <Idebank pub={pub} folk={folk} udgaver={udgaver} />}
+    </>
+  );
   return (
     <>
       <div className="row wrap">
@@ -208,6 +223,7 @@ export default function Byline() {
         {ind?.cms_url && <a className="btn-link" href={ind.cms_url} target="_blank" rel="noopener">CMS ↗</a>}
         <button type="button" className="btn btn-inline" onClick={ny} disabled={!pub}>+ Ny tekst</button>
       </div>
+      {faner}
       <div className="panel filtre byline-filtre">
         {valg}
         <input type="search" className="soeg" placeholder="Søg i titel og kommentar" value={soeg} onChange={(e) => setSoeg(e.target.value)} aria-label="Søg" />

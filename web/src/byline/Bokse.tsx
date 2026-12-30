@@ -67,17 +67,30 @@ type MitFlag = { id: string; tekst_id: string; titel: string; udgave_id: string 
 export function MineFlag() {
   const [l, setL] = useState<MitFlag[] | null>(null);
   const [aaben, setAaben] = useState<string | null>(null);
-  const hent = () => supabase.rpc("mine_tekst_flag").then(({ data }) => setL((data ?? []) as MitFlag[]));
+  const [ideer, setIdeer] = useState<{ id: string; titel: string; tildelt: string; fra: string | null; bedst_foer: string | null }[]>([]);
+  const hent = () => {
+    supabase.rpc("mine_tekst_flag").then(({ data }) => setL((data ?? []) as MitFlag[]));
+    supabase.rpc("mine_ide_flag").then(({ data }) => setIdeer((data ?? []) as never));
+  };
   useEffect(() => { hent(); }, []);
   async function loes(id: string) { await supabase.rpc("loes_tekst_flag", { p_id: id }); hent(); }
-  if (!l?.length && !aaben) return null;
+  async function set(id: string) { await supabase.rpc("ide_set", { p_id: id }); hent(); }
+  const antal = (l?.length ?? 0) + ideer.length;
+  if (!antal && !aaben) return null;
   return (
     <>
-      {l && l.length > 0 && (
+      {antal > 0 && (
         <div className="flag-top" role="alert" data-testid="mine-flag-boks">
-        <div className="flag-top-titel">⚑ {l.length === 1 ? "1 flag" : `${l.length} flag`} til dig</div>
+        <div className="flag-top-titel">⚑ {antal === 1 ? "1 flag" : `${antal} flag`} til dig</div>
         <ul className="flagboks small" data-testid="mine-flag" style={{ margin: 0, padding: 0, listStyle: "none" }}>
-          {l.map((f) => (
+          {ideer.map((i) => (
+            <li key={i.id} data-testid="ide-flag">
+              <span><span className="flag-ikon">💡</span> Idé til dig: <Link to="/byline?vis=ideer">{i.titel || "Uden titel"}</Link>
+                <span className="muted"> · fra {i.fra ?? "–"} · {tidspunkt(i.tildelt)}{i.bedst_foer ? ` · bedst før ${new Date(i.bedst_foer + "T12:00").toLocaleDateString("da-DK", { day: "numeric", month: "short" })}` : ""}</span></span>
+              <button type="button" className="btn-lille" onClick={() => set(i.id)}>Set</button>
+            </li>
+          ))}
+          {(l ?? []).map((f) => (
             <li key={f.id}>
               <span><span className="flag-ikon">⚑</span> <button type="button" className="btn-link" onClick={() => setAaben(f.tekst_id)}>{f.titel || "Uden titel"}</button>
                 <span className="muted"> · {f.udgivelsesdato ? `uge ${isoUge(f.udgivelsesdato)}` : "tekstbanken"}{f.modtager_rolle ? ` · til ${FLAG_ROLLER.find((r) => r.kode === f.modtager_rolle)?.navn ?? f.modtager_rolle}` : ""} · {tidspunkt(f.oprettet)}</span>

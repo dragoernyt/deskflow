@@ -1,6 +1,5 @@
 // Byline: tekster til avisen. Fælles typer og hjælpere.
 export const STATUSSER = [
-  { kode: "ide", navn: "Idé", farve: "#8a8f98" },
   { kode: "journalist", navn: "Journalist", farve: "#1d5bd8" },
   { kode: "redaktoer", navn: "Redaktør", farve: "#7a3fd1" },
   { kode: "korrektur", navn: "Korrektur", farve: "#b54708" },
@@ -20,6 +19,7 @@ export const KATEGORIER = [
   { kode: "portraet", navn: "Portræt", side: "bloed" },
   { kode: "bloed", navn: "Blød", side: "bloed" },
   { kode: "nyhed_bloed", navn: "Nyhed/blød", side: "begge" },
+  { kode: "debat", navn: "Dragørdebatten", side: "begge" },
 ] as const;
 export type Kategori = (typeof KATEGORIER)[number]["kode"];
 export const kategoriNavn = (k: string | null) => KATEGORIER.find((x) => x.kode === k)?.navn ?? "";

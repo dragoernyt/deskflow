@@ -133,6 +133,7 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
   const [udgSider, setUdgSider] = useState<UdgaveSide[]>([]);
   const [antalLokal, setAntalLokal] = useState<Record<string, number | null>>({});
   const kanRetteSider = har("administrator", "redaktor", "layouter");
+  const [fyldForm, setFyldForm] = useState<{ side: number; titel: string; spalter: string; hoejde: string } | null>(null);
   const [visOpsaet, setVisOpsaet] = useState(false);
   const [byt, setByt] = useState(laesByt);
   const [sammen, setSammen] = useState(() => { try { return localStorage.getItem(SAMMEN_NOEGLE) === "1"; } catch { return false; } });
@@ -163,6 +164,20 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [udgId]);
   useEffect(() => { hent(); }, [hent, genindlaes]);
+  async function lavFyld(side: number) {
+    if (!fyldForm) return;
+    const sp = Number(fyldForm.spalter), h = Number(fyldForm.hoejde.replace(",", "."));
+    if (!(sp >= 1 && h > 0)) { setFejl("Skriv spalter og højde for fylden."); return; }
+    const { error } = await supabase.rpc("fyld_paa_side", { p_udgave_id: udgId, p_sidenummer: side, p_titel: fyldForm.titel || "Fyld", p_spalter: sp, p_hoejde_mm: h });
+    if (error) { setFejl("Fylden kunne ikke lægges på siden."); return; }
+    setFejl(null); setFyldForm(null); hent(); onAendret?.();
+  }
+  async function fjernFyld(aftaleId: string, titel: string) {
+    if (!confirm(`Fjern "${titel}" fra avisen?`)) return;
+    const { error } = await supabase.rpc("fjern_fyld", { p_aftale_id: aftaleId });
+    if (error) { setFejl(error.message.includes("Faste") ? "Det er en fast fyldannonce. Åbn den og aflys ugen på aftalen." : "Fylden kunne ikke fjernes."); return; }
+    setFejl(null); hent(); onAendret?.();
+  }
   // Byline: teksterne på avisen (ventetekster tæller ikke) og avishovedet på side 1
   const hentTekster = useCallback(async () => {
     if (!udgId) { setTekster([]); return; }
@@ -438,8 +453,9 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
               <b>Fyldannoncer i avisen</b> <span className="muted">· {fyldListe.length}</span>
               {fyldListe.length === 0 ? <div className="muted">Ingen fyldannoncer i denne avis.</div> : (
                 <ul className="fyldliste">{fyldListe.map((a) => (
-                  <li key={a.id}><a href={`/backbone/aftaler/${a.aftaler.id}`} target="_blank" rel="noopener">{a.aftaler.titel}</a>
-                    <span className="muted"> · {a.spalter} × {a.hoejde_mm.toLocaleString("da-DK")} mm · {sideNr(a) ? `side ${sideNr(a)}` : "uden side"}</span></li>))}</ul>
+                  <li key={a.id} data-testid="fyld-linje"><a href={`/backbone/aftaler/${a.aftaler.id}`} target="_blank" rel="noopener">{a.aftaler.titel}</a>
+                    <span className="muted"> · {a.spalter} × {a.hoejde_mm.toLocaleString("da-DK")} mm · {sideNr(a) ? `side ${sideNr(a)}` : "uden side"}</span>
+                    {(kanRetteSider || seSalg) && <button type="button" className="btn-link small danger" onClick={() => fjernFyld(a.aftaler.id, a.aftaler.titel)} aria-label={`Fjern ${a.aftaler.titel}`} data-testid="fyld-fjern"> ×</button>}</li>))}</ul>
               )}
             </div>
             <div className="fyldkurv small"><RubrikUge key={udgId} udgaveId={udgId} kompakt onAendret={() => { hent(); onAendret?.(); }} /></div>
@@ -561,7 +577,21 @@ export default function Sideoversigt({ udgaver, placeringer: placeringerStd, onA
                       <span className="pil">{aaben ? "▾" : "▸"}</span><b>{n}</b>{navn && <span className="muted"> · {navn}</span>}
                       <span className={`oversigt-tal ${ledig < -0.05 ? "roed" : "muted"}`}>{sideT.length} t · {lay.blokke.length} a · {scm(ledig)} ledig</span>
                     </button>
-                    {aaben && <div className="oversigt-indhold">{tekstFoerst ? [tGruppe, aGruppe] : [aGruppe, tGruppe]}</div>}
+                    {aaben && <div className="oversigt-indhold">{tekstFoerst ? [tGruppe, aGruppe] : [aGruppe, tGruppe]}
+                      {kanRetteSider && udgId && (fyldForm?.side === n ? (
+                        <div className="fyld-form" data-testid="fyld-side-form">
+                          <input value={fyldForm.titel} placeholder="Navn, fx Fyld: Følg os" onChange={(e) => setFyldForm({ ...fyldForm, titel: e.target.value })} aria-label="Navn" data-testid="fyld-side-titel" />
+                          <span className="row" style={{ gap: "0.3rem", alignItems: "center" }}>
+                            <input type="number" min={1} max={spalter} className="lille" value={fyldForm.spalter} onChange={(e) => setFyldForm({ ...fyldForm, spalter: e.target.value })} aria-label="Spalter" data-testid="fyld-side-spalter" /> ×
+                            <input type="number" min={1} className="lille" value={fyldForm.hoejde} onChange={(e) => setFyldForm({ ...fyldForm, hoejde: e.target.value })} aria-label="Højde i mm" data-testid="fyld-side-hoejde" /> mm
+                          </span>
+                          <span className="row" style={{ gap: "0.5rem" }}>
+                            <button type="button" className="btn-lille" onClick={() => lavFyld(n)} data-testid="fyld-side-gem">Læg på side {n}</button>
+                            <button type="button" className="btn-link small" onClick={() => setFyldForm(null)}>Annullér</button>
+                          </span>
+                        </div>
+                      ) : <button type="button" className="btn-link small" onClick={() => setFyldForm({ side: n, titel: "", spalter: "1", hoejde: "30" })} data-testid="fyld-side-plus">+ Fyld på side {n}</button>)}
+                    </div>}
                   </li>
                 );
               })}
