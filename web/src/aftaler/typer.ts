@@ -85,6 +85,14 @@ export function isoUge(dato: string) {
   const f = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
   return 1 + Math.round(((d.getTime() - f.getTime()) / 864e5 - 3 + ((f.getUTCDay() + 6) % 7)) / 7);
 }
+
+/** Avisens nummer: uge og år, fx "0127" for uge 1 i 2027 (undgår forvirring om årstal) */
+export function avisNr(dato: string) {
+  if (!dato) return "";
+  const d = new Date(dato + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + 3);
+  return String(isoUge(dato)).padStart(2, "0") + String(d.getUTCFullYear()).slice(2);
+}
 const mandag = (dato: string) => { const d = new Date(dato + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d; };
 
 /** Samme regel som databasens passer_moenster() */

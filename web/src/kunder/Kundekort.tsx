@@ -9,6 +9,7 @@ import GemBar from "../GemBar";
 import UgeMaerke from "../UgeMaerke";
 import HurtigBooking from "./HurtigBooking";
 import Fyldannoncer from "./Fyldannoncer";
+import KundeSoeg from "./KundeSoeg";
 import { RubrikKunde } from "./Rubrik";
 import { DelEditor, hentDeling, delingTilLinjer, delingFejl, nyDeling, type Deling } from "../Fordeling";
 import {
@@ -360,25 +361,28 @@ export default function Kundekort() {
 
   // ── Faneindhold ──
   const overblik = (
-    <div className="overblik">
+    <>
+    <div className="kunde-overblik" data-testid="kunde-overblik">
       <section className="panel">
         <h2><button className="btn-link h2-link" onClick={() => visFane("kontakter")}>Kontakt</button></h2>
         {kontaktH ? (
           <p><strong>{kontaktH.navn}</strong>{kontaktH.rolle && <span className="muted"> · {kontaktH.rolle}</span>}<br />
             {kontaktH.telefon && <a href={`tel:${kontaktH.telefon.replace(/\s/g, "")}`}>{kontaktH.telefon}</a>}
-            {kontaktH.telefon && kontaktH.email && " · "}
+            {kontaktH.telefon && kontaktH.email && <br />}
             {kontaktH.email && <a href={`mailto:${kontaktH.email}`}>{kontaktH.email}</a>}</p>
         ) : <p className="muted">Ingen kontaktperson.</p>}
-        <p className="small">{[k.adresse, [k.postnr, k.by].filter(Boolean).join(" ")].filter(Boolean).join(", ")}
-          {(k.telefon || k.email) && <><br />{k.telefon}{k.telefon && k.email && " · "}{k.email}</>}</p>
+        {[k.adresse, [k.postnr, k.by].filter(Boolean).join(" ")].filter(Boolean).length > 0 && <p className="small muted">{[k.adresse, [k.postnr, k.by].filter(Boolean).join(" ")].filter(Boolean).join(", ")}</p>}
+        {(k.telefon || k.email) && (k.telefon !== kontaktH?.telefon || k.email !== kontaktH?.email) && <p className="small muted">{k.telefon}{k.telefon && k.email && " · "}{k.email}</p>}
       </section>
       {seSalg && (
         <section className="panel">
-          <h2><button className="btn-link h2-link" onClick={() => visFane("salg")}>Salg</button></h2>
-          <p>Salgsstatus: <strong>{SALGSSTATUS_TEKST[t.salgsstatus] ?? "–"}</strong><br />
-            Rabat i dag: <strong>{rabatNu.procent} %</strong>{rabatNu.kilde && <span className="muted"> ({rabatNu.kilde})</span>}</p>
+          <h2><button className="btn-link h2-link" onClick={() => visFane("salg")}>Salg og rabat</button></h2>
+          <div className="stort">{rabatNu.procent} %</div>
+          <p className="small muted">{rabatNu.kilde || "Ingen rabataftale"}</p>
+          <p className="small">Salgsstatus: <strong>{SALGSSTATUS_TEKST[t.salgsstatus] ?? "–"}</strong></p>
         </section>
       )}
+      {!ny && seSalg && <KundeOmsaetning kundeId={k.id} />}
       {k.materialenoter && (
         <section className="panel">
           <h2><button className="btn-link h2-link" onClick={() => visFane("annoncer")}>Faste noter til annoncerne</button></h2>
@@ -393,18 +397,21 @@ export default function Kundekort() {
           ))}</ul>
         </section>
       )}
-      <section className="panel">
-        <h2><button className="btn-link h2-link" onClick={() => visFane("journal")}>Seneste noter</button></h2>
-        {synligJournal.length === 0 ? <p className="muted small">Ingen noter endnu.</p> : (
-          <ul className="journal">{synligJournal.slice(0, 3).map((j) => (
-            <li key={j.id} className={j.type === "salg" ? "salg" : ""}>
-              <div className="small muted">{tidspunkt(j.tidspunkt)} · {j.bruger_id ? navne.get(j.bruger_id) ?? "?" : ""}{j.type === "salg" && <span className="maerke blaa">Salg</span>}</div>
-              <div className="journaltekst">{j.tekst}</div>
-            </li>))}</ul>
-        )}
-      </section>
-      {!ny && seSalg && <KundeOmsaetning kundeId={k.id} />}
     </div>
+    </>
+  );
+  const journalBoks = (
+    <section className="panel" data-testid="seneste-journal">
+      <div className="row"><h2 style={{ margin: 0 }}><button className="btn-link h2-link" onClick={() => visFane("journal")}>Seneste i journalen</button></h2><div className="spacer" />
+        <button className="btn-link small" onClick={() => visFane("journal")}>+ Skriv i journalen</button></div>
+      {synligJournal.length === 0 ? <p className="muted small">Journalen er tom.</p> : (
+        <ul className="journal">{synligJournal.slice(0, 5).map((j) => (
+          <li key={j.id} className={j.type === "salg" ? "salg" : ""}>
+            <div className="small muted">{tidspunkt(j.tidspunkt)} · {j.bruger_id ? navne.get(j.bruger_id) ?? "?" : ""}{j.type === "salg" && <span className="maerke blaa">Salg</span>}</div>
+            <div className="journaltekst">{j.tekst}</div>
+          </li>))}</ul>
+      )}
+    </section>
   );
 
   const stamdata = (
@@ -680,7 +687,11 @@ export default function Kundekort() {
 
   return (
     <div className="kundekort">
-      <p className="kun-stor"><Link to={k.status === "emne" ? "/backbone/salg" : "/backbone/kunder"}>← {k.status === "emne" ? "Salg" : "Kunder"}</Link></p>
+      <div className="row wrap" style={{ gap: "1rem", alignItems: "center", marginBottom: "0.4rem" }}>
+        <Link className="kun-stor" to={k.status === "emne" ? "/backbone/salg" : "/backbone/kunder"}>← {k.status === "emne" ? "Salg" : "Kunder"}</Link>
+        <div className="spacer" />
+        <KundeSoeg />
+      </div>
       <div className="row wrap kundehoved">
         <h1>{ny ? (k.status === "emne" ? "Nyt emne" : "Ny kunde") : orig.kunde.navn}</h1>
         {!ny && orig.kunde.kundenummer && <span className="muted">Kundenr. {orig.kunde.kundenummer}{orig.kunde.gammelt_kundenummer && ` · gl. nr. ${orig.kunde.gammelt_kundenummer}`}{orig.kunde.dublet_kundenumre && ` · dublet ${orig.kunde.dublet_kundenumre}`}</span>}
@@ -733,7 +744,7 @@ export default function Kundekort() {
           {fane === "stamdata" && !ny && erAdmin && (
             <p className="small" style={{ textAlign: "right" }}><button className="btn-link danger" onClick={sletKunde}>Slet kunden</button></p>
           )}
-          {fane === "overblik" && !ny && id && <NaesteAnnoncer key={bookNr} kundeId={id} />}
+          {fane === "overblik" && !ny && id && <div className="kunde-overblik-2"><NaesteAnnoncer key={bookNr} kundeId={id} />{journalBoks}</div>}
           {fane === "overblik" && orig.kunde.oprettet && (
             <p className="muted small" style={{ textAlign: "right" }}>Oprettet {tidspunkt(orig.kunde.oprettet)}{orig.kunde.oprettet_af && navne.get(orig.kunde.oprettet_af) ? ` af ${navne.get(orig.kunde.oprettet_af)}` : ""}</p>
           )}

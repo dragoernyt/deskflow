@@ -17,7 +17,7 @@ with sync_playwright() as p:
     t.select_option("[data-testid=byline-vis]", "overblik"); t.wait_for_timeout(2500)
     tjek(t.locator(".ob-spalte").count() == 4, "Overblik har fire spalter")
     hoved = t.locator(".ob-spalte .ob-hoved").all_inner_texts()
-    tjek("Idéer" in hoved[0] and "Tekstbanken" in hoved[1] and "Uge 1" in hoved[2] and "Uge 2" in hoved[3], f"Idéer · Tekstbanken · uge 1 · uge 2 ({hoved})")
+    tjek("Idéer" in hoved[0] and "Tekstbanken" in hoved[1] and "0127" in hoved[2] and "0227" in hoved[3], f"Idéer · Tekstbanken · uge 1 · uge 2 ({hoved})")
     tjek("30 cm" in t.locator("[data-testid=ob-tekst]", has_text="R34 I banken").inner_text(), "Størrelsen i hele cm")
     # Idé → uge 2 (OK) bliver en tekst
     t.drag_and_drop("[data-testid=ob-ide] >> text=R34 Idé om havnen", f".ob-spalte[data-maal='{U2}']"); t.wait_for_timeout(2500)
@@ -31,7 +31,7 @@ with sync_playwright() as p:
     # Pil frem
     t.click("[data-testid=ob-frem]"); t.wait_for_timeout(1500)
     hoved = t.locator(".ob-spalte .ob-hoved").all_inner_texts()
-    tjek("Uge 2" in hoved[2] and "Uge 3" in hoved[3], f"› viser de næste aviser ({hoved[2:]})")
+    tjek("0227" in hoved[2] and "0327" in hoved[3], f"› viser de næste aviser ({hoved[2:]})")
     t.screenshot(path="/tmp/shots/r34-overblik.png")
     # Vælg og Læg her (uden træk)
     t.locator("[data-testid=ob-tekst]", has_text="R34 I avisen").click(); t.wait_for_timeout(300)

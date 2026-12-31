@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "../supabase";
-import { isoUge, type Placering } from "../aftaler/typer";
+import { isoUge, type Placering, avisNr } from "../aftaler/typer";
 import Sideoversigt from "./Sideoversigt";
 
 type Udgave = { id: string; udgivelsesdato: string; antal_sider: number | null };
@@ -32,7 +32,7 @@ export default function AvisPrint() {
         <button type="button" className="btn btn-inline" onClick={() => window.print()} data-testid="print-knap">Print</button>
         <span className="muted small">Bliver det mere end én A4-side, fortsætter det på næste side.</span>
       </div>
-      <h1 className="print-titel">Dragør Nyt · uge {isoUge(u.udgivelsesdato)} · {new Date(u.udgivelsesdato + "T12:00:00").toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h1>
+      <h1 className="print-titel">Dragør Nyt · avis {avisNr(u.udgivelsesdato)} · {new Date(u.udgivelsesdato + "T12:00:00").toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h1>
       <Sideoversigt udgaver={[u]} placeringer={pl} print />
     </div>
   );

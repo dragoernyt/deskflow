@@ -2,7 +2,7 @@
 // og gemmer på samme måde som Byline. onAendret kaldes, når noget er gemt, så siden kan hente igen.
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../supabase";
-import { detSkerSide, isoUge, medUdgaveSider, type Placering, type UdgaveSide } from "../aftaler/typer";
+import { detSkerSide, isoUge, medUdgaveSider, type Placering, type UdgaveSide, avisNr } from "../aftaler/typer";
 import { TEKST_FELTER, advarsler, type Tekst } from "./typer";
 import { hentPub, type Pub, type Udgave } from "./plads";
 import TekstKort from "./TekstKort";
@@ -87,7 +87,7 @@ export default function TekstVindue({ id: startId, onLuk, onAendret }: { id: str
           <div className="dialog" role="dialog" aria-label="Flyt serien">
             <h2>Flyt også resten af serien?</h2>
             <p>"{tekst.titel || "Teksten"}" har {serie.filter((x) => x.hoved_id === tekst.id).map((x) => `${x.bogstav}-tekst`).join(", ")}, der hører til.
-              {flytSerie ? ` Den flyttes til uge ${isoUge(udgaver.find((u) => u.id === flytSerie)?.udgivelsesdato ?? "")}.` : ""}</p>
+              {flytSerie ? ` Den flyttes til avis ${avisNr(udgaver.find((u) => u.id === flytSerie)?.udgivelsesdato ?? "")}.` : ""}</p>
             <div className="row">
               <button type="button" className="btn btn-inline" onClick={() => flyt(flytSerie, true)}>Ja, flyt hele serien</button>
               <button type="button" className="btn-link" onClick={() => flyt(flytSerie, false)}>Kun {tekst.bogstav ?? "A"}-teksten</button>

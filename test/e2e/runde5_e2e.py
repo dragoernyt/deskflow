@@ -114,7 +114,7 @@ with sync_playwright() as p:
     # ── Link fra aftalens uge til Uge-visningen
     uge3 = sql(f"select u.udgivelsesdato from indrykninger i join udgaver u on u.id=i.udgave_id where i.aftale_id='{A}' and i.loebenummer=3")
     pg.locator(f"a.ugelink[href='/backbone/aftaler?uge={uge3}']").click(); pg.wait_for_timeout(1800)
-    tjek(pg.locator(".uge-titel .uge").inner_text().strip() == sql(f"select extract(week from date '{uge3}')::int") and "uge=" not in pg.url, "Uge-linket åbner Uge-visningen i den rigtige uge")
+    tjek(pg.locator(".uge-titel .uge").inner_text().strip() == sql(f"select to_char(date '{uge3}', 'IW') || right(to_char(date '{uge3}', 'IYYY'), 2)") and "uge=" not in pg.url, "Uge-linket åbner Uge-visningen i den rigtige uge")
     tjek(pg.locator("tbody tr", has_text="Bageriet").count() == 1, "Annoncerne i ugen vises")
     pg.goto(f"{U}/backbone/aftaler/{A}"); pg.wait_for_timeout(1800)
 

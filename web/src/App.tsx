@@ -22,6 +22,7 @@ import Backbone from "./kunder/Backbone";
 import MinProfil from "./pages/MinProfil";
 import Administration from "./pages/Administration";
 import Indstillinger from "./pages/Indstillinger";
+import Hastighed from "./pages/Hastighed";
 import Aktivitet from "./pages/Aktivitet";
 import Mailtekster from "./pages/Mailtekster";
 import Valglister from "./pages/Valglister";
@@ -64,6 +65,7 @@ export default function App() {
           <Route path="avisen" element={<Kraever roller={AVIS_ROLLER}><Avisen /></Kraever>} />
           <Route path="avisen/print" element={<Kraever roller={AVIS_ROLLER}><AvisPrint /></Kraever>} />
           <Route path="byline" element={<Kraever roller={STUDIO_ROLLER}><Byline /></Kraever>} />
+          <Route path="hastighed" element={<Kraever roller={["administrator"]}><Hastighed /></Kraever>} />
           <Route path="indstillinger/byline" element={<Kraever roller={["administrator"]}><BylineIndstillinger /></Kraever>} />
           <Route path="studio" element={<Kraever roller={STUDIO_ROLLER}><Studio /></Kraever>} />
           <Route path="arbejdstid" element={<Arbejdstid />} />

@@ -57,7 +57,7 @@ with sync_playwright() as p:
     fra_uge = mp.locator("select[aria-label='Fra: uge']"); til_uge = mp.locator("select[aria-label='Til: uge']")
     fra_box = fra_uge.bounding_box(); til_box = til_uge.bounding_box()
     tjek(til_box["y"] > fra_box["y"] + fra_box["height"], "Til står i rækken under Fra")
-    tjek(fra_uge.locator("option:checked").inner_text().startswith(f"Uge {int(sql(f'select extract(week from date {chr(39)}{FOERSTE}{chr(39)})'))} "), "Fra-ugen svarer til datoen")
+    tjek(fra_uge.locator("option:checked").inner_text().startswith(f"{int(sql(f'select extract(week from date {chr(39)}{FOERSTE}{chr(39)})')):02d}"), "Fra-ugen svarer til datoen")
     tjek(til_uge.locator("option:checked").inner_text() == "Løbende", "Til tom = Løbende")
     til_uge.select_option(index=5); mp.wait_for_timeout(300)
     valgt = til_uge.input_value()

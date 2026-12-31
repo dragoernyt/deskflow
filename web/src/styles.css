@@ -980,9 +980,9 @@ body.print-tilstand .sideoversigt-top button { display: none; }
 .aabn-kol { width: 2.2rem; }
 .aabn-knap { width: 1.9rem; height: 1.9rem; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; font-size: 1rem; line-height: 1; padding: 0; flex: 0 0 auto; }
 .aabn-knap:hover { border-color: var(--accent); color: var(--accent); }
-.overblik { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8rem; align-items: start; }
-@media (max-width: 1100px) { .overblik { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .overblik { grid-template-columns: 1fr; } }
+.byline-overblik { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8rem; align-items: start; }
+@media (max-width: 1100px) { .byline-overblik { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .byline-overblik { grid-template-columns: 1fr; } }
 .ob-spalte { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0.6rem; min-height: 12rem; }
 .ob-spalte.over { outline: 2px dashed var(--accent); }
 .ob-hoved { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
@@ -996,3 +996,19 @@ body.print-tilstand .sideoversigt-top button { display: none; }
 .ob-meta { color: var(--muted); }
 .ob-laeg { width: 100%; margin-bottom: 0.4rem; }
 .status-prik { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; margin-right: 0.3rem; vertical-align: middle; }
+
+/* Kundekortets overblik: kort i en bred række øverst, næste annoncer og journalen i to spalter */
+.kunde-overblik { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.9rem; margin-bottom: 0.9rem; }
+.kunde-overblik .panel, .kunde-overblik-2 .panel { margin: 0; }
+.kunde-overblik h2, .kunde-overblik-2 h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 0.5rem; }
+.kunde-overblik .h2-link, .kunde-overblik-2 .h2-link { color: var(--muted); }
+.kunde-overblik p { margin: 0.25rem 0; }
+.kunde-overblik .stort { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+.kunde-overblik .kundeboks-felter dd { white-space: nowrap; }
+.kunde-overblik-2 { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.9rem; align-items: start; }
+@media (max-width: 900px) { .kunde-overblik-2 { grid-template-columns: 1fr; } }
+.kundesoeg { position: relative; max-width: 22rem; flex: 1 1 14rem; }
+.kundesoeg input { width: 100%; }
+.kundesoeg-liste { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); list-style: none; margin: 0.2rem 0 0; padding: 0.3rem; }
+.kundesoeg-liste a { display: block; padding: 0.4rem 0.6rem; border-radius: 7px; text-decoration: none; color: var(--ink); }
+.kundesoeg-liste a:hover, .kundesoeg-liste a:focus { background: var(--bg); }

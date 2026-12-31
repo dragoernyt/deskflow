@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../supabase";
 import { useMe } from "../me";
-import { isoUge } from "../aftaler/typer";
+import { isoUge, avisNr } from "../aftaler/typer";
 import { STATUSSER, brugtCm, cm, statusFarve, statusNavn } from "./typer";
 import { tidspunkt } from "../format";
 import { hentPub, useAvisPlads, type Udgave } from "./plads";
@@ -29,7 +29,7 @@ export function IkkeKlarFlag() {
   return (
     <div className="fejl-boks" role="alert" data-testid="ikke-klar-flag">
       <b>Tekster, der ikke blev klar til tryk:</b>{" "}
-      {l.map((t, i) => <span key={t.id}>{i > 0 && " · "}<Link to={`/byline?avis=${t.udgave_id}`}>{t.titel || "Uden titel"}</Link> (uge {isoUge(t.dato)}, {statusNavn(t.status)})</span>)}
+      {l.map((t, i) => <span key={t.id}>{i > 0 && " · "}<Link to={`/byline?avis=${t.udgave_id}`}>{t.titel || "Uden titel"}</Link> (avis {avisNr(t.dato)}, {statusNavn(t.status)})</span>)}
     </div>
   );
 }
@@ -55,7 +55,7 @@ export function MineTekster() {
     <ul className="flagboks small" style={{ margin: 0, padding: 0, listStyle: "none" }}>
       {l.slice(0, 10).map((t) => (
         <li key={t.id}><Link to={t.udgave_id ? `/byline?avis=${t.udgave_id}` : "/byline?avis=bank"}>{t.titel || "Uden titel"}</Link>
-          <span className="muted">{t.dato ? `uge ${isoUge(t.dato)}` : "tekstbanken"} · {statusNavn(t.status)}</span></li>
+          <span className="muted">{t.dato ? `avis ${avisNr(t.dato)}` : "tekstbanken"} · {statusNavn(t.status)}</span></li>
       ))}
     </ul>
   );
@@ -93,7 +93,7 @@ export function MineFlag() {
           {(l ?? []).map((f) => (
             <li key={f.id}>
               <span><span className="flag-ikon">⚑</span> <button type="button" className="btn-link" onClick={() => setAaben(f.tekst_id)}>{f.titel || "Uden titel"}</button>
-                <span className="muted"> · {f.udgivelsesdato ? `uge ${isoUge(f.udgivelsesdato)}` : "tekstbanken"}{f.modtager_rolle ? ` · til ${FLAG_ROLLER.find((r) => r.kode === f.modtager_rolle)?.navn ?? f.modtager_rolle}` : ""} · {tidspunkt(f.oprettet)}</span>
+                <span className="muted"> · {f.udgivelsesdato ? `avis ${avisNr(f.udgivelsesdato)}` : "tekstbanken"}{f.modtager_rolle ? ` · til ${FLAG_ROLLER.find((r) => r.kode === f.modtager_rolle)?.navn ?? f.modtager_rolle}` : ""} · {tidspunkt(f.oprettet)}</span>
                 {f.kommentar && <div><span className="muted">{f.fra ?? "–"}:</span> {f.kommentar}</div>}</span>
               <button type="button" className="btn-lille" onClick={() => loes(f.id)}>Løst</button>
             </li>
@@ -129,7 +129,7 @@ export function TeksterNaesteAvis() {
   const noedvendig = plads ? plads.reduce((s, p) => s + p.plads, 0) : null;
   return (
     <div className="small" data-testid="tekster-naeste-avis">
-      <div><Link to={`/byline?avis=${udg.id}`}><b>Uge {isoUge(udg.udgivelsesdato)}</b></Link> · {tekster.length} tekster{tekster.some((t) => t.vent) ? ` (${tekster.filter((t) => t.vent).length} venter)` : ""}</div>
+      <div><Link to={`/byline?avis=${udg.id}`}><b>{avisNr(udg.udgivelsesdato)}</b></Link> · {tekster.length} tekster{tekster.some((t) => t.vent) ? ` (${tekster.filter((t) => t.vent).length} venter)` : ""}</div>
       <ul className="status-taelling">
         {STATUSSER.map((s) => { const n = tekster.filter((t) => t.status === s.kode).length; return n ? <li key={s.kode}><span className="status-prik" style={{ background: statusFarve(s.kode) }} /> {s.navn} <b>{n}</b></li> : null; })}
       </ul>

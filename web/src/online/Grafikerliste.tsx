@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { supabase } from "../supabase";
 import { useMe, KUNDE_ROLLER } from "../me";
 import { STATUSSER } from "../aftaler/status";
-import { isoUge } from "../aftaler/typer";
+import { isoUge, avisNr } from "../aftaler/typer";
 import { eksporterCsv } from "../eksport";
 
 type R = { id: string; aftale_id: string; ordrenummer: number; kunde: string; hjemmeside: string; placering: string | null; bredde_px: number | null; hoejde_px: number | null;
@@ -69,8 +69,8 @@ export default function Grafikerliste() {
                   <td data-label="Placering">{r.placering ?? <span className="muted">Ikke valgt</span>}</td>
                   <td data-label="Størrelse" className="nowrap">{r.bredde_px ? `${r.bredde_px} × ${r.hoejde_px} px` : "–"}</td>
                   <td data-label="Deadline" className={`nowrap ${forSent ? "roed" : ""}`}>{igang ? <span className="muted">kører</span> : kort(r.deadline)}</td>
-                  <td data-label="Fra" className="nowrap">Uge {isoUge(r.fra)} · {kort(r.fra)}</td>
-                  <td data-label="Til" className={`nowrap ${nedSnart ? "gul" : ""}`}>Uge {isoUge(r.til)} · {kort(r.til)}</td>
+                  <td data-label="Fra" className="nowrap">{avisNr(r.fra)} · {kort(r.fra)}</td>
+                  <td data-label="Til" className={`nowrap ${nedSnart ? "gul" : ""}`}>{avisNr(r.til)} · {kort(r.til)}</td>
                   <td data-label="Status"><select aria-label="Status" value={r.status} onChange={(e) => status(r, e.target.value)}>
                     {STATUSSER.map((s) => <option key={s.v} value={s.v}>{s.t}</option>)}</select></td>
                   <td data-label="Note" className="small">{r.note || <span className="muted">–</span>}</td>

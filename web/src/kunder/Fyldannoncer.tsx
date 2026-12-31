@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../supabase";
 import { SALG_ROLLER, useMe } from "../me";
-import { isoUge, MOENSTRE } from "../aftaler/typer";
+import { isoUge, MOENSTRE, avisNr } from "../aftaler/typer";
 import { datoKort } from "../format";
 
 type Fyld = { id: string; ordrenummer: number; titel: string; spalter: number; hoejde_mm: number; moenster: string; fra_dato: string; til_dato: string | null;
@@ -67,7 +67,7 @@ export default function Fyldannoncer({ kundeId }: { kundeId: string }) {
           <label>Placering<select value={f.placering} onChange={(e) => setF({ ...f, placering: e.target.value })} data-testid="fyld-placering">
             {pl.map((p) => <option key={p.id} value={p.id}>{p.navn}</option>)}</select></label>
           <label>Første uge<select value={f.fra} onChange={(e) => setF({ ...f, fra: e.target.value })}>
-            {udg.map((u) => <option key={u.id} value={u.udgivelsesdato}>Uge {isoUge(u.udgivelsesdato)} · {datoKort(u.udgivelsesdato)}</option>)}</select></label>
+            {udg.map((u) => <option key={u.id} value={u.udgivelsesdato}>{avisNr(u.udgivelsesdato)} · {datoKort(u.udgivelsesdato)}</option>)}</select></label>
           <label>Hvor tit<select value={f.hyppighed} onChange={(e) => setF({ ...f, hyppighed: e.target.value })}>
             {HYPPIGHED.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
           {f.hyppighed !== "engang" && <label>Antal gange<input type="number" min={1} value={f.antal} placeholder="Løbende" onChange={(e) => setF({ ...f, antal: e.target.value })} /></label>}
@@ -84,7 +84,7 @@ export default function Fyldannoncer({ kundeId }: { kundeId: string }) {
               <td data-label="Navn"><Link to={`/backbone/aftaler/${a.id}`}>{a.titel}</Link></td>
               <td data-label="Størrelse" className="nowrap">{a.spalter} × {Number(a.hoejde_mm).toLocaleString("da-DK")} mm</td>
               <td data-label="Placering">{a.placeringer?.navn ?? "–"}</td>
-              <td data-label="Hvornår" className="small">{a.til_dato === a.fra_dato ? `Uge ${isoUge(a.fra_dato)}` : `${moenster(a.moenster)} fra uge ${isoUge(a.fra_dato)}${a.til_dato ? ` til uge ${isoUge(a.til_dato)}` : ""}`}</td>
+              <td data-label="Hvornår" className="small">{a.til_dato === a.fra_dato ? `${avisNr(a.fra_dato)}` : `${moenster(a.moenster)} fra avis ${avisNr(a.fra_dato)}${a.til_dato ? ` til avis ${avisNr(a.til_dato)}` : ""}`}</td>
             </tr>))}</tbody>
         </table>
       )}

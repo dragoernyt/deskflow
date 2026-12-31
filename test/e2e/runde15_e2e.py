@@ -18,7 +18,7 @@ with sync_playwright() as p:
     t.click("[data-menu=annoncer] .menuknap"); t.mouse.click(600, 600); t.wait_for_timeout(200)
     tjek(not t.locator("[data-menu=annoncer] .menuliste").is_visible(), "Klik udenfor lukker menuen")
     t.click("[data-menu=indst] .menuknap"); t.wait_for_timeout(200)
-    tjek(t.locator("[data-menu=indst] .menuliste a").all_inner_texts() == ["Indstillinger", "Administration", "Aktivitetslog"], "⚙: Indstillinger, Administration, Aktivitetslog")
+    tjek(t.locator("[data-menu=indst] .menuliste a").all_inner_texts() == ["Indstillinger", "Administration", "Aktivitetslog", "Hastighed"], "⚙: Indstillinger, Administration, Aktivitetslog, Hastighed")
     t.keyboard.press("Escape")
     t.click("[data-menu=bruger] .menuknap"); t.wait_for_timeout(200)
     tjek(t.locator("[data-menu=bruger] .menuliste").inner_text().split("\n")[:4] == ["Min profil", "Min arbejdstid", "Ferie og fridage", "Log ud"], "Navnemenu: profil, arbejdstid, ferie, log ud")

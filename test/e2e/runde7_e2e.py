@@ -35,7 +35,7 @@ with sync_playwright() as p:
     v4 = venstre(pg, 4, ""); v5 = venstre(pg, 5, "")
     hoej4 = max(v4, key=lambda x: float(x[1].rstrip('%'))); hoej5 = max(v5, key=lambda x: float(x[1].rstrip('%')))
     tjek(hoej4[0] == "0%", "Venstreside: højeste annonce længst til venstre")
-    tjek(hoej5[0] == "75%", "Højreside: højeste annonce længst til højre")
+    tjek(hoej5[0] == "0%", "Højreside: højeste annonce også længst til venstre (ændret 31/12)")
     tjek(pg.locator(".sideboks[data-side='4'] .sideluft").count() == 2, "2 mm luft over hver annonce")
     tjek("luft" in pg.locator(".sideoversigt-top").inner_text(), "Luft står i opgørelsen")
     # Side 1: moduler

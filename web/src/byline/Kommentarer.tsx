@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../supabase";
 import { tidspunkt } from "../format";
-import { isoUge } from "../aftaler/typer";
+import { isoUge, avisNr } from "../aftaler/typer";
 import { KATEGORIER, STATUSSER } from "./typer";
 import type { Udgave } from "./plads";
 
@@ -119,7 +119,7 @@ export function TekstLog({ tekstId, folk, udgaver }: { tekstId: string; folk: Pe
     if (felt === "status") return STATUSSER.find((s) => s.kode === v)?.navn ?? String(v);
     if (felt === "kategori") return KATEGORIER.find((k) => k.kode === v)?.navn ?? String(v);
     if (felt === "journalist_id") return pnavn(folk, String(v));
-    if (felt === "udgave_id") { const u = udgaver.find((x) => x.id === v); return u ? `uge ${isoUge(u.udgivelsesdato)}` : "anden avis"; }
+    if (felt === "udgave_id") { const u = udgaver.find((x) => x.id === v); return u ? `avis ${avisNr(u.udgivelsesdato)}` : "anden avis"; }
     if (felt === "til_side") return `side ${v}`;
     if (felt === "hoved_id") return "ja";
     if (typeof v === "boolean") return v ? "ja" : "nej";

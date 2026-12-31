@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { supabase } from "../supabase";
 import { erIntern, useMe, SALG_ROLLER } from "../me";
 import { hentIndstillinger } from "../byline/plads";
-import { isoUge, medUdgaveSider, sideFor, type Placering, type UdgaveSide } from "../aftaler/typer";
+import { isoUge, medUdgaveSider, sideFor, type Placering, type UdgaveSide, avisNr } from "../aftaler/typer";
 import { STATUSSER } from "../aftaler/status";
 import { hentOmsaetning, kr, sum } from "../omsaetning/data";
 import { foersteIMd, iso, mandag, plusDage, saldoTekst, sumFor, timer, type Aftale, type Fravaer, type Periode } from "../arbejdstid/beregn";
@@ -43,7 +43,7 @@ export function NaesteAvis() {
   if (!d) return <p className="muted small">Ingen kommende avis.</p>;
   return (
     <Link to={`/avisen?uge=${d.dato}`} className="boks-link">
-      <div className="row"><b>Uge {isoUge(d.dato)}</b><span className="muted small">{kort(d.dato)}</span><div className="spacer" />
+      <div className="row"><b>{avisNr(d.dato)}</b><span className="muted small">{kort(d.dato)}</span><div className="spacer" />
         <span className={`small ${d.pct > 50 ? "gul" : "muted"}`}>{Math.round(d.pct)} % annoncer · {d.antal} ann.</span></div>
       <div className="minisider stor" aria-hidden="true">{d.sider.map((p, i) => <span key={i} className={`miniside ${p > 100.001 ? "overfyldt" : ""}`}><span style={{ height: `${Math.min(100, p)}%` }} /></span>)}</div>
       {d.deadline && <div className="small muted">Deadline {new Date(d.deadline).toLocaleString("da-DK", { weekday: "long", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div>}
@@ -68,7 +68,7 @@ export function UgensAnnoncer() {
   if (!d) return <p className="muted small">Ingen kommende avis.</p>;
   return (
     <Link to={`/backbone/aftaler?uge=${d.dato}`} className="boks-link">
-      <div className="small muted">Uge {isoUge(d.dato)} · {d.i_alt} annoncer</div>
+      <div className="small muted">{avisNr(d.dato)} · {d.i_alt} annoncer</div>
       <ul className="statusliste">{STATUSSER.map((s) => (
         <li key={s.v} className={(d.pr.get(s.v) ?? 0) ? "" : "muted"}><i className={`sikon s-${s.v}`} /> {s.t}<b>{d.pr.get(s.v) ?? 0}</b></li>
       ))}</ul>

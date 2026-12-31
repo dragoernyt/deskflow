@@ -35,7 +35,7 @@ with sync_playwright() as p:
     # ── Uge
     pg.goto(f"{U}/backbone/aftaler"); pg.wait_for_timeout(1800)
     tjek(pg.locator("button[role=tab][aria-selected=true]").inner_text() == "Uge", "Aftaler åbner på Uge")
-    tjek(pg.locator(".uge-titel .uge").inner_text().strip() == str(UGE1), f"Ugebjælken viser næste udgaves uge ({UGE1})")
+    tjek(pg.locator(".uge-titel .uge").inner_text().strip().startswith(f"{int(UGE1):02d}"), f"Ugebjælken viser næste udgaves uge ({UGE1})")
     tjek(pg.locator("tbody tr").count() == 3, "Næste uge: 3 annoncer (alle sælgeres)")
     tjek("Højreside" not in pg.text_content("thead") and "Størrelse" in pg.text_content("thead") and "Side" in pg.text_content("thead"), "Størrelse og side er med som standard")
     tjek("kr." in pg.inner_text("tbody"), "Pris vises for salg")
@@ -45,7 +45,7 @@ with sync_playwright() as p:
     pg.click("button[aria-label='Næste uge']"); pg.wait_for_timeout(1000)
     tjek(pg.locator("tbody tr").count() == 2, "Tre uger frem: kampagnen på forsiden er slut (2 annoncer)")
     pg.click("text=Næste udgave"); pg.wait_for_timeout(1000)
-    tjek(pg.locator(".uge-titel .uge").inner_text().strip() == str(UGE1), "Næste udgave springer tilbage")
+    tjek(pg.locator(".uge-titel .uge").inner_text().strip().startswith(f"{int(UGE1):02d}"), "Næste udgave springer tilbage")
     pg.check("text=Kun mine kunder"); pg.wait_for_timeout(300)
     tjek(pg.locator("tbody tr").count() == 2, "Kun mine kunder: Thomas' 2 annoncer")
     pg.uncheck("text=Kun mine kunder"); pg.wait_for_timeout(300)

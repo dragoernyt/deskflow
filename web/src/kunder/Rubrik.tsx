@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../supabase";
 import { SALG_ROLLER, useMe } from "../me";
-import { isoUge } from "../aftaler/typer";
+import { isoUge, avisNr } from "../aftaler/typer";
 import { datoKort } from "../format";
 
 type Annonce = { aftale_id: string; kunde_id: string; kunde: string; kundenummer: number | null; linjer: number; tekst: string;
@@ -180,7 +180,7 @@ export function RubrikKunde({ kundeId }: { kundeId: string }) {
     <section className="panel" data-testid="rubrik-kunde" style={{ marginBottom: "0.8rem" }}>
       <div className="row"><h2 style={{ margin: 0 }}>Rubrikken</h2><div className="spacer" />
         <select value={valgt} onChange={(e) => setValgt(e.target.value)} aria-label="Avis" data-testid="rubrik-avis">
-          {udg.map((u) => <option key={u.id} value={u.id}>Uge {isoUge(u.udgivelsesdato)} · {datoKort(u.udgivelsesdato)}</option>)}
+          {udg.map((u) => <option key={u.id} value={u.id}>{avisNr(u.udgivelsesdato)} · {datoKort(u.udgivelsesdato)}</option>)}
         </select></div>
       {valgt && <RubrikUge key={valgt} udgaveId={valgt} />}
       <p className="muted small">Hver køber får sin egen faktura med linjer × pris pr. linje, når avisen er udkommet. Grafikeren sætter rubrikkens størrelse for ugen, og så står den i Avisen.</p>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../supabase";
-import { isoUge } from "../aftaler/typer";
+import { isoUge, avisNr } from "../aftaler/typer";
 import { datoKort } from "../format";
 import { tjekRabat } from "../aftaler/rabatTjek";
 
@@ -75,7 +75,7 @@ export default function HurtigBooking({ kundeId, kundeNavn, onBooket }: { kundeI
           <label>Købt placering<select value={f.placering} onChange={(e) => setF({ ...f, placering: e.target.value })} data-testid="hb-placering">
             {pl.map((p) => <option key={p.id} value={p.id}>{p.navn}</option>)}</select></label>
           <label>Første uge<select value={f.fra} onChange={(e) => setF({ ...f, fra: e.target.value })} data-testid="hb-fra">
-            {udg.map((u) => <option key={u.id} value={u.udgivelsesdato}>Uge {isoUge(u.udgivelsesdato)} · {datoKort(u.udgivelsesdato)}</option>)}</select></label>
+            {udg.map((u) => <option key={u.id} value={u.udgivelsesdato}>{avisNr(u.udgivelsesdato)} · {datoKort(u.udgivelsesdato)}</option>)}</select></label>
           <label>Hvor tit<select value={f.hyppighed} onChange={(e) => setF({ ...f, hyppighed: e.target.value })} data-testid="hb-hyppighed">
             {HYPPIGHED.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
           {f.hyppighed !== "engang" && (

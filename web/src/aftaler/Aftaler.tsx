@@ -1,3 +1,4 @@
+import Aarsskifte from "./Aarsskifte";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "../supabase";
@@ -6,7 +7,7 @@ import Sideoversigt from "../sider/Sideoversigt";
 import { useVisning } from "../visning";
 import { KundeLink } from "../kunder/KundeLink";
 import Datatabel, { type Kolonne } from "../Datatabel";
-import UgeMaerke, { isoUge, langDato } from "../UgeMaerke";
+import UgeMaerke, { isoUge, langDato , avisNr } from "../UgeMaerke";
 import { MOENSTRE, STATUS_TEKST, TYPE_TEKST, annoncenr, kr, medUdgaveSider, sideFor, sideListe, type Placering } from "./typer";
 import { useUdgaveSider } from "../udgaveSider";
 import { NoteDialog, NoteIkoner, hentNoter, type Note } from "./Noter";
@@ -17,7 +18,7 @@ import StatusIkoner from "./StatusIkoner";
 type Visning = "uge" | "aar" | "liste";
 type Kontakt = { navn: string; telefon: string; email: string; hovedkontakt: boolean };
 type KundeInfo = { id: string; navn: string; kundenummer: number | null; saelger_id: string | null; telefon: string; email: string; materialenoter: string; kontaktpersoner: Kontakt[] };
-type AftaleInfo = { id: string; ordrenummer: number; titel: string; type: string; status: string; egenannonce: boolean; redaktionelt: boolean; kunde_id: string; kunder: KundeInfo | null };
+type AftaleInfo = { id: string; ordrenummer: number; titel: string; type: string; status: string; egenannonce: boolean; redaktionelt: boolean; fyld?: boolean; fyldannonce?: boolean; kunde_id: string; kunder: KundeInfo | null };
 type Annonce = {
   id: string; loebenummer: number; spalter: number; hoejde_mm: number; afvigende: boolean; aflyst: boolean; note: string;
   placering_id: string; side_id: string | null; tillaeg_id: string | null;
@@ -25,6 +26,7 @@ type Annonce = {
   udgaver: { id: string; udgivelsesdato: string; antal_sider: number | null; deadline: string | null }; aftaler: AftaleInfo;
 };
 type AftaleRaekke = {
+  fyld?: boolean; fyldannonce?: boolean;
   id: string; ordrenummer: number; titel: string; type: string; status: string; fra_dato: string; til_dato: string | null; egenannonce: boolean; redaktionelt: boolean;
   moenster: string; spalter: number; hoejde_mm: number; placering_id: string; side_id: string | null; note: string; kunder: KundeInfo | null;
   indrykninger: { aflyst: boolean; udgaver: { udgivelsesdato: string } | null }[];
@@ -45,7 +47,7 @@ export default function Aftaler() {
   const [sp0] = useSearchParams();
   const visning: Visning = sp0.get("uge") ? "uge" : visningGemt;
   useEffect(() => { if (sp0.get("uge") && visningGemt !== "uge") setVisning("uge"); }, [sp0, visningGemt, setVisning]);
-  const [filtre, setFiltre] = useVisning("aftaler.filtre", { mine: false, status: "igang" });
+  const [filtre, setFiltre] = useVisning("aftaler.filtre", { mine: false, status: "igang", fyld: false });
   const [soeg, setSoeg] = useState("");
   const [placeringer, setPlaceringer] = useState(new Map<string, string>());
   const [tillaeg, setTillaeg] = useState(new Map<string, string>());
@@ -74,11 +76,12 @@ export default function Aftaler() {
   }, []);
 
   const opdaterNoter = useCallback(async (ids: string[]) => setNoter(await hentNoter(ids)), []);
-  const matcher = useCallback((k: KundeInfo | null, ordre: number, titel: string) => {
+  const matcher = useCallback((k: KundeInfo | null, ordre: number, titel: string, fyld = false) => {
+    if (fyld && !filtre.fyld) return false;
     if (filtre.mine && k?.saelger_id !== profil?.id) return false;
     const q = soeg.trim().toLowerCase();
     return !q || String(ordre).startsWith(q) || titel.toLowerCase().includes(q) || (k?.navn ?? "").toLowerCase().includes(q);
-  }, [filtre.mine, soeg, profil?.id]);
+  }, [filtre.mine, filtre.fyld, soeg, profil?.id]);
   const ikoner = (a: { id: string; ordrenummer: number; kunder: KundeInfo | null }) => (
     <NoteIkoner noter={noter.get(a.id) ?? []} onAabn={(type) => setDialog({ aftaleId: a.id, titel: `Aftale ${a.ordrenummer} · ${a.kunder?.navn ?? ""}`, type })} />
   );
@@ -100,6 +103,7 @@ export default function Aftaler() {
         <input type="search" className="soeg" placeholder="Søg på ordrenummer, titel eller kunde" value={soeg} onChange={(e) => setSoeg(e.target.value)} aria-label="Søg" />
         <div className="row wrap">
           <label className="inline"><input type="checkbox" checked={filtre.mine} onChange={(e) => setFiltre({ ...filtre, mine: e.target.checked })} /> Kun mine kunder</label>
+          <label className="inline"><input type="checkbox" checked={!!filtre.fyld} onChange={(e) => setFiltre({ ...filtre, fyld: e.target.checked })} data-testid="vis-fyld" /> Vis fyldannoncer</label>
           {visning === "liste" && (
             <select value={filtre.status} onChange={(e) => setFiltre({ ...filtre, status: e.target.value })} aria-label="Status">
               <option value="igang">I gang (tilbud, accepteret, aktiv)</option>
@@ -110,6 +114,7 @@ export default function Aftaler() {
       </div>
 
       {visning === "uge" && <UgeVisning {...{ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, opdaterNoter, navigate, plFuld, stdSider }} />}
+      {seSalg && visning === "liste" && <Aarsskifte />}
       {visning === "aar" && <AarVisning seSalg={seSalg} {...{ placeringer, matcher, opdaterNoter, navigate }} />}
       {visning === "liste" && <ListeVisning {...{ seSalg, status: filtre.status, placeringer, saelgere, matcher, ikoner, opdaterNoter, navigate }} />}
 
@@ -124,7 +129,7 @@ export default function Aftaler() {
 
 type Faelles = {
   placeringer: Map<string, string>;
-  matcher: (k: KundeInfo | null, ordre: number, titel: string) => boolean;
+  matcher: (k: KundeInfo | null, ordre: number, titel: string, fyld?: boolean) => boolean;
   opdaterNoter: (ids: string[]) => Promise<void>;
   navigate: (to: string) => void;
 };
@@ -168,7 +173,7 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
     (async () => {
       const [a, u, p] = await Promise.all([
         supabase.from("indrykninger")
-          .select("id, loebenummer, spalter, hoejde_mm, afvigende, aflyst, note, placering_id, side_id, sidenummer, status, annoncetype, tillaeg_id, udgaver!inner(id, udgivelsesdato, antal_sider, deadline), aftaler!inner(id, ordrenummer, titel, type, status, egenannonce, redaktionelt, kunde_id, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)))")
+          .select("id, loebenummer, spalter, hoejde_mm, afvigende, aflyst, note, placering_id, side_id, sidenummer, status, annoncetype, tillaeg_id, udgaver!inner(id, udgivelsesdato, antal_sider, deadline), aftaler!inner(id, ordrenummer, titel, type, status, egenannonce, redaktionelt, fyld, fyldannonce, kunde_id, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)))")
           .gte("udgaver.udgivelsesdato", start).lte("udgaver.udgivelsesdato", slut).neq("aftaler.status", "aflyst"),
         supabase.from("udgaver").select("id, udgivelsesdato, aflyst, deadline, antal_sider").gte("udgivelsesdato", start).lte("udgivelsesdato", slut).order("udgivelsesdato"),
         seSalg ? supabase.rpc("priser_i_periode", { p_fra: start, p_til: slut }) : Promise.resolve({ data: [] }),
@@ -184,7 +189,7 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
 
   const udgSider = useUdgaveSider();
   if (!start) return <p className="muted">Indlæser …</p>;
-  const vist = annoncer.filter((x) => matcher(x.aftaler.kunder, x.aftaler.ordrenummer, x.aftaler.titel));
+  const vist = annoncer.filter((x) => matcher(x.aftaler.kunder, x.aftaler.ordrenummer, x.aftaler.titel, !!(x.aftaler.fyld || x.aftaler.fyldannonce)));
   const aktive = vist.filter((x) => !x.aflyst);
   const betalte = aktive.filter((x) => !x.aftaler.redaktionelt);
   const scm = (l: Annonce[]) => (l.reduce((s, x) => s + x.spalter * x.hoejde_mm, 0) / 10).toLocaleString("da-DK", { maximumFractionDigits: 1 });
@@ -279,7 +284,7 @@ function UgeVisning({ seSalg, placeringer, tillaeg, saelgere, matcher, ikoner, o
         <Datatabel id="aftaler.uge" eksport="aftaler-uge" kolonner={kolonner} rows={vist} noegle={(x) => x.id}
           standardSort={{ id: "kunde", ned: false }} onKlik={(x) => navigate(`/backbone/aftaler/${x.aftaler.id}`)}
           raekkeKlasse={(x) => (x.aflyst ? "inaktiv" : x.afvigende ? "afviger" : "")}
-          tom={<p className="muted">Ingen annoncer i uge {isoUge(start)}.</p>} />
+          tom={<p className="muted">Ingen annoncer i avis {avisNr(start)}.</p>} />
       )}
       {mail && mail.length > 0 && (() => {
         const x = mail[0]; const u = x.udgaver; const k = x.aftaler.kunder;
@@ -319,6 +324,7 @@ function AarVisning({ placeringer, matcher, opdaterNoter, navigate, seSalg }: Fa
     if (!t || t.aftale !== aftaleId) return;
     const u = udgUger.get(uge);
     if (!u) { setBesked({ tekst: `Der er ingen udgave i uge ${uge}.`, fejl: true }); return; }
+    if (u.udgivelsesdato < idag() && !window.confirm(`Advarsel: Avisen i uge ${uge} er allerede udkommet.\n\nVil du alligevel sætte annoncen ind i den?`)) return;
     if (!window.confirm(`Flyt annoncen til uge ${uge} (${langDato(u.udgivelsesdato)})?\n\nUgen bliver markeret som afvigende.`)) return;
     const { error } = await supabase.from("indrykninger").update({ udgave_id: u.id, afvigende: true, sidenummer: null }).eq("id", t.id);
     if (error) setBesked({ tekst: error.code === "23505" ? `Aftalen har allerede en annonce i uge ${uge}.` : "Annoncen kunne ikke flyttes.", fejl: true });
@@ -328,7 +334,7 @@ function AarVisning({ placeringer, matcher, opdaterNoter, navigate, seSalg }: Fa
   useEffect(() => {
     setIndlaeser(true);
     supabase.from("indrykninger")
-      .select("id, loebenummer, spalter, hoejde_mm, afvigende, aflyst, note, placering_id, side_id, sidenummer, status, annoncetype, tillaeg_id, udgaver!inner(id, udgivelsesdato, antal_sider, deadline), aftaler!inner(id, ordrenummer, titel, type, status, egenannonce, redaktionelt, kunde_id, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)))")
+      .select("id, loebenummer, spalter, hoejde_mm, afvigende, aflyst, note, placering_id, side_id, sidenummer, status, annoncetype, tillaeg_id, udgaver!inner(id, udgivelsesdato, antal_sider, deadline), aftaler!inner(id, ordrenummer, titel, type, status, egenannonce, redaktionelt, fyld, fyldannonce, kunde_id, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)))")
       .gte("udgaver.udgivelsesdato", `${aar}-01-01`).lte("udgaver.udgivelsesdato", `${aar}-12-31`).neq("aftaler.status", "aflyst")
       .then(async ({ data }) => {
         const l = ((data ?? []) as unknown as Annonce[]).map((x) => ({ ...x, hoejde_mm: Number(x.hoejde_mm) }));
@@ -341,7 +347,7 @@ function AarVisning({ placeringer, matcher, opdaterNoter, navigate, seSalg }: Fa
   const raekker = useMemo(() => {
     const m = new Map<string, { a: AftaleInfo; uger: Map<number, Annonce[]> }>();
     for (const x of annoncer) {
-      if (!matcher(x.aftaler.kunder, x.aftaler.ordrenummer, x.aftaler.titel)) continue;
+      if (!matcher(x.aftaler.kunder, x.aftaler.ordrenummer, x.aftaler.titel, !!(x.aftaler.fyld || x.aftaler.fyldannonce))) continue;
       const r = m.get(x.aftaler.id) ?? { a: x.aftaler, uger: new Map() };
       const u = isoUge(x.udgaver.udgivelsesdato);
       // Uger fra årsskiftet (fx uge 53 eller uge 1 i et andet år) lægges i yderkanten
@@ -431,7 +437,7 @@ function ListeVisning({ seSalg, status, placeringer, saelgere, matcher, ikoner, 
   }
   useEffect(() => {
     supabase.from("aftaler")
-      .select("id, ordrenummer, titel, type, status, fra_dato, til_dato, egenannonce, redaktionelt, moenster, spalter, hoejde_mm, placering_id, side_id, note, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)), indrykninger(aflyst, udgaver(udgivelsesdato))")
+      .select("id, ordrenummer, titel, type, status, fra_dato, til_dato, egenannonce, redaktionelt, fyld, fyldannonce, moenster, spalter, hoejde_mm, placering_id, side_id, note, kunder(id, navn, kundenummer, saelger_id, telefon, email, materialenoter, kontaktpersoner(navn, telefon, email, hovedkontakt)), indrykninger(aflyst, udgaver(udgivelsesdato))")
       .order("ordrenummer", { ascending: false })
       .then(async ({ data }) => {
         const l = (data ?? []) as unknown as AftaleRaekke[];
@@ -442,7 +448,7 @@ function ListeVisning({ seSalg, status, placeringer, saelgere, matcher, ikoner, 
   const vist = rows.filter((r) => {
     if (status === "igang" && !["tilbud", "accepteret", "aktiv"].includes(r.status)) return false;
     if (status !== "igang" && status !== "alle" && r.status !== status) return false;
-    return matcher(r.kunder, r.ordrenummer, r.titel);
+    return matcher(r.kunder, r.ordrenummer, r.titel, !!(r.fyld || r.fyldannonce));
   });
   const naeste = (r: AftaleRaekke) => r.indrykninger.filter((i) => !i.aflyst && i.udgaver && i.udgaver.udgivelsesdato >= idag()).map((i) => i.udgaver!.udgivelsesdato).sort()[0];
 

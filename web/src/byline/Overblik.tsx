@@ -3,7 +3,7 @@
 // En tekst, der lægges i Idéer, bliver til en idé igen efter OK.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../supabase";
-import { isoUge } from "../aftaler/typer";
+import { isoUge, avisNr } from "../aftaler/typer";
 import { brugtCm, cm, kategoriNavn, statusFarve, statusNavn, type Tekst } from "./typer";
 import type { Pub, Udgave } from "./plads";
 
@@ -37,7 +37,7 @@ export default function Overblik({ pub, folk, udgaver, naesteId, onAabn, gen }: 
   useEffect(() => { hent(); }, [hent, gen]);
 
   const navn = (id: string | null) => folk.find((f) => f.id === id)?.initialer ?? "";
-  const udgNavn = (id: string) => { const u = udgaver.find((x) => x.id === id); return u ? `uge ${isoUge(u.udgivelsesdato)}` : "avisen"; };
+  const udgNavn = (id: string) => { const u = udgaver.find((x) => x.id === id); return u ? `avis ${avisNr(u.udgivelsesdato)}` : "avisen"; };
 
   async function flyt(k: Kort, maal: Maal) {
     setValgt(null); setOver(null);
@@ -102,12 +102,12 @@ export default function Overblik({ pub, folk, udgaver, naesteId, onAabn, gen }: 
     <>
       {besked && <p className={besked.fejl ? "error" : "ok-boks"} role="status">{besked.tekst}</p>}
       <div className="row small muted" style={{ margin: "0.3rem 0 0.6rem" }}>Træk for at flytte, eller tryk på et kort og så "Læg her". ✎ åbner teksten.</div>
-      <div className="overblik" data-testid="overblik">
+      <div className="byline-overblik" data-testid="overblik">
         {spalte("ideer", "Idéer", ideer.map((i) => ({ type: "ide", ide: i })))}
         {spalte("bank", "Tekstbanken", tekster.filter((t) => !t.udgave_id).map((t) => ({ type: "tekst", tekst: t })))}
         {aviser.map((u, n) => {
           const l = tekster.filter((t) => t.udgave_id === u.id);
-          return spalte(u.id, <>Uge {isoUge(u.udgivelsesdato)} · {kortDato(u.udgivelsesdato)}</>, l.map((t) => ({ type: "tekst", tekst: t })),
+          return spalte(u.id, <>{avisNr(u.udgivelsesdato)} · {kortDato(u.udgivelsesdato)}</>, l.map((t) => ({ type: "tekst", tekst: t })),
             <span className="ob-pile">
               <span className="muted small">{sum(l)} cm</span>
               {n === 0 && <button type="button" className="btn-lille" onClick={() => setStart((s) => Math.max(0, s - 1))} disabled={start === 0} aria-label="Tidligere aviser" data-testid="ob-tilbage">‹</button>}

@@ -16,7 +16,7 @@ import { medUdgaveSider, sideFor, sideListe, tilladteSider } from "./typer";
 import { useUdgaveSider } from "../udgaveSider";
 import {
   FAKTURAPLANER, MOENSTRE, STATUSSER, TYPER, annoncenr, isoUge, kr, passerMoenster, typeFraPeriode,
-  type Aftale as AftaleT, type Indrykning, type Oekonomi, type Placering, type Pris, type UdgaveMini,
+  type Aftale as AftaleT, type Indrykning, type Oekonomi, type Placering, type Pris, type UdgaveMini, avisNr,
 } from "./typer";
 
 type KundeMini = { id: string; navn: string; kundenummer: number | null; status: string; fast_side_id: string | null };
@@ -301,6 +301,8 @@ export default function Aftale() {
     if (seSalg && o.pakkepris !== null && !o.fakturaplan) { setBesked({ tekst: "Vælg en fakturaplan for pakkeprisen.", fejl: true }); return; }
     if (sletInd.some((x) => (udgaveMap.get(x.udgave_id)?.udgivelsesdato ?? "") < idag())
         && !window.confirm("Du fjerner en uge, der allerede er udkommet. Er du helt sikker?")) return;
+    const udkomne = nyeInd.filter((x) => !x.aflyst && (udgaveMap.get(x.udgave_id)?.udgivelsesdato ?? "9") < idag());
+    if (a!.print && udkomne.length && !window.confirm(`Advarsel: ${udkomne.length === 1 ? "En af ugerne er en avis" : `${udkomne.length} af ugerne er aviser`}, der allerede er udkommet.\n\nVil du alligevel sætte annoncen ind?`)) return;
     setGemmer(true);
     let fejl: string | null = null;
     let aid = a!.id;
@@ -460,11 +462,11 @@ export default function Aftale() {
             const graense = new Date(Date.now() - 56 * 864e5).toISOString().slice(0, 10);
             const valg = udgaver.filter((u) => u.udgivelsesdato >= graense || u.udgivelsesdato === a.fra_dato || u.udgivelsesdato === a.til_dato);
             const flere = new Set(valg.filter((u, i) => valg.findIndex((v) => isoUge(v.udgivelsesdato) === isoUge(u.udgivelsesdato) && v.udgivelsesdato.slice(0, 4) === u.udgivelsesdato.slice(0, 4)) !== i).map((u) => isoUge(u.udgivelsesdato)));
-            const tekst = (u: UdgaveMini) => `Uge ${isoUge(u.udgivelsesdato)}${flere.has(isoUge(u.udgivelsesdato)) ? ` (${datoKort(u.udgivelsesdato)})` : ""} · ${u.udgivelsesdato.slice(0, 4)}${u.aflyst ? " – aflyst" : ""}`;
+            const tekst = (u: UdgaveMini) => `${avisNr(u.udgivelsesdato)}${flere.has(isoUge(u.udgivelsesdato)) ? ` (${datoKort(u.udgivelsesdato)})` : ""} ${u.aflyst ? " – aflyst" : ""}`;
             const ugeFelt = (vaerdi: string | null, tom: string, onVaelg: (d: string | null) => void, navn: string) => (
               <select className="uge-valg" value={vaerdi && valg.some((u) => u.udgivelsesdato === vaerdi) ? vaerdi : ""} disabled={!kanRette} aria-label={`${navn}: uge`}
                 onChange={(e) => onVaelg(e.target.value || null)}>
-                <option value="">{vaerdi && !valg.some((u) => u.udgivelsesdato === vaerdi) ? `Uge ${isoUge(vaerdi)}` : tom}</option>
+                <option value="">{vaerdi && !valg.some((u) => u.udgivelsesdato === vaerdi) ? `${avisNr(vaerdi)}` : tom}</option>
                 {valg.map((u) => <option key={u.id} value={u.udgivelsesdato}>{tekst(u)}</option>)}
               </select>
             );

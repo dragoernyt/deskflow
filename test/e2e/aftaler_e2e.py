@@ -1,3 +1,4 @@
+import re
 # Ende-til-ende-test af trin 4 (aftaler). Kør efter test/e2e/nulstil.sh.
 exec(open('/home/claude/deskflow/test/e2e/kunder_e2e.py').read().split("with sync_playwright() as p:")[0])
 from playwright.sync_api import sync_playwright
@@ -19,7 +20,7 @@ with sync_playwright() as p:
     tjek(pg.locator(".type-maerke").inner_text() == "Engangsannonce", "Én uge = Engangsannonce")
     pg.locator("select[aria-label='Til: uge']").select_option(""); pg.wait_for_timeout(300)
     tjek(pg.locator(".type-maerke").inner_text() == "Løbende aftale", "Ingen slutdato = Løbende aftale")
-    tjek(pg.locator("select[aria-label='Til: uge'] option", has_text="· 2028").count() >= 52, "Til-ugen kan vælges i 2028")
+    tjek(sum(1 for o in pg.locator("select[aria-label='Til: uge'] option").all_inner_texts() if re.match(r"^\d\d28", o)) >= 52, "Til-ugen kan vælges i 2028")
     pg.locator("input[aria-label='Til: dato']").fill("2027-12-29"); pg.wait_for_timeout(300)
     tjek(pg.locator(".type-maerke").inner_text() == "Kampagne", "Flere uger med slutdato = Kampagne")
     tjek(pg.locator("table.uger tbody tr.ny").count() == 52, "Hver uge i 2027 (52)")

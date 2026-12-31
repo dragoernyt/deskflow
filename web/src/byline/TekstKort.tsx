@@ -1,7 +1,7 @@
 // Tekstens kort: alle felter, billed- og rubrikberegneren og felterne til CMS'ets API.
 import { useState } from "react";
 import { supabase } from "../supabase";
-import { isoUge } from "../aftaler/typer";
+import { isoUge, avisNr } from "../aftaler/typer";
 import { tidspunkt } from "../format";
 import { BILLEDFORMATER, RUBRIKSTOERRELSER, billedeCm, rubrik, underrubrik } from "./beregnere";
 import { KATEGORIER, STATUSSER, brugtCm, cm, cm1, estimeret, statusNavn, tekstnr, type Tekst } from "./typer";
@@ -32,7 +32,7 @@ export default function TekstKort({ tekst: t, folk, udgaver, antalSider, serie, 
       <div className="dialog tekstkort" role="dialog" aria-label="Tekst" onClick={(e) => e.stopPropagation()}>
         <div className="row"><h2 style={{ margin: 0 }}>{t.titel || "Ny tekst"}</h2><div className="spacer" /><button type="button" className="btn-link" onClick={onLuk}>Luk</button></div>
         <p className="muted small">
-          {u ? <>Uge {isoUge(u.udgivelsesdato)} · nr. {tekstnr(t.nummer, isoUge(u.udgivelsesdato), t.bogstav)}</> : "I tekstbanken uden avis"}
+          {u ? <>{avisNr(u.udgivelsesdato)} · nr. {tekstnr(t.nummer, isoUge(u.udgivelsesdato), t.bogstav)}</> : "I tekstbanken uden avis"}
           {t.saet_op_som && <> · <span className="maerke">Sat op som {t.saet_op_som}</span></>} · ændret {tidspunkt(t.opdateret)}
         </p>
         <div className="faner small" role="tablist">
@@ -58,7 +58,7 @@ export default function TekstKort({ tekst: t, folk, udgaver, antalSider, serie, 
           <label>Avis
             <select value={t.udgave_id ?? ""} onChange={(e) => onAvis(e.target.value || null)}>
               <option value="">Tekstbanken (uden avis)</option>
-              {udgaver.map((x) => <option key={x.id} value={x.id}>Uge {isoUge(x.udgivelsesdato)} · {new Date(x.udgivelsesdato + "T12:00:00").toLocaleDateString("da-DK", { day: "numeric", month: "short" })}</option>)}
+              {udgaver.map((x) => <option key={x.id} value={x.id}>{avisNr(x.udgivelsesdato)} · {new Date(x.udgivelsesdato + "T12:00:00").toLocaleDateString("da-DK", { day: "numeric", month: "short" })}</option>)}
             </select></label>
           <label>Side
             <select value={t.sidenummer ?? ""} disabled={!t.udgave_id} onChange={(e) => onGem({ sidenummer: e.target.value ? Number(e.target.value) : null })}>
@@ -98,7 +98,7 @@ export default function TekstKort({ tekst: t, folk, udgaver, antalSider, serie, 
                 const xu = udgaver.find((y) => y.id === x.udgave_id);
                 return <li key={x.id} className={x.id === t.id ? "denne" : ""}>
                   <b>{x.bogstav ?? "A"}</b> <button type="button" className="btn-link" disabled={x.id === t.id} onClick={() => onAabn(x.id)}>{x.titel || "Uden titel"}</button>
-                  <span className="muted"> · {xu ? `uge ${isoUge(xu.udgivelsesdato)}` : "tekstbanken"}{x.sidenummer ? `, side ${x.sidenummer}` : ""} · {statusNavn(x.status)}</span>
+                  <span className="muted"> · {xu ? `avis ${avisNr(xu.udgivelsesdato)}` : "tekstbanken"}{x.sidenummer ? `, side ${x.sidenummer}` : ""} · {statusNavn(x.status)}</span>
                 </li>;
               })}
             </ul>

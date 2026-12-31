@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../supabase";
 import { useMe } from "../me";
-import { isoUge } from "../aftaler/typer";
+import { isoUge, avisNr } from "../aftaler/typer";
 import { tidspunkt } from "../format";
 import { KATEGORIER, kategoriNavn } from "./typer";
 import type { Pub, Udgave } from "./plads";
@@ -75,7 +75,7 @@ export default function Idebank({ pub, folk, udgaver }: { pub: Pub; folk: Person
     setBesked({ tekst: ok }); hent();
   }
   async function tilTekst(i: Ide) {
-    const hvor = i.oensket_udgave_id && udg(i.oensket_udgave_id) ? `uge ${isoUge(udg(i.oensket_udgave_id)!.udgivelsesdato)}` : "tekstbanken";
+    const hvor = i.oensket_udgave_id && udg(i.oensket_udgave_id) ? `avis ${avisNr(udg(i.oensket_udgave_id)!.udgivelsesdato)}` : "tekstbanken";
     if (!confirm(`Gør "${i.titel || "idéen"}" til en tekst i ${hvor}?`)) return;
     const { data, error } = await supabase.rpc("ide_til_tekst", { p_ide_id: i.id });
     if (error || !data) { fejl("Idéen kunne ikke gøres til en tekst."); return; }
@@ -115,7 +115,7 @@ export default function Idebank({ pub, folk, udgaver }: { pub: Pub; folk: Person
             <label>Telefon<input type="tel" value={form.kilde_telefon} onChange={(e) => setForm({ ...form, kilde_telefon: e.target.value })} data-testid="ide-telefon" /></label>
             <label className="bred">Link<input type="url" placeholder="https://" value={form.link} onChange={(e) => setForm({ ...form, link: e.target.value })} data-testid="ide-link" /></label>
             <label>Ønsket avis<select value={form.oensket_udgave_id} onChange={(e) => setForm({ ...form, oensket_udgave_id: e.target.value })} data-testid="ide-avis">
-              <option value="">Ingen bestemt</option>{fremtidige.map((u) => <option key={u.id} value={u.id}>Uge {isoUge(u.udgivelsesdato)} · {kortDato(u.udgivelsesdato)}</option>)}</select></label>
+              <option value="">Ingen bestemt</option>{fremtidige.map((u) => <option key={u.id} value={u.id}>{avisNr(u.udgivelsesdato)} · {kortDato(u.udgivelsesdato)}</option>)}</select></label>
             {(red || !form.id) && (
               <label>Journalist<select value={form.journalist_id} onChange={(e) => setForm({ ...form, journalist_id: e.target.value })} data-testid="ide-journalist">
                 <option value="">Ledig (ingen endnu)</option>
@@ -142,7 +142,7 @@ export default function Idebank({ pub, folk, udgaver }: { pub: Pub; folk: Person
                   <button type="button" className="btn-link idekort-titel" onClick={() => setAaben(aaben === i.id ? null : i.id)}>{i.titel || "Uden titel"}</button>
                   <span className={`maerke ide-${i.status}`}>{STATUSNAVN[i.status]}{i.status === "tildelt" && i.journalist_id ? `: ${navn(i.journalist_id)}` : ""}</span>
                   {i.kategori && <span className="maerke">{kategoriNavn(i.kategori)}</span>}
-                  {u && <span className="maerke">Uge {isoUge(u.udgivelsesdato)}</span>}
+                  {u && <span className="maerke">{avisNr(u.udgivelsesdato)}</span>}
                   {i.bedst_foer && <span className={`maerke ${for_gammel ? "roed" : ""}`}>Bedst før {kortDato(i.bedst_foer)}</span>}
                 </div>
                 {i.beskrivelse && <p className="small idekort-beskrivelse">{i.beskrivelse}</p>}

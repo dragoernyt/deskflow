@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "../supabase";
-import { detSkerSide, isoUge, medUdgaveSider, type Placering, type UdgaveSide } from "../aftaler/typer";
+import { detSkerSide, isoUge, medUdgaveSider, type Placering, type UdgaveSide, avisNr } from "../aftaler/typer";
 import { tidspunkt } from "../format";
 import { KATEGORIER, STATUSSER, TEKST_FELTER, advarsler, brugtCm, cm, cmPaaSide, estimeret, statusFarve, tekstnr, type BylineIndstillinger, type Tekst } from "./typer";
 import { hentIndstillinger, hentPub, useAvisPlads, type Pub, type Udgave } from "./plads";
@@ -97,7 +97,7 @@ export default function Byline() {
     setFlytSerie(null); setBesked(null);
     const { error } = await supabase.rpc("flyt_tekst", { p_id: t.id, p_udgave_id: til, p_med_serie: medSerie });
     if (error) { setBesked({ tekst: "Teksten kunne ikke flyttes.", fejl: true }); return; }
-    const hvor = til ? `uge ${isoUge(udgave(til)?.udgivelsesdato ?? "")}` : "tekstbanken";
+    const hvor = til ? `avis ${avisNr(udgave(til)?.udgivelsesdato ?? "")}` : "tekstbanken";
     setBesked({ tekst: `"${t.titel || "Teksten"}"${medSerie && harSerie(t) ? " og resten af serien" : ""} er flyttet til ${hvor}.` });
     hent(); setPlGen((g) => g + 1);
   }
@@ -127,7 +127,7 @@ export default function Byline() {
     const ude = (visning === "bank" && ny.udgave_id) || (valgtId && ny.udgave_id !== valgtId && visning !== "alle");
     setTekster((l) => (ude ? l?.filter((t) => t.id !== id) : l?.map((t) => (t.id === id ? ny : t))) ?? l);
     if ("sidenummer" in felter || "rigtig_cm" in felter || "broedtekst_cm" in felter || "andet_cm" in felter || "vent" in felter || "udgave_id" in felter) setPlGen((g) => g + 1);
-    if (ude) setBesked({ tekst: ny.udgave_id ? `"${ny.titel || "Teksten"}" er flyttet til uge ${isoUge(udgave(ny.udgave_id)?.udgivelsesdato ?? "")}.` : `"${ny.titel || "Teksten"}" ligger nu i tekstbanken uden avis.` });
+    if (ude) setBesked({ tekst: ny.udgave_id ? `"${ny.titel || "Teksten"}" er flyttet til avis ${avisNr(udgave(ny.udgave_id)?.udgivelsesdato ?? "")}.` : `"${ny.titel || "Teksten"}" ligger nu i tekstbanken uden avis.` });
   }
 
   // Kommentarfeltet i tabellen skriver en ny kommentar i tekstens tråd (giver flag til de involverede)
@@ -170,7 +170,7 @@ export default function Byline() {
     if (error) { setBesked({ tekst: "Ugen kunne ikke afsluttes.", fejl: true }); return; }
     const r = data as { tilbage_i_banken: number; ikke_klar: number };
     setUdgaver((l) => l.map((u) => (u.id === valgt.id ? { ...u, byline_afsluttet: new Date().toISOString() } : u)));
-    setBesked({ tekst: `Uge ${isoUge(valgt.udgivelsesdato)} er afsluttet. ${r.tilbage_i_banken} ventetekst(er) er sendt tilbage til tekstbanken.${r.ikke_klar ? ` ${r.ikke_klar} tekst(er) er ikke Klar til tryk og står som flag på forsiden.` : ""}` });
+    setBesked({ tekst: `${avisNr(valgt.udgivelsesdato)} er afsluttet. ${r.tilbage_i_banken} ventetekst(er) er sendt tilbage til tekstbanken.${r.ikke_klar ? ` ${r.ikke_klar} tekst(er) er ikke Klar til tryk og står som flag på forsiden.` : ""}` });
     hent(); setPlGen((g) => g + 1);
   }
 
@@ -201,11 +201,11 @@ export default function Byline() {
     })} aria-label="Avis" data-testid="byline-vis">
       <option value="overblik">Overblik (idéer, tekstbank og aviser)</option>
       <option value="ideer">Idéer (idébanken)</option>
-      <option value="naeste">Næste avis{naesteId && udgave(naesteId) ? ` (uge ${isoUge(udgave(naesteId)!.udgivelsesdato)})` : ""}</option>
+      <option value="naeste">Næste avis{naesteId && udgave(naesteId) ? ` (${avisNr(udgave(naesteId)!.udgivelsesdato)})` : ""}</option>
       <option value="bank">Tekstbanken (uden avis)</option>
       <option value="alle">Alle tekster</option>
       <optgroup label="Aviser">
-        {udgaver.map((u) => <option key={u.id} value={u.id}>Uge {isoUge(u.udgivelsesdato)} · {kortDato(u.udgivelsesdato)}{u.byline_afsluttet ? " · afsluttet" : ""}</option>)}
+        {udgaver.map((u) => <option key={u.id} value={u.id}>{avisNr(u.udgivelsesdato)} · {kortDato(u.udgivelsesdato)}{u.byline_afsluttet ? " · afsluttet" : ""}</option>)}
       </optgroup>
     </select>
   );
@@ -249,7 +249,7 @@ export default function Byline() {
 
       {valgt && (
         <div className="byline-tal small" data-testid="byline-tal">
-          <span><b>Uge {isoUge(valgt.udgivelsesdato)}</b> · {kortDato(valgt.udgivelsesdato)}{valgt.byline_afsluttet && <span className="maerke">Afsluttet {tidspunkt(valgt.byline_afsluttet)}</span>}</span>
+          <span><b>{avisNr(valgt.udgivelsesdato)}</b> · {kortDato(valgt.udgivelsesdato)}{valgt.byline_afsluttet && <span className="maerke">Afsluttet {tidspunkt(valgt.byline_afsluttet)}</span>}</span>
           <span>Estimeret brødtekst <b>{cm(estBroed)}</b></span>
           <span>I alt <b>{cm(iAlt)}</b></span>
           <span>Uden vente <b>{cm(udenVente)}</b></span>
@@ -293,7 +293,7 @@ export default function Byline() {
                     <td data-label="Avis">
                       <select value={t.udgave_id ?? ""} onChange={(e) => skiftAvis(t, e.target.value || null)} aria-label="Avis">
                         <option value="">Tekstbanken</option>
-                        {udgaver.filter((x) => x.udgivelsesdato >= iso(new Date()) || x.id === t.udgave_id).map((x) => <option key={x.id} value={x.id}>Uge {isoUge(x.udgivelsesdato)}</option>)}
+                        {udgaver.filter((x) => x.udgivelsesdato >= iso(new Date()) || x.id === t.udgave_id).map((x) => <option key={x.id} value={x.id}>{avisNr(x.udgivelsesdato)}</option>)}
                       </select></td>
                     <td data-label="Side">
                       <select value={t.sidenummer ?? ""} disabled={!t.udgave_id} onChange={(e) => gem(t.id, { sidenummer: e.target.value ? Number(e.target.value) : null })} aria-label="Side">
@@ -363,7 +363,7 @@ export default function Byline() {
       {afslut && valgt && (
         <div className="dialog-baggrund">
           <div className="dialog" role="dialog" aria-label="Afslut uge">
-            <h2>Afslut uge {isoUge(valgt.udgivelsesdato)}?</h2>
+            <h2>Afslut avis {avisNr(valgt.udgivelsesdato)}?</h2>
             <p>{alle.filter((t) => t.vent).length} ventetekst(er) sendes tilbage til tekstbanken uden avis.
               {alle.filter((t) => !t.vent && t.status !== "klar").length > 0 && <> {alle.filter((t) => !t.vent && t.status !== "klar").length} tekst(er) er ikke Klar til tryk. De bliver på avisen og får et flag på forsiden.</>}</p>
             <div className="row">

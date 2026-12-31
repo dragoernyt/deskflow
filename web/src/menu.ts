@@ -32,4 +32,5 @@ export const INDSTILLINGER_MENU: MenuPunkt[] = [
   { til: "/indstillinger", navn: "Indstillinger", roller: ["administrator"] },
   { til: "/administration", navn: "Administration", roller: ["administrator"] },
   { til: "/aktivitet", navn: "Aktivitetslog", roller: ["administrator"] },
+  { til: "/hastighed", navn: "Hastighed", roller: ["administrator"] },
 ];

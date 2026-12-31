@@ -55,28 +55,42 @@ const annNavn = (a: SideAnnonce) => a.aftaler.kunder?.navn ?? a.aftaler.titel;
 const mm = (n: number) => n.toLocaleString("da-DK");
 
 /**
- * Stabling nedefra uden huller: de bredeste og højeste annoncer først, hver annonce lægges så lavt som muligt
- * (oven på det, der står i de spalter, den dækker). Ved lige højde vælges kanten (venstre på venstresider, højre på højresider).
- * Fyldannoncer lægges til sidst ind i hullerne.
+ * Stabling langs venstre kant: de bredeste annoncer nederst, og ved samme bredde den højeste først.
+ * Hver annonce lægges så langt til venstre som muligt – gerne oven på en anden, hvis der er plads i højden.
+ * En annonce må kun stå oven på andre, hvis de flugter (fx en 4-spaltet på to lige høje 2-spaltede), så der aldrig er huller under.
+ * Placeringer, der giver et højt 1-spaltet hul, undgås. Fyldannoncer lægges til sidst.
  */
-function stabl(annoncer: SideAnnonce[], spalter: number, sidehoejde: number, ydre: "venstre" | "hoejre", y0 = 0): Blok[] {
+function stabl(annoncer: SideAnnonce[], spalter: number, sidehoejde: number, y0 = 0): Blok[] {
   const sky = Array.from({ length: spalter }, () => y0);
   const orden = (l: SideAnnonce[]) => [...l].sort((a, b) => Math.min(b.spalter, spalter) - Math.min(a.spalter, spalter) || b.hoejde_mm - a.hoejde_mm);
   const ud: Blok[] = [];
-  const laeg = (a: SideAnnonce) => {
-    const s = Math.min(a.spalter, spalter), luft = luftFor(a, sidehoejde);
-    let bedst = -1, bedstY = Infinity;
-    const xs = Array.from({ length: spalter - s + 1 }, (_, i) => (ydre === "venstre" ? i : spalter - s - i));
-    for (const x of xs) {
-      const y = Math.max(...sky.slice(x, x + s));
-      if (y < bedstY - 1e-9) { bedstY = y; bedst = x; }
+  const hul1 = (h: number[]) => {
+    let straf = 0;
+    for (let i = 0; i < spalter; i++) {
+      const v = i > 0 ? h[i - 1] : Infinity, hh = i < spalter - 1 ? h[i + 1] : Infinity;
+      if (h[i] < v && h[i] < hh) { const dybde = Math.min(v, hh, sidehoejde) - h[i]; if (dybde > 20) straf += dybde; }
     }
-    ud.push({ ...a, x: bedst, y: bedstY, luft });
-    for (let i = bedst; i < bedst + s; i++) sky[i] = bedstY + a.hoejde_mm + luft;
+    return straf;
   };
-  const fyld = annoncer.filter((a) => a.aftaler.fyldannonce);
+  const laeg = (a: SideAnnonce) => {
+    const s = Math.min(a.spalter, spalter), luft = luftFor(a, sidehoejde), top = a.hoejde_mm + luft;
+    let bedst: { x: number; y: number; noegle: number[] } | null = null;
+    for (let x = 0; x + s <= spalter; x++) {
+      const under = sky.slice(x, x + s), y = Math.max(...under);
+      const flugter = under.every((v) => Math.abs(v - y) < 0.01);
+      const passer = y + a.hoejde_mm <= sidehoejde + 0.01;
+      const ny = [...sky]; for (let i = x; i < x + s; i++) ny[i] = y + top;
+      // Gyldige placeringer først (flugter og passer), så færrest høje 1-spaltede huller, så længst til venstre, så lavest
+      const noegle = [flugter && passer ? 0 : passer ? 1 : 2, hul1(ny), x, y];
+      const foerst = (p: number[], q: number[]) => { const i = p.findIndex((v, j) => Math.abs(v - q[j]) > 1e-6); return i >= 0 && p[i] < q[i]; };
+      if (!bedst || foerst(noegle, bedst.noegle)) bedst = { x, y, noegle };
+    }
+    const { x, y } = bedst!;
+    ud.push({ ...a, x, y, luft });
+    for (let i = x; i < x + s; i++) sky[i] = y + top;
+  };
   orden(annoncer.filter((a) => !a.aftaler.fyldannonce)).forEach(laeg);
-  orden(fyld).forEach(laeg);
+  orden(annoncer.filter((a) => a.aftaler.fyldannonce)).forEach(laeg);
   return ud;
 }
 
@@ -130,7 +144,7 @@ export function layoutSide(nr: number, annoncer: SideAnnonce[], spalter: number,
   if (nr === 2) return layoutSide2(annoncer, spalter, sidehoejde);
   if (nr === 1) for (const a of annoncer.filter((a) => !passerModul1(a)))
     fejl.push(`${annNavn(a)} (${a.spalter} × ${mm(a.hoejde_mm)} mm) passer ikke til modulerne på forsiden: 2, 4, 6 eller 8 spalter og 54, 110, 166 … mm`);
-  return { blokke: stabl(annoncer, spalter, sidehoejde, nr % 2 === 0 || nr === 1 ? "venstre" : "hoejre"), fejl, fyld: [] };
+  return { blokke: stabl(annoncer, spalter, sidehoejde), fejl, fyld: [] };
 }
 
 const pct = (n: number) => `${Math.round(n)} %`;

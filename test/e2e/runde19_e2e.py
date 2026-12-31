@@ -22,7 +22,7 @@ with sync_playwright() as p:
     t.goto(f"{U}/"); t.wait_for_timeout(2000)
     tjek(t.locator(".hovedmenu a", has_text="Byline").count() == 1, "Byline står i topmenuen")
     t.click(".hovedmenu a:has-text('Byline')"); t.wait_for_timeout(2000)
-    tjek("Næste avis (uge 1)" in t.locator("select[aria-label=Avis]").first.locator("option:checked").inner_text(), "Standard er næste avis (uge 1)")
+    tjek("Næste avis (0127)" in t.locator("select[aria-label=Avis]").first.locator("option:checked").inner_text(), "Standard er næste avis (uge 1)")
     uge1 = sql("select id from udgaver where udgivelsesdato = '2027-01-06'"); uge2 = sql("select id from udgaver where udgivelsesdato = '2027-01-13'")
     # Tekst A
     ny_tekst(t, "Havnefest", sql("select id from udgaver where udgivelsesdato = '2027-01-06'"))
@@ -67,7 +67,7 @@ with sync_playwright() as p:
     r.locator("select[aria-label=Status]").select_option(label="Klar til tryk"); t.wait_for_timeout(800)
     tjek(sql("select saet_op_som from tekster where titel='Havnefest'") == "0101", "Klar til tryk husker 'sat op som 0101'")
     r.locator("select[aria-label=Avis]").select_option(uge2); t.wait_for_timeout(1200)
-    tjek(raekke(t, "Havnefest").count() == 0 and t.locator(".ok-boks", has_text="flyttet til uge 2").count() == 1, "Flyt til uge 2 fjerner teksten fra uge 1 med en besked")
+    tjek(raekke(t, "Havnefest").count() == 0 and t.locator(".ok-boks", has_text="flyttet til avis 0227").count() == 1, "Flyt til uge 2 fjerner teksten fra uge 1 med en besked")
     t.goto(f"{U}/byline?avis={uge2}"); t.wait_for_timeout(2000)
     tjek(raekke(t, "Havnefest").locator(".maerke", has_text="Sat op som 0101").count() == 1, "I uge 2 står 'Sat op som 0101'")
     # Afslut uge 1
