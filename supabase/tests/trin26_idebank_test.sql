@@ -28,7 +28,7 @@ begin
   if not exists (select 1 from public.tekst_ideer where id = v) then raise exception 'journalist slettede'; end if;
   -- Gør til tekst
   t := public.ide_til_tekst(v);
-  if not exists (select 1 from public.tekster where id = t and titel = 'T26 Havnen' and journalist_id = j and status = 'journalist' and kategori = 'debat' and udgave_id is not null) then raise exception 'tekst forkert'; end if;
+  if not exists (select 1 from public.tekster where id = t and titel = 'T26 Havnen' and journalist_id = j and status = 'journalist' and kategori = 'debat' and udgave_id is null) then raise exception 'tekst forkert'; end if;
   if (select status from public.tekst_ideer where id = v) <> 'brugt' or (select tekst_id from public.tekst_ideer where id = v) <> t then raise exception 'idé ikke brugt'; end if;
   if not exists (select 1 from public.tekst_kommentarer where tekst_id = t and tekst like 'Fra idébanken: Ny bådebro%Havnefogeden 12345678%') then raise exception 'kommentar mangler'; end if;
   if exists (select 1 from public.tekst_flag f join public.tekst_kommentarer k on k.id = f.kommentar_id where k.tekst_id = t) then raise exception 'kommentaren gav flag'; end if;

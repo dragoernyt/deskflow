@@ -1,9 +1,10 @@
 // Tekstens kort: alle felter, billed- og rubrikberegneren og felterne til CMS'ets API.
 import { useState } from "react";
+import { supabase } from "../supabase";
 import { isoUge } from "../aftaler/typer";
 import { tidspunkt } from "../format";
 import { BILLEDFORMATER, RUBRIKSTOERRELSER, billedeCm, rubrik, underrubrik } from "./beregnere";
-import { KATEGORIER, STATUSSER, brugtCm, cm, estimeret, statusNavn, tekstnr, type Tekst } from "./typer";
+import { KATEGORIER, STATUSSER, brugtCm, cm, cm1, estimeret, statusNavn, tekstnr, type Tekst } from "./typer";
 import type { Udgave } from "./plads";
 import { Felt } from "./Felt";
 import { Kommentarer, TekstLog } from "./Kommentarer";
@@ -134,8 +135,8 @@ export default function TekstKort({ tekst: t, folk, udgaver, antalSider, serie, 
               <label className="inline"><input type="checkbox" checked={rub.trompet} onChange={(e) => setRub({ ...rub, trompet: e.target.checked })} /> Trompet</label>
               <label className="inline">Underrubrik, anslag <input className="celle-felt tal" type="number" min={0} value={rub.under || ""} onChange={(e) => setRub({ ...rub, under: Number(e.target.value) })} aria-label="Anslag i underrubrikken" /></label>
             </div>
-            {r && <div data-testid="rubrik-resultat">Rubrik: {r.linjer} linje(r) · {cm(r.hoejde)} mm · {cm(r.cm)} cm</div>}
-            {ur && <div>Underrubrik: {ur.linjer} linje(r) · {cm(ur.hoejde)} mm · {cm(ur.cm)} cm</div>}
+            {r && <div data-testid="rubrik-resultat">Rubrik: {r.linjer} linje(r) · {cm1(r.hoejde)} mm · {cm1(r.cm)} cm</div>}
+            {ur && <div>Underrubrik: {ur.linjer} linje(r) · {cm1(ur.hoejde)} mm · {cm1(ur.cm)} cm</div>}
             <div className="row" style={{ marginTop: "0.5rem" }}>
               <span>I alt <b data-testid="beregnet-cm">{cm(beregnet)} cm</b></span>
               <button type="button" className="btn-lille" disabled={!beregnet} onClick={() => onGem({ andet_cm: Math.round(beregnet * 10) / 10 })}>Sæt i Andet</button>
@@ -153,6 +154,15 @@ export default function TekstKort({ tekst: t, folk, udgaver, antalSider, serie, 
         </details>
 
         <div className="row" style={{ marginTop: "1rem" }}>
+          {!slet && !["xml", "klar"].includes(t.status) && !serie.some((x) => x.hoved_id === t.id) && (
+            <button type="button" className="btn-lille" data-testid="tilbage-til-ide" onClick={async () => {
+              if (!confirm(`Send "${t.titel || "teksten"}" tilbage til idébanken? Teksten slettes og bliver en idé igen.`)) return;
+              const { error } = await supabase.rpc("tekst_til_ide", { p_tekst_id: t.id });
+              if (error) { alert(error.message.includes("sat op") || error.message.includes("serien") ? error.message : "Teksten kunne ikke sendes tilbage."); return; }
+              onAendret?.(); onLuk();
+            }}>Tilbage til idébanken</button>
+          )}
+          <div className="spacer" />
           {!slet ? <button type="button" className="btn-lille fare" onClick={() => setSlet(true)}>Slet tekst</button>
             : <><span className="small">Er du sikker? Teksten slettes helt.</span><button type="button" className="btn-lille fare" onClick={onSlet}>Ja, slet</button><button type="button" className="btn-link" onClick={() => setSlet(false)}>Annullér</button></>}
         </div>

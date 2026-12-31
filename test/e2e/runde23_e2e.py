@@ -34,7 +34,7 @@ with sync_playwright() as p:
     tjek(t.locator("a:has-text('Plan')").count() == 0, "Plan er fjernet fra Byline")
     # Kommentar i kortet → flag til journalisten (Lise)
     r = t.locator("tr[data-tekst]", has=t.locator("input[value='Flagtekst']"))
-    r.locator("button:has-text('Åbn')").click(); t.wait_for_timeout(600)
+    r.locator("[data-testid=aabn-tekst]").click(); t.wait_for_timeout(600)
     kort = t.locator(".tekstkort")
     tjek(kort.locator("[data-testid=flag-kommentarer]").count() == 1 and kort.locator("input[aria-label=Kommentar]").count() == 0, "Kortet har boksen Flag, kommentarer og advarsler (feltet Kommentar er væk)")
     kort.locator("textarea[aria-label='Ny kommentar']").fill("Husk citatet fra borgmesteren")

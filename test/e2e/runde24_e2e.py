@@ -17,7 +17,7 @@ with sync_playwright() as p:
         tjek(g.locator("a", has_text=navn).count() == 1, f"Genvej: {navn}")
     # Flag til mig selv
     t.goto(f"{U}/byline?avis={uge1}"); t.wait_for_timeout(2000)
-    t.locator("tr[data-tekst]", has=t.locator("input[value='Min egen']")).locator("button:has-text('Åbn')").click(); t.wait_for_timeout(600)
+    t.locator("tr[data-tekst]", has=t.locator("input[value='Min egen']")).locator("[data-testid=aabn-tekst]").click(); t.wait_for_timeout(600)
     k = t.locator(".tekstkort")
     k.locator("textarea[aria-label='Ny kommentar']").fill("Ring til kommunen")
     k.locator("label:has-text('Direkte kommentar') input").check()
@@ -39,6 +39,6 @@ with sync_playwright() as p:
     foer = sql("select count(*) from tekster")
     t.goto(f"{U}/"); t.wait_for_timeout(2000)
     t.click("[data-testid=genveje] a:has-text('+ Ny tekst')"); t.wait_for_timeout(2500)
-    tjek(int(sql("select count(*) from tekster")) == int(foer) + 1 and "ny=1" not in t.url, "+ Ny tekst opretter en tekst i næste avis")
+    tjek(int(sql("select count(*) from tekster")) == int(foer) + 1 and "ny=1" not in t.url and sql("select udgave_id is null from tekster order by oprettet desc limit 1") == "t", "+ Ny tekst opretter en tekst i tekstbanken")
     b.close()
 print("FEJL:", fejl or "ingen")

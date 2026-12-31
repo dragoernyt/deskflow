@@ -43,7 +43,9 @@ export const estimeret = (t: Pick<Tekst, "broedtekst_cm" | "andet_cm">) => {
 };
 /** Den størrelse, der regnes med: rigtig, ellers estimeret */
 export const brugtCm = (t: Pick<Tekst, "broedtekst_cm" | "andet_cm" | "rigtig_cm">) => n(t.rigtig_cm) ?? estimeret(t) ?? 0;
-export const cm = (v: number | null | undefined) => (v == null ? "" : v.toLocaleString("da-DK", { maximumFractionDigits: 1 }));
+export const cm = (v: number | null | undefined) => (v == null ? "" : Math.round(v).toLocaleString("da-DK"));
+/** Med én decimal (beregnerne) */
+export const cm1 = (v: number | null | undefined) => (v == null ? "" : v.toLocaleString("da-DK", { maximumFractionDigits: 1 }));
 /** Hvor mange cm af teksten der står på side n. En tekst over et opslag (fx 4–5) deles: højre side får det, man har skrevet, ellers halvdelen. */
 export function cmPaaSide(t: Pick<Tekst, "broedtekst_cm" | "andet_cm" | "rigtig_cm" | "sidenummer" | "til_side" | "cm_til_side">, side: number) {
   const alt = brugtCm(t);

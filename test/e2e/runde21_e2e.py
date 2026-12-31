@@ -41,7 +41,7 @@ with sync_playwright() as p:
     # Tekst over opslag: sæt i kortet, 100 cm på højre side
     t.goto(f"{U}/byline?avis={uge1}"); t.wait_for_timeout(2000)
     r = t.locator("tr[data-tekst]", has=t.locator("input[value='Stort opslag']"))
-    r.locator("button:has-text('Åbn')").click(); t.wait_for_timeout(500)
+    r.locator("[data-testid=aabn-tekst]").click(); t.wait_for_timeout(500)
     t.locator("[data-testid=opslag] input[type=checkbox]").check(); t.wait_for_timeout(1000)
     tjek(sql(f"select til_side from tekster where id = '{oid}'") == "5", "Kortet: teksten sættes over opslaget 4–5")
     f = t.locator("[data-testid=opslag] input[aria-label='Cm på højre side']"); f.fill("100"); f.press("Enter"); t.wait_for_timeout(1000)

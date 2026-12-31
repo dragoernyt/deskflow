@@ -1,6 +1,6 @@
 // Byline: tekster til avisen. Alle tekster ligger i tekstbanken. En ny tekst får næste avis.
 // Teksten skrives i CMS'et. Her planlægges titel, journalist, status, størrelse og side.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "../supabase";
 import { detSkerSide, isoUge, medUdgaveSider, type Placering, type UdgaveSide } from "../aftaler/typer";
@@ -9,6 +9,8 @@ import { KATEGORIER, STATUSSER, TEKST_FELTER, advarsler, brugtCm, cm, cmPaaSide,
 import { hentIndstillinger, hentPub, useAvisPlads, type Pub, type Udgave } from "./plads";
 import TekstKort from "./TekstKort";
 import Idebank from "./Idebank";
+import Overblik from "./Overblik";
+import TekstVindue from "./TekstVindue";
 import { Felt } from "./Felt";
 import { useMe } from "../me";
 
@@ -31,6 +33,7 @@ export default function Byline() {
   const [flytSerie, setFlytSerie] = useState<{ t: Tekst; til: string | null } | null>(null);
   const [besked, setBesked] = useState<{ tekst: string; fejl?: boolean } | null>(null);
   const [kortId, setKortId] = useState<string | null>(null);
+  const nyKoert = useRef(false);
   const [afslut, setAfslut] = useState(false);
   const [plGen, setPlGen] = useState(0);
   const [nyId, setNyId] = useState<string | null>(null);
@@ -43,7 +46,8 @@ export default function Byline() {
 
   // Visning: "naeste" (standard), en udgaves id, "bank" (uden avis) eller "alle"
   const visning = sp.get("avis") ?? "naeste";
-  const visIdeer = sp.get("vis") === "ideer";
+  const vis = sp.get("vis") === "ideer" || sp.get("vis") === "overblik" ? sp.get("vis") : null;
+  const visIdeer = vis === "ideer";
   const valgtId = visning === "naeste" ? naesteId : visning === "bank" || visning === "alle" ? null : visning;
   const valgt = udgaver.find((u) => u.id === valgtId) ?? null;
 
@@ -137,15 +141,18 @@ export default function Byline() {
 
   async function ny() {
     if (!pub) return;
-    const avis = visning === "bank" ? null : valgtId ?? naesteId;
-    const { data, error } = await supabase.from("tekster").insert({ publikation_id: pub.id, udgave_id: avis, status: "journalist" }).select(TEKST_FELTER).single();
+    // Nye tekster lægges altid i tekstbanken. Avisen vælges bagefter i kortet eller ved at trække i Overblik
+    const { data, error } = await supabase.from("tekster").insert({ publikation_id: pub.id, udgave_id: null, status: "journalist" }).select(TEKST_FELTER).single();
     if (error) { setBesked({ tekst: "Kunne ikke oprette teksten.", fejl: true }); return; }
     setTekster((l) => [...(l ?? []), data as Tekst]); setNyId((data as Tekst).id);
+    const skift = !!vis || (visning !== "bank" && visning !== "alle");
+    setSp((p) => { const n = new URLSearchParams(p); n.delete("ny"); if (skift) { n.delete("vis"); n.set("avis", "bank"); } return n; }, { replace: true });
+    setBesked({ tekst: "Den nye tekst ligger i tekstbanken. Vælg avis i kolonnen Avis, når den skal i avisen." });
   }
 
   useEffect(() => {
-    if (sp.get("ny") !== "1" || !pub || !naesteId || tekster === null) return;
-    setSp((p) => { const n = new URLSearchParams(p); n.delete("ny"); return n; }, { replace: true });
+    if (sp.get("ny") !== "1" || !pub || tekster === null || nyKoert.current) return;
+    nyKoert.current = true;
     ny();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sp, pub, naesteId, tekster]);
@@ -187,7 +194,13 @@ export default function Byline() {
   const tekstPaaSide = (nr: number) => sum(alle.filter((t) => !t.vent), (t) => cmPaaSide(t, nr));
 
   const valg = (
-    <select value={visning} onChange={(e) => setSp((p) => { const n = new URLSearchParams(p); n.set("avis", e.target.value); return n; })} aria-label="Avis">
+    <select value={vis ?? visning} onChange={(e) => setSp((p) => {
+      const n = new URLSearchParams(p);
+      if (e.target.value === "ideer" || e.target.value === "overblik") n.set("vis", e.target.value); else { n.delete("vis"); n.set("avis", e.target.value); }
+      return n;
+    })} aria-label="Avis" data-testid="byline-vis">
+      <option value="overblik">Overblik (idéer, tekstbank og aviser)</option>
+      <option value="ideer">Idéer (idébanken)</option>
       <option value="naeste">Næste avis{naesteId && udgave(naesteId) ? ` (uge ${isoUge(udgave(naesteId)!.udgivelsesdato)})` : ""}</option>
       <option value="bank">Tekstbanken (uden avis)</option>
       <option value="alle">Alle tekster</option>
@@ -202,17 +215,15 @@ export default function Byline() {
     const max = alleKendte().filter((x) => x.hoved_id === t.id).map((x) => x.bogstav ?? "A").sort().pop() ?? "A";
     return String.fromCharCode(max.charCodeAt(0) + 1);
   };
-  const faner = (
-    <div className="byline-faner" role="tablist" data-testid="byline-faner">
-      <button type="button" role="tab" aria-selected={!visIdeer} className={!visIdeer ? "aktiv" : ""} onClick={() => setSp((p) => { const n = new URLSearchParams(p); n.delete("vis"); return n; })}>Tekster</button>
-      <button type="button" role="tab" aria-selected={visIdeer} className={visIdeer ? "aktiv" : ""} onClick={() => setSp((p) => { const n = new URLSearchParams(p); n.set("vis", "ideer"); return n; })} data-testid="fane-ideer">Idéer</button>
-    </div>
-  );
-  if (visIdeer) return (
+  if (vis) return (
     <>
-      <div className="row wrap"><h1 style={{ margin: 0 }}>Byline</h1><div className="spacer" /></div>
-      {faner}
-      {pub && <Idebank pub={pub} folk={folk} udgaver={udgaver} />}
+      <div className="row wrap"><h1 style={{ margin: 0 }}>Byline</h1><div className="spacer" />
+        <button type="button" className="btn btn-inline" onClick={ny} disabled={!pub}>+ Ny tekst</button></div>
+      <div className="panel filtre byline-filtre">{valg}</div>
+      {besked && <p className={besked.fejl ? "error" : "ok-boks"} role={besked.fejl ? "alert" : "status"}>{besked.tekst}</p>}
+      {pub && vis === "ideer" && <Idebank pub={pub} folk={folk} udgaver={udgaver} />}
+      {pub && vis === "overblik" && <Overblik pub={pub} folk={folk} udgaver={udgaver} naesteId={naesteId} onAabn={setKortId} gen={plGen} />}
+      {kortId && <TekstVindue id={kortId} onLuk={() => { setKortId(null); setPlGen((g) => g + 1); }} onAendret={() => setPlGen((g) => g + 1)} />}
     </>
   );
   return (
@@ -223,7 +234,6 @@ export default function Byline() {
         {ind?.cms_url && <a className="btn-link" href={ind.cms_url} target="_blank" rel="noopener">CMS ↗</a>}
         <button type="button" className="btn btn-inline" onClick={ny} disabled={!pub}>+ Ny tekst</button>
       </div>
-      {faner}
       <div className="panel filtre byline-filtre">
         {valg}
         <input type="search" className="soeg" placeholder="Søg i titel og kommentar" value={soeg} onChange={(e) => setSoeg(e.target.value)} aria-label="Søg" />
@@ -253,7 +263,7 @@ export default function Byline() {
         <div className="table-wrap scroll">
           <table className="table kort byline-tabel">
             <thead><tr>
-              <th>Nr.</th><th>Tekst</th><th>Journalist</th><th>Kategori</th><th>Status</th><th>Avis</th><th>Side</th>
+              <th className="aabn-kol" aria-label="Åbn" /><th>Nr.</th><th>Tekst</th><th>Journalist</th><th>Kategori</th><th>Status</th><th>Avis</th><th>Side</th>
               <th className="r">Brødtekst</th><th className="r">Andet</th><th className="r">Est.</th><th className="r">Rigtig</th><th className="c">Vent</th><th>Kommentar</th><th />
             </tr></thead>
             <tbody>
@@ -263,6 +273,7 @@ export default function Byline() {
                 const adv = advarsler(t, alleKendte(), detSkerFor(t.udgave_id));
                 return (
                   <tr key={t.id} className={`${t.vent ? "vent" : ""} ${t.hoved_id ? "serie-barn" : ""}`} data-tekst={t.id}>
+                    <td className="aabn-kol"><button type="button" className="aabn-knap" onClick={() => setKortId(t.id)} aria-label={`Åbn ${t.titel || "teksten"}`} title="Åbn teksten" data-testid="aabn-tekst">✎</button></td>
                     <td data-label="Nr." className="nowrap">{u ? tekstnr(t.nummer, isoUge(u.udgivelsesdato), t.bogstav) : t.bogstav ?? ""}
                       {adv.length > 0 && <span className="advarsel-ikon" title={adv.join("\n")} aria-label={`Advarsel: ${adv.join(". ")}`} data-advarsel={adv.join(" | ")}> ⚠</span>}
                       {flyttet && <div><span className="maerke" title="Teksten er sat op i en tidligere uge og findes som InDesign-fil">Sat op som {t.saet_op_som}</span></div>}</td>
@@ -297,7 +308,6 @@ export default function Byline() {
                     <td className="kort-handling nowrap">
                       {t.cms_url && <a className="btn-link" href={t.cms_url} target="_blank" rel="noopener" title="Åbn teksten i CMS'et">CMS ↗</a>}
                       {!t.hoved_id && <button type="button" className="btn-link" onClick={() => nySerietekst(t)} title="Ny B-, C- … tekst, der hører til denne" aria-label={`Ny tekst i serien til ${t.titel || "teksten"}`}>+ {nyBogstav(t)}</button>}
-                      <button type="button" className="btn-link" onClick={() => setKortId(t.id)} aria-label={`Åbn ${t.titel || "teksten"}`}>Åbn</button>
                     </td>
                   </tr>
                 );

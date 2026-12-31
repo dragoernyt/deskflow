@@ -134,7 +134,7 @@ export function layoutSide(nr: number, annoncer: SideAnnonce[], spalter: number,
 }
 
 const pct = (n: number) => `${Math.round(n)} %`;
-const scm = (mm: number) => (mm / 10).toLocaleString("da-DK", { maximumFractionDigits: 1 });
+const scm = (mm: number) => Math.round(mm / 10).toLocaleString("da-DK");
 
 const BYT_NOEGLE = "deskflow.avisen.byt";
 const FOERST_NOEGLE = "deskflow.avisen.oversigt";

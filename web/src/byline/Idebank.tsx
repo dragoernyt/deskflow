@@ -75,6 +75,8 @@ export default function Idebank({ pub, folk, udgaver }: { pub: Pub; folk: Person
     setBesked({ tekst: ok }); hent();
   }
   async function tilTekst(i: Ide) {
+    const hvor = i.oensket_udgave_id && udg(i.oensket_udgave_id) ? `uge ${isoUge(udg(i.oensket_udgave_id)!.udgivelsesdato)}` : "tekstbanken";
+    if (!confirm(`Gør "${i.titel || "idéen"}" til en tekst i ${hvor}?`)) return;
     const { data, error } = await supabase.rpc("ide_til_tekst", { p_ide_id: i.id });
     if (error || !data) { fejl("Idéen kunne ikke gøres til en tekst."); return; }
     setBesked({ tekst: `"${i.titel}" er nu en tekst i Byline.` }); hent(); setTekstVindue(data as string);

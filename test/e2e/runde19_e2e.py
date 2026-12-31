@@ -3,6 +3,19 @@ exec(open('/home/claude/deskflow/test/e2e/kunder_e2e.py').read().split("with syn
 from playwright.sync_api import sync_playwright
 U = "http://localhost:4173"
 def raekke(page, titel): return page.locator("tr[data-tekst]", has=page.locator(f"input[value='{titel}']"))
+def ny_tekst(t, navn, avis_id=None):
+    # Nye tekster lægges i tekstbanken. Testen flytter dem til den avis, der blev vist, og går tilbage
+    import re as _re
+    url = t.url
+    m = _re.search(r"avis=([0-9a-f-]{36})", url)
+    bank = "avis=bank" in url
+    if avis_id is None and not bank:
+        avis_id = m.group(1) if m else sql("select naeste_udgave((select id from publikationer where kode = 'dragoer-nyt'))")
+    t.click("button:has-text('+ Ny tekst')"); t.wait_for_timeout(1500)
+    t.keyboard.type(navn); t.keyboard.press("Enter"); t.wait_for_timeout(700)
+    if avis_id:
+        raekke(t, navn).locator("select[aria-label=Avis]").select_option(avis_id); t.wait_for_timeout(900)
+        t.goto(url); t.wait_for_timeout(2000)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
     t = ctx(b, THOMAS, "thomas@dragoernyt.dk").new_page(); t.on("dialog", lambda d: d.accept())
@@ -12,10 +25,9 @@ with sync_playwright() as p:
     tjek("Næste avis (uge 1)" in t.locator("select[aria-label=Avis]").first.locator("option:checked").inner_text(), "Standard er næste avis (uge 1)")
     uge1 = sql("select id from udgaver where udgivelsesdato = '2027-01-06'"); uge2 = sql("select id from udgaver where udgivelsesdato = '2027-01-13'")
     # Tekst A
-    t.click("button:has-text('+ Ny tekst')"); t.wait_for_timeout(800)
-    t.keyboard.type("Havnefest"); t.keyboard.press("Enter"); t.wait_for_timeout(600)
+    ny_tekst(t, "Havnefest", sql("select id from udgaver where udgivelsesdato = '2027-01-06'"))
     r = raekke(t, "Havnefest")
-    tjek(r.count() == 1 and "0101" in r.locator("td").first.inner_text(), "Ny tekst får næste avis og nr. 0101")
+    tjek(r.count() == 1 and "0101" in r.locator("td[data-label='Nr.']").inner_text(), "Ny tekst får næste avis og nr. 0101")
     r.locator("select[aria-label=Journalist]").select_option(label="TM"); t.wait_for_timeout(400)
     r.locator("input[aria-label='Brødtekst cm']").fill("120"); r.locator("input[aria-label='Brødtekst cm']").press("Tab")
     r.locator("input[aria-label='Andet cm']").fill("30"); r.locator("input[aria-label='Andet cm']").press("Tab"); t.wait_for_timeout(600)
@@ -24,12 +36,12 @@ with sync_playwright() as p:
     tjek(sql("select broedtekst_cm||'/'||andet_cm||'/'||sidenummer||'/'||(journalist_id='" + THOMAS + "') from tekster where titel='Havnefest'") == "120.0/30.0/3/true", "Felterne gemmes")
     tjek("I alt 150" in t.locator("[data-testid=byline-tal]").inner_text().replace("\u00a0", " "), "Tallet I alt")
     s3 = t.locator("[data-testid=byline-sider] tr[data-side='3'] td").all_inner_texts()
-    tjek(s3[1:4] == ["412,8", "150", "262,8"], f"Side 3: plads 412,8, tekst 150, rest 262,8 ({s3})")
+    tjek(s3[1:4] == ["413", "150", "263"], f"Side 3: plads 413, tekst 150, rest 263 i hele cm ({s3})")
     s1 = t.locator("[data-testid=byline-sider] tr[data-side='1'] td").all_inner_texts()
-    tjek(s1[1] == "374,4", f"Side 1: avishovedet er trukket fra (374,4) ({s1})")
+    tjek(s1[1] == "374", f"Side 1: avishovedet er trukket fra (374) ({s1})")
     # Tekst B (vent) og C (ingen side)
     for navn in ("Leder", "Ugens pletskud"):
-        t.click("button:has-text('+ Ny tekst')"); t.wait_for_timeout(800); t.keyboard.type(navn); t.keyboard.press("Enter"); t.wait_for_timeout(600)
+        ny_tekst(t, navn)
     rb = raekke(t, "Leder")
     rb.locator("input[aria-label='Rigtig cm']").fill("40"); rb.locator("input[aria-label='Rigtig cm']").press("Tab"); t.wait_for_timeout(500)
     rb.locator("input[aria-label=Vent]").check(); t.wait_for_timeout(800)
@@ -38,7 +50,7 @@ with sync_playwright() as p:
     rc = raekke(t, "Ugens pletskud"); rc.locator("input[aria-label='Rigtig cm']").fill("25"); rc.locator("input[aria-label='Rigtig cm']").press("Tab"); t.wait_for_timeout(500)
     t.screenshot(path="/tmp/shots/r19-byline.png", full_page=True)
     # Tekstkort med beregnere
-    r.locator("button:has-text('Åbn')").click(); t.wait_for_timeout(400)
+    r.locator("[data-testid=aabn-tekst]").click(); t.wait_for_timeout(400)
     tjek(t.locator("[data-testid=billede-cm]").count() == 0 and t.locator("[data-testid=ingen-billeder]").count() == 1, "Billedberegneren starter med 0 billeder")
     t.locator(".tekstkort button:has-text('+ Billede')").click(); t.wait_for_timeout(200)
     tjek(t.locator("[data-testid=billede-cm]").first.inner_text() == "53 cm", "Billedberegner: Standard 4:3 i 4 spalter = 53 cm")
@@ -65,7 +77,7 @@ with sync_playwright() as p:
     tjek(sql("select udgave_id is null from tekster where titel='Leder'") == "t" and raekke(t, "Leder").count() == 0, "Afslut uge sender ventetekster tilbage til tekstbanken")
     t.goto(f"{U}/byline?avis=bank"); t.wait_for_timeout(1500)
     tjek(raekke(t, "Leder").count() == 1, "Ventetekst står i tekstbanken")
-    t.click("button:has-text('+ Ny tekst')"); t.wait_for_timeout(800); t.keyboard.type("Idé til senere"); t.keyboard.press("Enter"); t.wait_for_timeout(600)
+    ny_tekst(t, "Idé til senere")
     tjek(sql("select udgave_id is null from tekster where titel='Idé til senere'") == "t", "Ny tekst i tekstbanken får ingen avis")
     # Forsiden: flag og Mine tekster
     sql(f"update tekster set journalist_id='{THOMAS}' where titel='Ugens pletskud'")
