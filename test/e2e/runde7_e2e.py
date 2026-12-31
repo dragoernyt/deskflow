@@ -15,12 +15,12 @@ def aftale(titel, s, h, side=None, egen=False, red=False):
     sql(f"insert into indrykninger (aftale_id, udgave_id, loebenummer, spalter, hoejde_mm, placering_id, sidenummer) values ('{a}', '{UDG}', 1, {s}, {h}, '{FRI}', {side if side else 'null'})")
     return a
 def side(a): return sql(f"select coalesce(sidenummer::text,'') from indrykninger where aftale_id='{a}'")
-def fyld(): return sql(f"select i.spalter||'x'||i.hoejde_mm::int||'|'||k.navn||'|'||a.egenannonce from aftaler a join indrykninger i on i.aftale_id=a.id join kunder k on k.id=a.kunde_id where a.fyld and i.udgave_id='{UDG}'")
+def fyld(): return sql(f"select i.spalter||'x'||i.hoejde_mm::int||'|'||k.navn||'|'||a.egenannonce from aftaler a join indrykninger i on i.aftale_id=a.id join kunder k on k.id=a.kunde_id where a.fyld and i.udgave_id='{UDG}' order by i.spalter, i.hoejde_mm")
 aftale("Høj", 2, 300, 4); aftale("Lav", 2, 100, 4)
 aftale("Høj5", 2, 300, 5); aftale("Lav5", 2, 100, 5)
 aftale("Kolofon", 8, 60, 2, True, True)
 MODUL = aftale("Modul", 2, 110); SKAEV = aftale("Skæv", 4, 100)
-H1 = aftale("Hul1", 2, 128); H2 = aftale("Hul2", 2, 100); FOR_HOEJ = aftale("For høj", 2, 200)
+H1 = aftale("Hul1", 2, 130); H2 = aftale("Hul2", 2, 50); H3 = aftale("Hul3", 2, 48); FOR_HOEJ = aftale("For høj", 2, 200)
 
 def venstre(pg, nr, titel):
     return float(pg.locator(f".sideboks[data-side='{nr}'] .sideblok", has=pg.locator(f"[aria-label='Annonce Dragør Blomster ApS']")).nth(0).get_attribute("style").split("left:")[1].split("%")[0]) if False else \
@@ -53,20 +53,22 @@ with sync_playwright() as p:
     tjek(side(MODUL) == "1", "2 × 110 mm (to moduler) står på forsiden")
     # Side 2: hullet over kolofonen og Fyld side 2
     klik_kurv("2 × 200 mm")
-    tjek("spaerret" in pg.locator(".sideboks[data-side='2']").get_attribute("class"), "Højere end 128 mm kan ikke stå på side 2")
+    tjek("spaerret" in pg.locator(".sideboks[data-side='2']").get_attribute("class"), "Højere end 130 mm kan ikke stå på side 2")
     pg.keyboard.press("Escape")
-    klik_kurv("2 × 128 mm"); pg.locator(".sideboks[data-side='2']").click(position={"x": 10, "y": 10}); pg.wait_for_timeout(2500)
+    klik_kurv("2 × 130 mm"); pg.locator(".sideboks[data-side='2']").click(position={"x": 10, "y": 10}); pg.wait_for_timeout(2500)
     tjek(side(H1) == "2", "Annonce lagt i hullet på side 2")
-    tjek(fyld() == "6x128|Dragør Nyt|true", "Fyld side 2 oprettet: 6 × 128 mm under Dragør Nyt som egenannonce")
-    klik_kurv("2 × 100 mm"); pg.locator(".sideboks[data-side='2']").click(position={"x": 10, "y": 10}); pg.wait_for_timeout(2500)
-    tjek(fyld() == "4x128|Dragør Nyt|true", "Fyld side 2 bliver smallere: 4 × 128 mm")
-    tjek(pg.locator(".sideboks[data-side='2'] .sideannonce.fyld").count() == 1, "Fyld vises på side 2")
+    tjek(fyld() == "6x130|Dragør Nyt|true", "Fyld side 2 oprettet: 6 × 130 mm under Dragør Nyt som egenannonce")
+    klik_kurv("2 × 50 mm"); pg.locator(".sideboks[data-side='2']").click(position={"x": 10, "y": 10}); pg.wait_for_timeout(2500)
+    klik_kurv("2 × 48 mm"); pg.locator(".sideboks[data-side='2']").click(position={"x": 10, "y": 10}); pg.wait_for_timeout(3000)
+    tjek(fyld() == "2x28|Dragør Nyt|true\n4x130|Dragør Nyt|true", f"De to små stables med fyld imellem (2 × 28 mm) og resten af bredden fyldes (4 × 130 mm): {fyld()!r}")
+    tjek(pg.locator(".sideboks[data-side='2'] .sideannonce.fyld").count() == 2, "Begge fyld vises på side 2")
     blokke2 = venstre(pg, 2, "")
-    tjek(len(blokke2) == 4, "Side 2: kolofon, to annoncer og fyld")
+    tjek(len(blokke2) == 6, "Side 2: kolofon, tre annoncer og to fyld")
+    tjek(sum(1 for x in blokke2 if x[0] == "25%") == 3, "De to små og fylden imellem står i samme spalte")
     pg.screenshot(path="/tmp/shots/r7-regler.png", full_page=True)
     # Tilbage i kurven → fyld fjernes, når hullet er tomt
-    pg.drag_and_drop(".sideboks[data-side='2'] .sideannonce[aria-label='Annonce Dragør Blomster ApS'] >> nth=1", ".sidekurv"); pg.wait_for_timeout(2500)
-    pg.drag_and_drop(".sideboks[data-side='2'] .sideannonce[aria-label='Annonce Dragør Blomster ApS'] >> nth=1", ".sidekurv"); pg.wait_for_timeout(2500)
+    for _ in range(3):
+        pg.drag_and_drop(".sideboks[data-side='2'] .sideannonce[aria-label='Annonce Dragør Blomster ApS'] >> nth=1", ".sidekurv"); pg.wait_for_timeout(2500)
     tjek(fyld() == "", "Fyld side 2 fjernes, når der ikke er annoncer i hullet")
     # Uge-tabellen: fyld tæller som annonce
     b.close()

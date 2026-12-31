@@ -63,6 +63,14 @@ export default function TekstKort({ tekst: t, folk, udgaver, antalSider, serie, 
             <select value={t.sidenummer ?? ""} disabled={!t.udgave_id} onChange={(e) => onGem({ sidenummer: e.target.value ? Number(e.target.value) : null })}>
               <option value="">–</option>{Array.from({ length: antalSider(t.udgave_id) }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
             </select></label>
+          {t.sidenummer != null && !t.til_side && (
+            <label>Plads på siden
+              <select value={t.sideplads ?? ""} onChange={(e) => onGem({ sideplads: (e.target.value || null) as Tekst["sideplads"] })} data-testid="sideplads">
+                <option value="">Hele bredden</option>
+                <option value="venstre">Venstre spalte{t.sidenummer === 1 ? " (forsidebillede)" : t.sidenummer === 2 ? " (leder)" : ""}</option>
+                <option value="hoejre">Højre spalte{t.sidenummer === 1 ? " (forsidehistorie)" : t.sidenummer === 2 ? " (ugens pletskud)" : ""}</option>
+              </select></label>
+          )}
           {t.sidenummer != null && t.sidenummer % 2 === 0 && t.sidenummer + 1 <= antalSider(t.udgave_id) && (
             <div className="bred opslag-valg" data-testid="opslag">
               <label className="inline"><input type="checkbox" checked={!!t.til_side} onChange={(e) => onGem({ til_side: e.target.checked ? t.sidenummer! + 1 : null })} /> Over opslaget side {t.sidenummer}–{t.sidenummer + 1}</label>

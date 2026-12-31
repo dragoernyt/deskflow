@@ -27,13 +27,13 @@ export const kategoriNavn = (k: string | null) => KATEGORIER.find((x) => x.kode 
 export type Tekst = {
   id: string; publikation_id: string; titel: string; journalist_id: string | null; kategori: Kategori | null; status: Status;
   hoved_id: string | null; bogstav: string | null;
-  udgave_id: string | null; sidenummer: number | null; til_side: number | null; cm_til_side: number | null; nummer: number | null;
+  udgave_id: string | null; sidenummer: number | null; sideplads?: "venstre" | "hoejre" | null; til_side: number | null; cm_til_side: number | null; nummer: number | null;
   broedtekst_cm: number | null; andet_cm: number | null; rigtig_cm: number | null; vent: boolean; kommentar: string;
   saet_op_som: string | null; saet_op_udgave_id: string | null;
   cms_id: string | null; cms_url: string | null; cms_status: string | null; cms_planlagt: string | null; cms_udgivet: string | null; cms_visninger: number | null;
   oprettet: string; opdateret: string;
 };
-export const TEKST_FELTER = "id, publikation_id, titel, journalist_id, kategori, status, hoved_id, bogstav, udgave_id, sidenummer, til_side, cm_til_side, nummer, broedtekst_cm, andet_cm, rigtig_cm, vent, kommentar, saet_op_som, saet_op_udgave_id, cms_id, cms_url, cms_status, cms_planlagt, cms_udgivet, cms_visninger, oprettet, opdateret";
+export const TEKST_FELTER = "id, publikation_id, titel, journalist_id, kategori, status, hoved_id, bogstav, udgave_id, sidenummer, sideplads, til_side, cm_til_side, nummer, broedtekst_cm, andet_cm, rigtig_cm, vent, kommentar, saet_op_som, saet_op_udgave_id, cms_id, cms_url, cms_status, cms_planlagt, cms_udgivet, cms_visninger, oprettet, opdateret";
 
 const n = (v: number | string | null | undefined) => (v == null || v === "" ? null : Number(v));
 /** Estimeret = brødtekst + andet */

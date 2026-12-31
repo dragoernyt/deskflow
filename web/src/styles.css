@@ -950,3 +950,28 @@ button.btn-lille { background: none; font: inherit; font-size: 0.85rem; font-wei
 .lille-select { padding: 0.2rem 0.4rem; font-size: 0.85rem; max-width: 12rem; }
 .fyld-form { display: grid; gap: 0.35rem; margin-top: 0.5rem; padding: 0.5rem; border: 1px dashed var(--border, rgba(128,128,128,0.5)); border-radius: 8px; }
 .fyld-form input.lille { width: 4rem; }
+.sidetekst-chip { font-size: 0.95rem; padding: 0.3rem 0.6rem; }
+.sidetekst-chip .chip-str { font-size: 1.05rem; margin-left: 0.3rem; }
+.sidebillede { position: absolute; background: repeating-linear-gradient(45deg, rgba(120,120,120,0.25) 0 6px, rgba(120,120,120,0.12) 6px 12px); border: 1px dashed rgba(120,120,120,0.7); box-sizing: border-box; overflow: hidden; }
+.sidetekst[style*="left"] { border-left: 1px solid rgba(46, 160, 120, 0.8); box-sizing: border-box; }
+.avisliste-ramme { display: flex; align-items: stretch; gap: 0.3rem; }
+.avisliste-ramme .avisliste { flex: 1; min-width: 0; }
+.avisliste-pil { flex: 0 0 auto; align-self: center; background: var(--card); border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font: inherit; font-size: 1.3rem; padding: 0.6rem 0.5rem; margin-bottom: 0.8rem; cursor: pointer; }
+.aviskort.gammel { opacity: 0.75; }
+
+/* Print af en avis */
+.print-link { margin-left: auto; margin-right: 0.4rem; text-decoration: none; }
+.print-avis .sideopslag-liste { gap: 0.4rem; }
+.print-tabel { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-bottom: 0.8rem; }
+.print-tabel th, .print-tabel td { text-align: left; padding: 0.15rem 0.4rem; border-bottom: 1px solid var(--line); }
+.print-titel { font-size: 1.2rem; }
+body.print-tilstand .sideoversigt-top button { display: none; }
+@media print {
+  @page { size: A4; margin: 10mm; }
+  body.print-tilstand header, body.print-tilstand nav, body.print-tilstand footer, body.print-tilstand .topbar, .print-skjul, .opdateringsbjaelke { display: none !important; }
+  body.print-tilstand { background: #fff !important; color: #000 !important; }
+  body.print-tilstand main, body.print-tilstand .indhold { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+  .print-avis .sideopslag-liste { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .print-avis h3 { break-after: avoid; }
+  .print-tabel tr { break-inside: avoid; }
+}

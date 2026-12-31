@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth";
 import { AVIS_ROLLER, STUDIO_ROLLER, MeProvider, useMe, type Rolle } from "./me";
 import Avisen from "./sider/Avisen";
+import AvisPrint from "./sider/AvisPrint";
 import Studio from "./studio/Studio";
 import Byline from "./byline/Byline";
 import BylineIndstillinger from "./byline/BylineIndstillinger";
@@ -61,6 +62,7 @@ export default function App() {
           <Route index element={<Dashboard />} />
           <Route path="backbone/*" element={<Backbone />} />
           <Route path="avisen" element={<Kraever roller={AVIS_ROLLER}><Avisen /></Kraever>} />
+          <Route path="avisen/print" element={<Kraever roller={AVIS_ROLLER}><AvisPrint /></Kraever>} />
           <Route path="byline" element={<Kraever roller={STUDIO_ROLLER}><Byline /></Kraever>} />
           <Route path="indstillinger/byline" element={<Kraever roller={["administrator"]}><BylineIndstillinger /></Kraever>} />
           <Route path="studio" element={<Kraever roller={STUDIO_ROLLER}><Studio /></Kraever>} />

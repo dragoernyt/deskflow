@@ -30,12 +30,15 @@ export default function Avisen() {
   const valgtDato = sp.get("uge");
 
   const idag = iso(new Date());
-  const slut = useMemo(() => { const d = new Date(); d.setDate(d.getDate() + UGER * 7); return iso(d); }, []);
+  // Vinduet af aviser: som standard fra i dag og 26 uger frem. « og » henter ældre eller senere aviser, når man trykker
+  const [fra, setFra] = useState(() => (valgtDato && valgtDato < idag ? valgtDato : idag));
+  const slut = useMemo(() => { const d = new Date(fra + "T12:00:00"); d.setDate(d.getDate() + UGER * 7); return iso(d); }, [fra]);
+  const skub = (uger: number) => { const d = new Date(fra + "T12:00:00"); d.setDate(d.getDate() + uger * 7); setFra(iso(d)); };
 
   const hentPlan = useCallback(async () => {
-    const { data } = await supabase.rpc("sideplan", { p_fra: idag, p_til: slut });
+    const { data } = await supabase.rpc("sideplan", { p_fra: fra, p_til: slut });
     setAnnoncer(((data ?? []) as SideplanRaekke[]).map(fraSideplan));
-  }, [idag, slut]);
+  }, [fra, slut]);
 
   useEffect(() => {
     (async () => {
@@ -44,14 +47,14 @@ export default function Avisen() {
       setPub(pu);
       const [u, pl] = await Promise.all([
         pu ? supabase.from("udgaver").select("id, udgivelsesdato, antal_sider").eq("publikation_id", pu.id).eq("aflyst", false)
-          .gte("udgivelsesdato", idag).lte("udgivelsesdato", slut).order("udgivelsesdato") : Promise.resolve({ data: [] }),
+          .gte("udgivelsesdato", fra).lte("udgivelsesdato", slut).order("udgivelsesdato") : Promise.resolve({ data: [] }),
         supabase.from("placeringer").select("id, navn, type, foelger_id, raekkefoelge, aktiv, position_type, position"),
       ]);
       setUdgaver((u.data ?? []) as Udgave[]);
       setPlaceringer((pl.data ?? []) as Placering[]);
     })();
     hentPlan();
-  }, [idag, slut, hentPlan]);
+  }, [fra, slut, hentPlan]);
 
   const valgt = udgaver.find((u) => u.udgivelsesdato === valgtDato) ?? udgaver[0];
 
@@ -94,11 +97,13 @@ export default function Avisen() {
   return (
     <>
       <h1>Avisen</h1>
-      <div className="avisliste" role="listbox" aria-label="Kommende aviser">
+      <div className="avisliste-ramme">
+      <button type="button" className="avisliste-pil" onClick={() => skub(-12)} aria-label="Ældre aviser" title="Hent ældre aviser" data-testid="aeldre-aviser">«</button>
+      <div className="avisliste" role="listbox" aria-label="Aviser">
         {udgaver.map((u) => {
           const o = oversigt.get(u.id);
           return (
-            <button key={u.id} role="option" aria-selected={valgt?.id === u.id} className={`aviskort ${valgt?.id === u.id ? "valgt" : ""} ${overKort === u.id ? "over" : ""}`} onClick={() => vaelg(u)}
+            <button key={u.id} role="option" aria-selected={valgt?.id === u.id} className={`aviskort ${u.udgivelsesdato < idag ? "gammel" : ""} ${valgt?.id === u.id ? "valgt" : ""} ${overKort === u.id ? "over" : ""}`} onClick={() => vaelg(u)}
               onDragOver={(e) => { if (u.id !== valgt?.id && e.dataTransfer.types.includes(ANNONCE_TYPE)) { e.preventDefault(); setOverKort(u.id); } }}
               onDragLeave={() => setOverKort((o) => (o === u.id ? null : o))} onDrop={(e) => flytTilUge(e, u)}
               aria-label={`Uge ${isoUge(u.udgivelsesdato)}`}>
@@ -113,8 +118,11 @@ export default function Avisen() {
             </button>
           );
         })}
-        {pub && udgaver.length === 0 && <p className="muted">Ingen kommende aviser.</p>}
+        {pub && udgaver.length === 0 && <p className="muted">Ingen aviser i perioden.</p>}
       </div>
+      <button type="button" className="avisliste-pil" onClick={() => skub(12)} aria-label="Senere aviser" title="Hent senere aviser" data-testid="senere-aviser">»</button>
+      </div>
+      {fra !== idag && <p className="small" style={{ marginTop: "-0.4rem" }}><button type="button" className="btn-link" onClick={() => setFra(idag)}>Tilbage til de kommende aviser</button></p>}
       {besked && <div className={besked.fejl ? "fejl-boks" : "ok-boks"} role="status">{besked.tekst} <button className="btn-link small" onClick={() => setBesked(null)}>Luk</button></div>}
       {valgt && (
         <>
